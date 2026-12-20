@@ -12,22 +12,25 @@ import { mode as scene } from "./modes/scene";
 import { mode as fx } from "./modes/fx";
 import { ShowPanel } from "./shell/ShowPanel";
 import type { ModeDef } from "./modes/types";
+import { ErrorBoundary } from "./shell/ErrorBoundary";
+import { playEverything } from "./media/play";
 
 const MODES: ModeDef[] = [frames, ghost, scene, fx];
 export const seed = (m: ModeId): Session => Object.assign(newSession(m), ...MODES.map((d) => d.seed?.() ?? {}));
 
 export function App() {
-  const { session, update, replace } = useSession(seed);
+  const [toastMsg, setToast] = useState<string | null>(null);
+  const toast = useCallback((m: string) => { setToast(m); setTimeout(() => setToast(null), 3500); }, []);
+  const { session, update, replace } = useSession(seed, toast);
   const [snap, setSnap] = useState<Snap>("hidden");
   const [tab, setTab] = useState<ModeId | "show">("frames");
   const [advanced, setAdvanced] = useState(() => localStorage.getItem("tf-advanced") === "1");
-  const [toastMsg, setToast] = useState<string | null>(null);
   const [focusRight, setFocusRight] = useState(false);
   const perform = usePerform();
 
   useEffect(() => { if (session) setTab((t) => (t === "show" ? t : session.mode)); }, [session?.mode]);
   useEffect(() => { localStorage.setItem("tf-advanced", advanced ? "1" : "0"); }, [advanced]);
-  const toast = useCallback((m: string) => { setToast(m); setTimeout(() => setToast(null), 3500); }, []);
+  useEffect(() => { window.addEventListener("pointerdown", playEverything); return () => window.removeEventListener("pointerdown", playEverything); }, []);
 
   if (!session) return <div className="stage" />;
   const def = MODES.find((m) => m.id === session.mode)!;
@@ -41,7 +44,7 @@ export function App() {
 
   return (
     <div className={perform.on ? "perform" : ""}>
-      <def.Stage {...props} />
+      <ErrorBoundary resetKey={session.mode}><def.Stage {...props} /></ErrorBoundary>
       {perform.on && <div className="perform-hint">Triple-tap to exit</div>}
       {snap === "hidden" && <Fab onClick={() => setSnap("peek")} left={focusRight} />}
       <Sheet snap={snap} onSnap={setSnap} header={
@@ -56,7 +59,7 @@ export function App() {
             <button className="icon-btn" aria-label="Close controls" onPointerDown={(e) => e.stopPropagation()} onClick={() => setSnap("hidden")}>✕</button>
           </div>
           <div className="quick" onPointerDown={(e) => e.stopPropagation()}>
-            <button className="perform-btn" onClick={() => { setSnap("hidden"); perform.enter(); }}>▶ Perform</button>
+            <button className="perform-btn" onClick={() => { setSnap("hidden"); perform.enter(); playEverything(); }}>▶ Perform</button>
             <Seg value={advanced ? "adv" : "simple"} onChange={(v) => setAdvanced(v === "adv")}
               options={[{ id: "simple", label: "Simple" }, { id: "adv", label: "Advanced" }]} />
             {panelDef?.Quick && <panelDef.Quick {...props} />}

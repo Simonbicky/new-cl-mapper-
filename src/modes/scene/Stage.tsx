@@ -5,6 +5,7 @@ import { listMedia, mediaUrl } from "../../store/db";
 import { uid, type SceneItem, type SceneState } from "../../store/session";
 import type { ModeProps } from "../types";
 import { buildMesh } from "./assets";
+import { offscreenVideos, playEverything } from "../../media/play";
 
 const VIEWS = {
   audience: { pos: [0, 2.2, 7.5], target: [0, 1, -0.5] },
@@ -24,6 +25,7 @@ async function textureFor(id: string): Promise<THREE.Texture | null> {
     const v = Object.assign(document.createElement("video"), { src: url, muted: true, loop: true, playsInline: true, autoplay: true, crossOrigin: "anonymous" });
     v.setAttribute("playsinline", "");
     v.play().catch(() => {});
+    offscreenVideos.add(v);
     tex = new THREE.VideoTexture(v);
   } else tex = await new THREE.TextureLoader().loadAsync(url);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -165,6 +167,7 @@ export function SceneStage({ session, update, perform, setFocusRight }: ModeProp
     loop();
     return () => {
       cancelAnimationFrame(raf);
+      offscreenVideos.forEach((v) => v.pause()); // stop decoding off-screen video after leaving Scene
       window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp);
       controls.dispose(); renderer.dispose(); el.removeChild(renderer.domElement);
     };
@@ -172,7 +175,7 @@ export function SceneStage({ session, update, perform, setFocusRight }: ModeProp
 
   useEffect(() => { api.current?.sync(); }, [session.scene, perform]);
   useEffect(() => { if (session.scene.cam) api.current?.view(session.scene.cam.view); }, [session.scene.cam?.n]);
-  useEffect(() => setFocusRight(false), []);
+  useEffect(() => { setFocusRight(false); playEverything(); }, []);
 
   return (
     <div ref={wrap} className="stage scene-stage">

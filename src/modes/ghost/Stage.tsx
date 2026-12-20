@@ -3,6 +3,7 @@ import { MediaView } from "../../media/MediaPicker";
 import type { GhostState } from "../../store/session";
 import type { ModeProps } from "../types";
 import { imageSize, NEC, PHONE, reflect } from "./optics";
+import { clampFig } from "./clamp";
 
 type P = { x: number; y: number };
 
@@ -90,13 +91,12 @@ export function GhostStage({ session, update, perform }: ModeProps) {
   const move = (e: React.PointerEvent) => {
     const d = drag.current; if (!d) return;
     const r = ref.current!.getBoundingClientRect();
-    const fy = (e.clientY - d.y) / r.height * (view === "output" && g.fig.flip ? 1 : 1);
-    set({ fig: { ...g.fig, x: d.fx + (e.clientX - d.x) / r.width, y: d.fy + fy } });
+    set({ fig: { ...g.fig, ...clampFig(d.fx + (e.clientX - d.x) / r.width, d.fy + (e.clientY - d.y) / r.height) } });
   };
   const guideH = g.box ? g.figureCm / g.box.h : null;
 
   return (
-    <div ref={ref} className="stage ghost-view" onPointerDown={down} onPointerMove={move} onPointerUp={() => (drag.current = null)}>
+    <div ref={ref} className="stage ghost-view" onPointerDown={down} onPointerMove={move} onPointerUp={() => (drag.current = null)} onPointerCancel={() => (drag.current = null)}>
       {view === "preview" && g.backdropId && <MediaView id={g.backdropId} fit="fill" className="ghost-backdrop" />}
       <GhostFigure g={g} output={view === "output"} />
       {view === "preview" && !perform && guideH && (

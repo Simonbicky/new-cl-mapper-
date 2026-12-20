@@ -7,6 +7,7 @@ export const MAX_MEDIA_BYTES = 100 * 1024 * 1024;
 export class MediaTooBig extends Error {}
 
 let dbp: Promise<IDBDatabase> | null = null;
+let dbh: IDBDatabase | null = null; // kept so a save on app close can start without waiting
 function db(): Promise<IDBDatabase> {
   return (dbp ??= new Promise((res, rej) => {
     const r = indexedDB.open("tree-frames", 1);
@@ -15,7 +16,7 @@ function db(): Promise<IDBDatabase> {
       r.result.createObjectStore("sessions", { keyPath: "id" });
       r.result.createObjectStore("meta");
     };
-    r.onsuccess = () => res(r.result);
+    r.onsuccess = () => { dbh = r.result; res(r.result); };
     r.onerror = () => rej(r.error);
   }));
 }
@@ -57,9 +58,16 @@ export async function getMedia(id: string) { return tx<Media | undefined>("media
 export async function putMedia(m: Media) { await tx("media", "readwrite", (s) => s.put(m)); }
 export async function deleteMedia(id: string) { await tx("media", "readwrite", (s) => s.delete(id)); urls.delete(id); }
 
-export async function saveSession(s: Session) {
-  await tx("sessions", "readwrite", (st) => st.put(s));
-  await tx("meta", "readwrite", (st) => st.put(s.id, "last"));
+/** One transaction, started in the same tick when the database is open, so it survives the app closing. */
+export function saveSession(s: Session): Promise<void> {
+  const run = (d: IDBDatabase) => new Promise<void>((res, rej) => {
+    const t = d.transaction(["sessions", "meta"], "readwrite");
+    t.objectStore("sessions").put(s);
+    t.objectStore("meta").put(s.id, "last");
+    t.oncomplete = () => res();
+    t.onerror = t.onabort = () => rej(t.error);
+  });
+  return dbh ? run(dbh) : db().then(run);
 }
 export const loadSession = (id: string) => tx<Session | undefined>("sessions", "readonly", (s) => s.get(id));
 export const listSessions = () => tx<Session[]>("sessions", "readonly", (s) => s.getAll());
