@@ -25,7 +25,7 @@ export type SceneState = { preset: string; items: SceneItem[] };
 export type EffectId = "wash" | "strobe" | "pulse" | "chase" | "sweep" | "sparkle" | "text";
 export type Effect = { id: EffectId; color: string; speed: number; intensity: number; text?: string };
 export type FxShape = { id: string; points: Pt[]; effects: Effect[] };
-export type FxState = { backdropId?: string; bpm: number; shapes: FxShape[] };
+export type FxState = { backdropId?: string; bpm: number; shapes: FxShape[]; sel?: string; tool?: "select" | "draw" | "rect"; draft?: Pt[] };
 
 export type Session = {
   id: string; name: string; mode: ModeId; updated: number;

@@ -1,6 +1,6 @@
 import type { ModeDef } from "../types";
-export const mode: ModeDef = {
-  id: "fx", name: "FX",
-  Stage: () => <div className="stage" />,
-  Panel: () => <p className="note">Coming next.</p>,
-};
+import { livebandPreset } from "./effects";
+import { FxPanel, TapButton } from "./Panel";
+import { FxStage } from "./Stage";
+
+export const mode: ModeDef = { id: "fx", name: "FX", Stage: FxStage, Panel: FxPanel, Quick: TapButton, seed: () => ({ fx: livebandPreset() }) };
