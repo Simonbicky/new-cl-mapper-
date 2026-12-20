@@ -19,8 +19,8 @@ export type GhostState = {
 };
 
 export type AssetKind = "stage" | "truss" | "speaker" | "amp" | "drums" | "mic" | "keyboard" | "screen" | "frame" | "pane" | "projector" | "person";
-export type SceneItem = { id: string; kind: AssetKind; x: number; z: number; rot: number; scale: number; mediaId?: string };
-export type SceneState = { preset: string; items: SceneItem[] };
+export type SceneItem = { id: string; kind: AssetKind; x: number; y?: number; z: number; rot: number; scale: number; mediaId?: string };
+export type SceneState = { preset: string; items: SceneItem[]; sel?: string; add?: AssetKind; cam?: { view: "front" | "top" | "side" | "audience"; n: number } };
 
 export type EffectId = "wash" | "strobe" | "pulse" | "chase" | "sweep" | "sparkle" | "text";
 export type Effect = { id: EffectId; color: string; speed: number; intensity: number; text?: string };

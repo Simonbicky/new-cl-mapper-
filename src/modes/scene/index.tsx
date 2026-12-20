@@ -1,6 +1,9 @@
-import type { ModeDef } from "../types";
-export const mode: ModeDef = {
-  id: "scene", name: "Scene",
-  Stage: () => <div className="stage" />,
-  Panel: () => <p className="note">Coming next.</p>,
-};
+import { lazy, Suspense } from "react";
+import type { ModeDef, ModeProps } from "../types";
+import { ScenePanel } from "./Panel";
+import { PRESETS } from "./presets";
+
+const Lazy = lazy(() => import("./Stage").then((m) => ({ default: m.SceneStage }))); // Three.js loads only when this mode opens
+const Stage = (p: ModeProps) => <Suspense fallback={<div className="stage" />}><Lazy {...p} /></Suspense>;
+
+export const mode: ModeDef = { id: "scene", name: "Scene", Stage, Panel: ScenePanel, seed: () => ({ scene: PRESETS.liveBand.scene() }) };

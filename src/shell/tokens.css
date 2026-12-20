@@ -187,3 +187,6 @@ select.sel { height: 36px; flex: 1; background: var(--panel-2); border: 1px soli
 .quick .seg button { padding: 0 10px; }
 .quick > * { flex-shrink: 0; }
 .perform-btn { white-space: nowrap; }
+
+/* scene */
+.scene-stage canvas { display: block; touch-action: none; }
