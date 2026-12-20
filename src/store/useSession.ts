@@ -2,6 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { lastSessionId, loadSession, saveSession } from "./db";
 import { newSession, type ModeId, type Session } from "./session";
 
+/** Fill in fields added to the app since a show was saved. */
+export function withDefaults(s: Session): Session {
+  const d = newSession(s.mode);
+  return { ...d, ...s, frames: { ...d.frames, ...s.frames }, ghost: { ...d.ghost, ...s.ghost, fig: { ...d.ghost.fig, ...s.ghost?.fig } }, scene: { ...d.scene, ...s.scene }, fx: { ...d.fx, ...s.fx } };
+}
+
 export function useSession(seed: (mode: ModeId) => Session) {
   const [session, setSession] = useState<Session | null>(null);
   const timer = useRef<number>(0);
@@ -10,7 +16,7 @@ export function useSession(seed: (mode: ModeId) => Session) {
     (async () => {
       const id = await lastSessionId();
       const s = (id && (await loadSession(id))) || seed("frames");
-      setSession({ ...newSession(s.mode), ...s }); // fills fields added since it was saved
+      setSession(withDefaults(s));
     })();
   }, []);
 

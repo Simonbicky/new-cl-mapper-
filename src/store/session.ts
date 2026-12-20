@@ -14,7 +14,8 @@ export type FramesState = { surfaces: Surface[]; test: boolean; blackout: boolea
 export type GhostState = {
   preset: string; source: "projector" | "phone"; throwM: number;
   pane: { w: number; h: number; thicknessMm: number; angleDeg: number; material: string };
-  box?: { w: number; h: number; d: number }; mediaId?: string; figureCm: number; view: "plan" | "preview";
+  box?: { w: number; h: number; d: number }; mediaId?: string; backdropId?: string; figureCm: number;
+  view: "plan" | "preview" | "output"; fig: { x: number; y: number; scale: number; flip: boolean };
 };
 
 export type AssetKind = "stage" | "truss" | "speaker" | "amp" | "drums" | "mic" | "keyboard" | "screen" | "frame" | "pane" | "projector" | "person";
@@ -38,7 +39,7 @@ export function newSession(mode: ModeId = "frames"): Session {
     id: uid(), name: "Untitled show", mode, updated: Date.now(),
     frames: { surfaces: [], test: false, blackout: false },
     ghost: {
-      preset: "custom", source: "projector", throwM: 0.57, figureCm: 9, view: "plan",
+      preset: "custom", source: "projector", throwM: 0.57, figureCm: 9, view: "plan", fig: { x: 0.5, y: 0.5, scale: 1, flip: true },
       pane: { w: 60, h: 45, thicknessMm: 3, angleDeg: 45, material: "acrylic" },
     },
     scene: { preset: "blank", items: [] },

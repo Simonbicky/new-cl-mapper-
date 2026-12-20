@@ -1,6 +1,6 @@
 import type { ModeDef } from "../types";
-export const mode: ModeDef = {
-  id: "ghost", name: "Ghost",
-  Stage: () => <div className="stage" />,
-  Panel: () => <p className="note">Coming next.</p>,
-};
+import { ardeeBox } from "./optics";
+import { GhostPanel } from "./Panel";
+import { GhostStage } from "./Stage";
+
+export const mode: ModeDef = { id: "ghost", name: "Ghost", Stage: GhostStage, Panel: GhostPanel, seed: () => ({ ghost: ardeeBox() }) };

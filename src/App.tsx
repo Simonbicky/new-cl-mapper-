@@ -14,7 +14,7 @@ import { ShowPanel } from "./shell/ShowPanel";
 import type { ModeDef } from "./modes/types";
 
 const MODES: ModeDef[] = [frames, ghost, scene, fx];
-export const seed = (m: ModeId): Session => ({ ...newSession(m), ...MODES.find((d) => d.id === m)!.seed?.() });
+export const seed = (m: ModeId): Session => Object.assign(newSession(m), ...MODES.map((d) => d.seed?.() ?? {}));
 
 export function App() {
   const { session, update, replace } = useSession(seed);
