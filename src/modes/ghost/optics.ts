@@ -24,14 +24,24 @@ export function paneFor(box: { w: number; h: number; d: number }, angleDeg: numb
 /** The ghost sits as far behind the pane as the source is in front of it (mirror). */
 export const ghostDistance = (sourceToPane: number) => sourceToPane;
 
-export type Material = { id: string; name: string; reflectance: number; note: string };
-// approx. values: plain sheets reflect ~4% per face; coated beam-splitter glass far more
+export type Material = { id: string; name: string; reflectance: number; offsetPerMm: number; cost: string; note: string };
+// Usable reflectance at 45° and double-image offset from Fresnel figures in Simon's Gemini research (20 Dec 2026).
 export const MATERIALS: Material[] = [
-  { id: "acrylic", name: "Clear acrylic", reflectance: 0.08, note: "Light, cheap, easy to cut. Two faces can give a faint double image — use 2–3 mm." },
-  { id: "glass", name: "Float glass", reflectance: 0.08, note: "Flattest, no ripples, but heavy and breakable. Thicker glass shows a stronger double image." },
-  { id: "pet", name: "PET film", reflectance: 0.1, note: "Very thin, so almost no double image. Must be stretched tight or it ripples." },
-  { id: "teleprompter", name: "Teleprompter glass", reflectance: 0.3, note: "Coated beam-splitter: brightest ghost, costs most. Coated side faces the source." },
+  { id: "acrylic", name: "Clear acrylic", reflectance: 0.049, offsetPerMm: 0.761, cost: "€2–€12 for a 27 × 21 cm pane",
+    note: "Cheap, light, shatter-safe. Faint (~5%), so it needs a dark room, and the back face makes a visible double image. Scratches easily." },
+  { id: "glass", name: "Float glass", reflectance: 0.053, offsetPerMm: 0.743, cost: "€3–€25 (picture-frame glass works)",
+    note: "Dead flat and scratch-resistant, but fragile with sharp edges. Faint (~5%) with a visible double image up close." },
+  { id: "pet", name: "PET film", reflectance: 0.12, offsetPerMm: 0.671, cost: "Under €4 (crystal-clear grade, e.g. Melinex 401)",
+    note: "So thin the two reflections merge into one sharp ghost, and over twice as bright as acrylic. Must be stretched drum-tight on a frame. Avoid hazy stencil film." },
+  { id: "teleprompter", name: "Teleprompter glass", reflectance: 0.3, offsetPerMm: 0, cost: "€67–€165 (broadcast spare panes)",
+    note: "Brightest and sharpest — works in a dim room, not just blackout. The coated side must face the viewer and source (a pen tip touches its own reflection on that side)." },
 ];
+
+/** How far apart the two reflections sit, in mm (front and back face of the sheet). */
+export function doubleImageMm(material: string, thicknessMm: number): number {
+  const m = MATERIALS.find((x) => x.id === material);
+  return m ? m.offsetPerMm * thicknessMm : 0;
+}
 
 /** Classic 1920s Ardee railway box model. */
 export function ardeeBox(): GhostState {

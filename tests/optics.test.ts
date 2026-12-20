@@ -45,3 +45,17 @@ describe("mirror maths", () => {
     expect(ghostNits({ ...a, pane: { ...a.pane, material: "teleprompter" } })).toBeGreaterThan(ghostNits(a));
   });
 });
+
+import { doubleImageMm } from "../src/modes/ghost/optics";
+describe("materials research (Gemini, 20 Dec)", () => {
+  it("3 mm acrylic splits the ghost by about 2.28 mm", () => expect(doubleImageMm("acrylic", 3)).toBeCloseTo(2.28, 2));
+  it("4 mm float glass splits it by about 2.97 mm", () => expect(doubleImageMm("glass", 4)).toBeCloseTo(2.97, 2));
+  it("PET film and teleprompter glass give no visible double image", () => {
+    expect(doubleImageMm("pet", 0.125)).toBeLessThan(0.1);
+    expect(doubleImageMm("teleprompter", 3)).toBe(0);
+  });
+  it("PET reflects more than plain acrylic", () => {
+    const r = (id: string) => MATERIALS.find((m) => m.id === id)!.reflectance;
+    expect(r("pet")).toBeGreaterThan(r("acrylic") * 2);
+  });
+});

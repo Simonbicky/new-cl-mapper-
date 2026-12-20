@@ -2,7 +2,7 @@ import { MediaPicker } from "../../media/MediaPicker";
 import { Group, NumberIn, Row, Seg, Slider, Toggle } from "../../shell/ui";
 import type { GhostState } from "../../store/session";
 import type { ModeProps } from "../types";
-import { ardeeBox, ghostNits, imageSize, MATERIALS, NEC, paneFor, phoneInFrame, projectorRig, tiltWarning } from "./optics";
+import { ardeeBox, doubleImageMm, ghostNits, imageSize, MATERIALS, NEC, paneFor, phoneInFrame, projectorRig, tiltWarning } from "./optics";
 import { sideGeometry } from "./Stage";
 
 const PRESETS: { id: string; label: string; make: () => GhostState }[] = [
@@ -40,7 +40,7 @@ export function GhostPanel({ session, update, advanced, toast }: ModeProps) {
         </Row>
         <Row label="Source"><Seg value={g.source} onChange={(v) => set({ source: v, preset: "custom" })} options={[{ id: "phone", label: "Phone flat" }, { id: "projector", label: "Projector" }]} /></Row>
         <Row label="Material"><select className="sel" value={g.pane.material} onChange={(e) => pane({ material: e.target.value })}>{MATERIALS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Row>
-        <p className="note">{mat.note} Reflects about {Math.round(mat.reflectance * 100)}% (approx.).</p>
+        <p className="note">{mat.note}<br />Reflects about {+(mat.reflectance * 100).toFixed(1)}% at 45° · {mat.cost}.</p>
         <NumberIn label="Pane width" value={g.pane.w} step={0.5} unit="cm" onChange={(v) => pane({ w: v })} />
         <NumberIn label="Pane height" value={g.pane.h} step={0.5} unit="cm" onChange={(v) => pane({ h: v })} />
         {fit && <p className="note">Largest pane that fits this box at {g.pane.angleDeg}°: <b>{fit.w.toFixed(1)} × {fit.h.toFixed(1)} cm</b>. <button className="btn" onClick={() => pane({ w: +fit.w.toFixed(1), h: +fit.h.toFixed(1) })}>Use it</button></p>}
@@ -52,7 +52,7 @@ export function GhostPanel({ session, update, advanced, toast }: ModeProps) {
         <MediaPicker value={g.mediaId} onPick={(id) => set({ mediaId: id })} accept="video/*,image/*" toast={toast} />
         <Slider label="Size" value={g.fig.scale} min={0.2} max={2} onChange={(v) => set({ fig: { ...g.fig, scale: v } })} format={(v) => `${Math.round(v * 100)}%`} />
         <Toggle label="Flip for reflection" value={g.fig.flip} onChange={(v) => set({ fig: { ...g.fig, flip: v } })} />
-        <p className="note">If the ghost looks upside-down in the pane, switch Flip.</p>
+        <p className="note">If the ghost looks upside-down in the pane, switch Flip. If it looks dim or vanishes, turn the phone 90° — phone screens are polarised and plain sheets reflect one direction far better.</p>
       </Group>
 
       <Group title="Backdrop (for Preview)">
@@ -68,6 +68,7 @@ export function GhostPanel({ session, update, advanced, toast }: ModeProps) {
           {g.source === "phone" && g.box && <><span>Figure in the video</span><b>{g.figureCm} cm of {g.box.h} cm backdrop</b></>}
           {g.source === "projector" && <><span>Throw distance</span><b>{g.throwM.toFixed(2)} m</b><span>Image size</span><b>{(img.w * 100).toFixed(0)} × {(img.h * 100).toFixed(0)} cm ({img.diagIn.toFixed(0)}″)</b></>}
           <span>Ghost brightness</span><b>≈ {Math.round(ghostNits(g))} nits</b>
+          <span>Double image</span><b>{doubleImageMm(g.pane.material, g.pane.thicknessMm) < 0.1 ? "none visible" : `${doubleImageMm(g.pane.material, g.pane.thicknessMm).toFixed(1)} mm apart`}</b>
         </div>
         {tilt && <p className="warn">{tilt}</p>}
         {g.source === "projector" && <p className="note">{NEC.name}: {NEC.lumens} lm, {NEC.resolution}, {NEC.throwRatio}:1 throw, max tilt {NEC.tiltMax}°.</p>}
@@ -77,7 +78,7 @@ export function GhostPanel({ session, update, advanced, toast }: ModeProps) {
         <Group title="Advanced">
           <Slider label="Pane angle" value={g.pane.angleDeg} min={30} max={60} step={1} unit="°" onChange={(v) => pane({ angleDeg: v })} />
           <NumberIn label="Thickness" value={g.pane.thicknessMm} step={0.5} unit="mm" onChange={(v) => pane({ thicknessMm: v })} />
-          {g.pane.thicknessMm > 3 && g.pane.material !== "pet" && <p className="warn">Over 3 mm, the back face makes a visible second (double) ghost.</p>}
+          {doubleImageMm(g.pane.material, g.pane.thicknessMm) > 1 && <p className="warn">The back face makes a second ghost {doubleImageMm(g.pane.material, g.pane.thicknessMm).toFixed(1)} mm away — thinner sheet, PET film or teleprompter glass fixes it.</p>}
           {g.source === "projector" && <Slider label="Throw" value={g.throwM} min={0.4} max={1.1} unit=" m" onChange={(v) => set({ throwM: v })} />}
           {g.box && <>
             <NumberIn label="Box width" value={g.box.w} step={0.5} unit="cm" onChange={(v) => set({ box: { ...g.box!, w: v }, preset: "custom" })} />
