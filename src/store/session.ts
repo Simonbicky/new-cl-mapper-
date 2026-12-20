@@ -9,7 +9,7 @@ export type Surface = {
   fit: "fit" | "fill" | "stretch"; opacity: number; brightness: number;
   blend: "normal" | "screen"; locked: boolean;
 };
-export type FramesState = { surfaces: Surface[]; test: boolean; blackout: boolean };
+export type FramesState = { surfaces: Surface[]; test: boolean; blackout: boolean; sel?: string; selCorner?: number };
 
 export type GhostState = {
   preset: string; source: "projector" | "phone"; throwM: number;

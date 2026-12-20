@@ -1,6 +1,6 @@
 import type { ModeDef } from "../types";
-export const mode: ModeDef = {
-  id: "frames", name: "Frames",
-  Stage: () => <div className="stage" />,
-  Panel: () => <p className="note">Coming next.</p>,
-};
+import { threeFrames } from "./model";
+import { FramesPanel } from "./Panel";
+import { FramesStage } from "./Stage";
+
+export const mode: ModeDef = { id: "frames", name: "Frames", Stage: FramesStage, Panel: FramesPanel, seed: () => ({ frames: threeFrames() }) };
