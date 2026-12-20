@@ -65,7 +65,7 @@ Simon picked **A**. Extras only if time is left.
 - Test pattern and blackout.
 
 **2. Pepper's Ghost**
-- Simon's projector: **NEC NP-M260XS** (2,600 lm, 1024×768, 0.47:1 throw, image width = throw ÷ 0.47, 10° tilt limit) — reused from `stage-visualiser/layout.ts`.
+- Simon's projector (confirmed 20 Dec): **NEC NP-M260XS** (2,600 lm, 1024×768, 0.47:1 throw, image width = throw ÷ 0.47, 10° tilt limit) — reused from `stage-visualiser/layout.ts`.
 - Sources: projector, or phone/tablet/TV lying flat.
 - Reflective surface: width, height, thickness; material (acrylic, glass, PET film, teleprompter glass) with reflectance/notes.
 - Layout drawn as a side view + top view with measurements: pane angle (45° default), distance, ghost position (mirror construction), image size.
@@ -97,10 +97,6 @@ Simon picked **A**. Extras only if time is left.
 - Reuse old maths: perspective warp (`ghost-mapper/draw.ts`), projector + mirror geometry (`stage-visualiser/layout.ts`).
 - Small tests on the warp and ghost maths (Ponytail rule).
 - App name in the UI: "Tree Frames".
-
-## Open (for Simon)
-
-- Is the NEC NP-M260XS the "new projector"? If not, its specs.
 
 ## Left to the builder
 
