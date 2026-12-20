@@ -1,0 +1,67 @@
+import type { Session } from "./session";
+import { uid } from "./session";
+
+export type Media = { id: string; name: string; kind: "video" | "image"; size: number; blob: Blob };
+export type MediaInfo = Omit<Media, "blob">;
+export const MAX_MEDIA_BYTES = 100 * 1024 * 1024;
+export class MediaTooBig extends Error {}
+
+let dbp: Promise<IDBDatabase> | null = null;
+function db(): Promise<IDBDatabase> {
+  return (dbp ??= new Promise((res, rej) => {
+    const r = indexedDB.open("tree-frames", 1);
+    r.onupgradeneeded = () => {
+      r.result.createObjectStore("media", { keyPath: "id" });
+      r.result.createObjectStore("sessions", { keyPath: "id" });
+      r.result.createObjectStore("meta");
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  }));
+}
+
+async function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const t = (await db()).transaction(store, mode);
+  const req = fn(t.objectStore(store));
+  return new Promise((res, rej) => {
+    t.oncomplete = () => res(req.result);
+    t.onerror = t.onabort = () => rej(t.error ?? req.error);
+  });
+}
+
+export async function addMedia(file: File): Promise<Media> {
+  if (file.size > MAX_MEDIA_BYTES) throw new MediaTooBig(`${file.name} is over ${MAX_MEDIA_BYTES / 1048576} MB`);
+  const m: Media = {
+    id: uid(), name: file.name.replace(/\.[^.]+$/, ""), size: file.size,
+    kind: file.type.startsWith("video") ? "video" : "image", blob: file,
+  };
+  await tx("media", "readwrite", (s) => s.put(m)); // quota errors reject here and reach the caller
+  return m;
+}
+
+export async function listMedia(): Promise<MediaInfo[]> {
+  const all = await tx<Media[]>("media", "readonly", (s) => s.getAll());
+  return all.map(({ blob: _b, ...info }) => info);
+}
+
+const urls = new Map<string, string>();
+export async function mediaUrl(id: string): Promise<string | null> {
+  if (urls.has(id)) return urls.get(id)!;
+  const m = await tx<Media | undefined>("media", "readonly", (s) => s.get(id));
+  if (!m) return null;
+  const u = URL.createObjectURL(m.blob);
+  urls.set(id, u);
+  return u;
+}
+export async function getMedia(id: string) { return tx<Media | undefined>("media", "readonly", (s) => s.get(id)); }
+export async function putMedia(m: Media) { await tx("media", "readwrite", (s) => s.put(m)); }
+export async function deleteMedia(id: string) { await tx("media", "readwrite", (s) => s.delete(id)); urls.delete(id); }
+
+export async function saveSession(s: Session) {
+  await tx("sessions", "readwrite", (st) => st.put(s));
+  await tx("meta", "readwrite", (st) => st.put(s.id, "last"));
+}
+export const loadSession = (id: string) => tx<Session | undefined>("sessions", "readonly", (s) => s.get(id));
+export const listSessions = () => tx<Session[]>("sessions", "readonly", (s) => s.getAll());
+export const deleteSession = (id: string) => tx("sessions", "readwrite", (s) => s.delete(id));
+export const lastSessionId = () => tx<string | undefined>("meta", "readonly", (s) => s.get("last"));
