@@ -212,3 +212,20 @@ select.sel { height: 36px; flex: 1; background: var(--panel-2); border: 1px soli
 .making-card small { color: var(--muted); font-size: 12px; line-height: 1.4; }
 .bar { height: 8px; border-radius: 4px; background: var(--panel-2); overflow: hidden; }
 .bar span { display: block; height: 100%; background: var(--accent); transition: width 0.2s; }
+
+/* railway */
+.railway-stage { touch-action: none; background: #000; }
+.railway-bg, .railway-photo { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 0.4s; }
+.passenger { position: absolute; aspect-ratio: 2 / 3; cursor: grab; }
+.passenger.sel { outline: 1.5px dashed var(--accent); outline-offset: 2px; }
+.steps { display: flex; flex-direction: column; gap: 8px; }
+.step { display: flex; align-items: center; gap: 10px; background: var(--panel-2); border-radius: 12px; padding: 10px; }
+.step > b { width: 26px; height: 26px; border-radius: 50%; background: var(--line); display: grid; place-items: center; font-size: 13px; flex: 0 0 auto; }
+.step.done > b { background: var(--accent); color: var(--accent-ink); }
+.step > span { flex: 1; font-size: 15px; font-weight: 600; }
+.step small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.selfie { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; align-self: center; }
+.prompts { font-size: 12px; color: var(--muted); user-select: text; -webkit-user-select: text; }
+.prompts p { background: var(--panel-2); padding: 8px; border-radius: 8px; }
+/* the platform keeps a wide 16:9 shape (like the projector), letterboxed on a portrait phone */
+.railway-scene { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(100vw, calc(100vh * 16 / 9)); aspect-ratio: 16 / 9; overflow: hidden; }

@@ -10,12 +10,13 @@ import { mode as frames } from "./modes/frames";
 import { mode as ghost } from "./modes/ghost";
 import { mode as scene } from "./modes/scene";
 import { mode as fx } from "./modes/fx";
+import { mode as railway } from "./modes/railway";
 import { ShowPanel } from "./shell/ShowPanel";
 import type { ModeDef } from "./modes/types";
 import { ErrorBoundary } from "./shell/ErrorBoundary";
 import { playEverything } from "./media/play";
 
-const MODES: ModeDef[] = [frames, ghost, scene, fx];
+const MODES: ModeDef[] = [frames, ghost, scene, fx, railway];
 export const seed = (m: ModeId): Session => Object.assign(newSession(m), ...MODES.map((d) => d.seed?.() ?? {}));
 
 export function App() {
