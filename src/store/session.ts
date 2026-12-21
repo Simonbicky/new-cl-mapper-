@@ -32,12 +32,16 @@ export type Surface = {
   masks?: Mask[];
   /** Soft edge round the whole shape, 0–0.2 of its size. */
   soft?: number;
+  /** A shape drawn by hand: its outline in 0–1 of its box (overrides kind). */
+  outline?: Pt[];
   /** Mesh warp: a grid of points on the stage (0–1), row by row, for bending onto curved things. */
   mesh?: { cols: number; rows: number; pts: Pt[] };
 };
 export type FramesState = {
   surfaces: Surface[]; test: boolean; blackout: boolean; sel?: string; selCorner?: number;
   selCell?: string; selMask?: string; maskDraft?: Pt[];
+  /** Drawing a new shape by tapping its corners on the stage (0–1 of the stage). */
+  shapeDraft?: Pt[];
 };
 
 export type GhostState = {
@@ -47,6 +51,8 @@ export type GhostState = {
   view: "plan" | "preview" | "output"; fig: { x: number; y: number; scale: number; flip: boolean };
   /** Guided set-up: pick a space and device, drag the viewer and ghost; the rig is worked out from these. */
   auto?: GhostAuto;
+  /** Answers so far while the set-up questions are being asked (no auto yet). */
+  setup?: { step: number; device?: "phone" | "projector"; space?: GhostSpace; seated?: boolean };
 };
 export type GhostSpace = "box" | "room" | "pub";
 export type GhostAuto = {

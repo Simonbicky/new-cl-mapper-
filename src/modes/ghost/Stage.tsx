@@ -5,8 +5,10 @@ import { autoFor } from "./auto";
 import { Plan2D } from "./Plan2D";
 import { Room3D } from "./Room3D";
 
-/** Older saves have no guided set-up: work one out from their preset. */
+/** The guided set-up (only call once it has been answered). */
 export const autoOf = (g: GhostState): GhostAuto => g.auto ?? { ...autoFor(g.source === "projector" ? "room" : "box"), photoId: g.backdropId };
+/** Still answering the set-up questions? Older saves without a set-up start here too. */
+export const needsSetup = (g: GhostState) => !g.auto;
 
 /** What the phone or projector plays: the ghost on pure black, flipped as the rig needs. */
 function Output({ g }: { g: GhostState }) {
@@ -20,8 +22,23 @@ function Output({ g }: { g: GhostState }) {
   );
 }
 
-export function GhostStage({ session, update, perform }: ModeProps) {
-  const g = session.ghost, a = autoOf(g);
+export function GhostStage({ session, update, perform, openSheet }: ModeProps) {
+  const g = session.ghost;
+  if (needsSetup(g)) {
+    const step = g.setup?.step ?? 0;
+    return (
+      <div className="stage ghost-intro">
+        <div className="intro-card">
+          <div className="intro-ghost" aria-hidden />
+          <h2>Pepper's ghost set-up</h2>
+          <p>Answer four quick questions. The app works out where the glass, the screen and the projector go, and shows you the ghost where your audience will see it.</p>
+          <div className="steps">{["Projecting with", "Your space", "Your ghost", "Audience"].map((l, i) => <span key={l} className={i < step ? "done" : i === step ? "on" : ""}>{l}</span>)}</div>
+          {!perform && <button className="btn primary big" onClick={openSheet}>{step ? "Carry on" : "Start"}</button>}
+        </div>
+      </div>
+    );
+  }
+  const a = autoOf(g);
   const view = perform ? "output" : a.view;
   const set = (next: GhostAuto) => update({ ghost: { ...g, auto: next } });
   const tag = { plan: "Plan — drag the viewer, the ghost and the projector", "3d": "3D — drag to look around", eye: a.photoId ? "Viewer's view — over your photo" : "Viewer's view", output: g.source === "phone" ? "Output — lay the phone screen-up under the pane" : "Output — what the projector shows" }[view];

@@ -31,6 +31,13 @@ export function addSurface(s: FramesState, kind: SurfaceKind, layout?: string): 
   return { ...s, surfaces: [...s.surfaces, surf] };
 }
 
+/** A shape drawn by tapping its corners on the stage: a box round it, with the outline inside. */
+export function drawnSurface(pts: { x: number; y: number }[], n: number): Surface {
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(0.02, Math.max(...xs) - x0), h = Math.max(0.02, Math.max(...ys) - y0);
+  return { ...makeSurface("rect", rect(x0, y0, w, h), `My shape ${n}`), outline: pts.map((p) => ({ x: (p.x - x0) / w, y: (p.y - y0) / h })) };
+}
+
 /** A copy of a shape with everything it shows, nudged so it doesn't sit exactly on top. */
 export function duplicate(sel: Surface): Surface {
   const clone: Surface = JSON.parse(JSON.stringify(sel));

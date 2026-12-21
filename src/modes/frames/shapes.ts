@@ -130,6 +130,15 @@ export function clipCss(id: string): string | undefined {
   return `polygon(evenodd, ${pts.map((p) => `${r2(p.x * 100)}% ${r2(p.y * 100)}%`).join(", ")})`;
 }
 
+/** Outlines for a surface: its hand-drawn outline if it has one, else its shape. */
+export const outerPolys = (s: { kind: string; outline?: Pt[] }): Polys => (s.outline ? [s.outline] : polys(s.kind));
+
+/** CSS clip-path for outlines (any shape, including hand-drawn ones). */
+export function clipFor(s: { kind: string; outline?: Pt[] }): string | undefined {
+  if (!s.outline) return clipCss(s.kind);
+  return `polygon(${s.outline.map((p) => `${r2(p.x * 100)}% ${r2(p.y * 100)}%`).join(", ")})`;
+}
+
 /** SVG path data for outlines placed by a mapping function (e.g. into pixels). */
 export function svgD(ps: Polys, map: (p: Pt) => Pt = (p) => p): string {
   return ps.map((r) => r.map((p, i) => { const q = map(p); return `${i ? "L" : "M"}${r2(q.x)} ${r2(q.y)}`; }).join("") + "Z").join("");

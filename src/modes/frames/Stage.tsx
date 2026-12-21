@@ -5,10 +5,11 @@ import { ContentView } from "./Content";
 import { apply, homography, matrix3d } from "./homography";
 import { surfaceContent } from "./layouts";
 import { makeMask, maskImage, maskPx, moveMask, needsMask } from "./masks";
-import { clipCss, insideShape } from "./shapes";
+import { clipCss, clipFor, insideShape } from "./shapes";
 import { snapMove, snapPoint, type Guides } from "./snapping";
 import { MeshSurface } from "./MeshSurface";
 import { meshCorners, meshOutline } from "./mesh";
+import { drawnSurface } from "./model";
 
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp01 = (v: number) => Math.min(1.2, Math.max(-0.2, v)); // a little past the edge is allowed for overscan
@@ -58,7 +59,7 @@ function SurfaceView({ s, W, H, test, editing, selected, selCell, bpm, onDown }:
   if (!g.h) return null; // folded shape: skip drawing rather than blank the whole stage
   const { bw, bh } = g;
   const mask = maskImage(s, bw, bh);
-  const clip = needsMask(s) ? undefined : clipCss(s.kind);
+  const clip = needsMask(s) ? undefined : clipFor(s);
   return (
     <div className={`surface ${s.kind === "frame" ? "frame" : ""} ${selected ? "sel" : ""}`} onPointerDown={onDown}
       style={{
@@ -81,7 +82,7 @@ function SurfaceView({ s, W, H, test, editing, selected, selCell, bpm, onDown }:
               <div key="sel" className="cell-sel" style={{ left: `${c.x * 100}%`, top: `${c.y * 100}%`, width: `${c.w * 100}%`, height: `${c.h * 100}%` }} />
             ))}
           </>
-        ) : <ContentView content={surfaceContent(s)} shape={s.kind} bpm={bpm} index={0} editing={editing} label={s.name} />}
+        ) : <ContentView content={surfaceContent(s)} shape={s.kind} bpm={bpm} index={0} editing={editing} label={s.name} outline={s.outline} />}
       </div>
     </div>
   );
@@ -191,6 +192,15 @@ export function FramesStage({ session, update, perform, setFocusRight }: ModePro
 
   const stageDown = (e: React.PointerEvent) => {
     if (!editing) return;
+    if (f.shapeDraft) {
+      // drawing a new shape: each tap adds a corner; tapping the first one finishes it
+      const p = toFrac(e), d = f.shapeDraft;
+      if (d.length >= 3 && Math.hypot((d[0].x - p.x) * W, (d[0].y - p.y) * H) < 24) {
+        const surf = drawnSurface(d, f.surfaces.length + 1);
+        return set({ shapeDraft: undefined, surfaces: [...f.surfaces, surf], sel: surf.id, selCell: undefined, selMask: undefined });
+      }
+      return set({ shapeDraft: [...d, p] });
+    }
     if (drafting && g?.inv) {
       // drawing a mask: each tap adds a point; tapping the first point closes it
       const u = g.back(toPx(e)), d = f.maskDraft!;
@@ -279,6 +289,13 @@ export function FramesStage({ session, update, perform, setFocusRight }: ModePro
           {f.maskDraft!.map((p, i) => { const q = g.out(p); return <circle key={i} cx={q.x} cy={q.y} r={i === 0 ? 11 : 6} className={i === 0 ? "dot first" : "dot"} />; })}
         </svg>
       )}
+      {f.shapeDraft && editing && (
+        <svg className="handles" width={W} height={H}>
+          <polyline className="draft" points={f.shapeDraft.map((p) => `${p.x * W},${p.y * H}`).join(" ")} />
+          {f.shapeDraft.map((p, i) => <circle key={i} cx={p.x * W} cy={p.y * H} r={i === 0 ? 11 : 6} className={i === 0 ? "dot first" : "dot"} />)}
+        </svg>
+      )}
+      {f.shapeDraft && editing && <div className="view-tag">Tap each corner of your shape · tap the first dot to finish</div>}
       {drafting && <div className="view-tag">Tap round the area to mask · tap the first dot to finish</div>}
       {selMask && !drafting && <div className="view-tag">{selMask.shape === "free" ? "Drag ✛ to move · drag a dot to reshape" : "Drag ✛ to move · drag the outer dot to resize"}</div>}
       {editing && f.surfaces.length === 0 && (

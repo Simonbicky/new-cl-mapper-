@@ -1,7 +1,7 @@
 // Masks hide part of a shape (or keep only part of it), with optional soft edges.
 // Everything is drawn into one SVG that the browser uses as the shape's mask-image.
 import { uid, type Mask, type Pt, type ShapeId, type Surface } from "../../store/session";
-import { polys, svgD } from "./shapes";
+import { outerPolys, polys, svgD } from "./shapes";
 
 export function makeMask(shape: ShapeId | "free", points?: Pt[]): Mask {
   if (shape === "free" && points?.length) {
@@ -57,7 +57,7 @@ export function maskImage(s: Surface, bw: number, bh: number): string | undefine
   const keepMask = keeps.length
     ? `<mask id="k" maskUnits="userSpaceOnUse" x="0" y="0" width="${n1(bw)}" height="${n1(bh)}"><rect width="100%" height="100%" fill="black"/>${keeps.map((m) => `<path fill="white" fill-rule="evenodd" d="${svgD(maskPx(m, bw, bh))}"${use(`f${on.indexOf(m)}`, m.feather)}/>`).join("")}</mask>`
     : "";
-  const body = `<g${keeps.length ? ` mask="url(#k)"` : ""}><path fill="white" fill-rule="evenodd" d="${svgD(polys(s.kind), outerMap)}"${use("fo", soft)}/>${hides.map((m) => `<path fill="black" fill-rule="evenodd" d="${svgD(maskPx(m, bw, bh))}"${use(`f${on.indexOf(m)}`, m.feather)}/>`).join("")}</g>`;
+  const body = `<g${keeps.length ? ` mask="url(#k)"` : ""}><path fill="white" fill-rule="evenodd" d="${svgD(outerPolys(s), outerMap)}"${use("fo", soft)}/>${hides.map((m) => `<path fill="black" fill-rule="evenodd" d="${svgD(maskPx(m, bw, bh))}"${use(`f${on.indexOf(m)}`, m.feather)}/>`).join("")}</g>`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${n1(bw)}" height="${n1(bh)}" viewBox="0 0 ${n1(bw)} ${n1(bh)}"><defs>${defs}${keepMask}<mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="${n1(bw)}" height="${n1(bh)}">${body}</mask></defs><rect width="100%" height="100%" fill="white" mask="url(#m)"/></svg>`;
   return `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
 }

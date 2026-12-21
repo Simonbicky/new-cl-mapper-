@@ -343,3 +343,25 @@ details.more[open] { padding-bottom: 8px; }
 .tab.feature.on { background: var(--accent); color: var(--accent-ink); }
 .tab.more { color: var(--muted); font-weight: 500; }
 .chip.feature { border-color: var(--accent); color: var(--accent); }
+.ghost-intro { display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 50% 35%, #142033, #07080a 70%); }
+.intro-card { max-width: 360px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; margin-bottom: 18vh; }
+.intro-card h2 { font-size: 22px; margin: 0; }
+.intro-card p { color: var(--muted); font-size: 14px; line-height: 1.5; margin: 0; }
+.intro-ghost { width: 70px; height: 96px; border-radius: 35px 35px 8px 8px; background: linear-gradient(#e8f6ff, rgba(232, 246, 255, 0)); filter: blur(2px); box-shadow: 0 0 40px rgba(159, 220, 255, 0.5); animation: float 3s ease-in-out infinite; }
+@keyframes float { 50% { transform: translateY(-8px); } }
+.steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.steps span { font-size: 12px; padding: 4px 8px; border-radius: 999px; background: var(--panel-2); color: var(--muted); }
+.steps span.on { background: var(--accent); color: var(--accent-ink); }
+.steps span.done { color: #7ad88a; }
+.btn.big { height: 52px; padding: 0 28px; font-size: 17px; }
+.wizard-dots { display: flex; gap: 6px; margin-bottom: 4px; }
+.wizard-dots span { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
+.wizard-dots span.on { background: var(--accent); }
+.wizard-q { font-size: 20px; margin: 8px 0 10px; }
+.choices { display: flex; flex-direction: column; gap: 8px; }
+.choice { display: flex; gap: 12px; align-items: flex-start; text-align: left; padding: 14px; border-radius: 14px; background: var(--panel-2); border: 1px solid var(--line); }
+.choice.on { border-color: var(--accent); }
+.choice:disabled { opacity: 0.4; }
+.choice-icon { font-size: 26px; line-height: 1; }
+.choice b { display: block; font-size: 16px; margin-bottom: 3px; }
+.choice small { color: var(--muted); font-size: 13px; line-height: 1.4; }

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { MediaView } from "../../media/MediaPicker";
-import type { ColourFill, Content, Effect, ShapeId } from "../../store/session";
+import type { ColourFill, Content, Effect, Pt, ShapeId } from "../../store/session";
 import { micBands, micLevel, micOn } from "../fx/audio";
 import { paint } from "../fx/paint";
 import { beatAt } from "../fx/tempo";
@@ -19,10 +19,10 @@ function frameAudio(now: number) {
 }
 
 /** A canvas that plays a stack of effects inside a shape, in time with the FX tempo. */
-export function EffectCanvas({ effects, shape, bpm, index }: { effects: Effect[]; shape: string; bpm: number; index: number }) {
+export function EffectCanvas({ effects, shape, bpm, index, outline }: { effects: Effect[]; shape: string; bpm: number; index: number; outline?: Pt[] }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const live = useRef({ effects, shape, bpm, index });
-  live.current = { effects, shape, bpm, index };
+  const live = useRef({ effects, shape, bpm, index, outline });
+  live.current = { effects, shape, bpm, index, outline };
   useEffect(() => {
     let raf = 0;
     const loop = () => {
@@ -37,7 +37,7 @@ export function EffectCanvas({ effects, shape, bpm, index }: { effects: Effect[]
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
       const now = performance.now(), { level, bands } = frameAudio(now), L = live.current;
-      const beat = beatAt(now, L.bpm), pts = polys(L.shape)[0];
+      const beat = beatAt(now, L.bpm), pts = L.outline ?? polys(L.shape)[0];
       for (const e of L.effects) paint(ctx, { points: pts }, e, beat, L.index, W, H, level, bands);
       ctx.globalCompositeOperation = "source-over";
     };
@@ -48,12 +48,12 @@ export function EffectCanvas({ effects, shape, bpm, index }: { effects: Effect[]
 }
 
 /** What a shape or window shows. */
-export function ContentView({ content, shape, bpm, index, editing, label }: {
-  content: Content; shape: ShapeId | "frame"; bpm: number; index: number; editing: boolean; label: string;
+export function ContentView({ content, shape, bpm, index, editing, label, outline }: {
+  content: Content; shape: ShapeId | "frame"; bpm: number; index: number; editing: boolean; label: string; outline?: Pt[];
 }) {
   if (content.kind === "colour") return <div className="fill-abs" style={{ background: colourCss(content.colour ?? defaultColour()) }} />;
   if (content.kind === "effects") return content.effects?.length
-    ? <EffectCanvas effects={content.effects} shape={shape} bpm={bpm} index={index} />
+    ? <EffectCanvas effects={content.effects} shape={shape} bpm={bpm} index={index} outline={outline} />
     : editing ? <div className="surface-empty">{label}<small>Pick an effect in the panel</small></div> : null;
   if (content.kind === "none") return null;
   return content.mediaId ? <MediaView id={content.mediaId} fit={content.fit ?? "fill"} />

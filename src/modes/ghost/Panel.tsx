@@ -4,7 +4,8 @@ import type { GhostAuto, GhostState } from "../../store/session";
 import type { ModeProps } from "../types";
 import { bestSide, biggestThatFits, brightness, cm, ghostForSpace, rig, SPACES } from "./auto";
 import { doubleImageMm, MATERIALS, NEC } from "./optics";
-import { autoOf } from "./Stage";
+import { autoOf, needsSetup } from "./Stage";
+import { GhostWizard } from "./Wizard";
 
 const ICON: Record<string, string> = {
   box: "M4 8l8-4 8 4v9l-8 4-8-4z M4 8l8 4 8-4 M12 12v9",
@@ -12,7 +13,12 @@ const ICON: Record<string, string> = {
   pub: "M3 20h18 M5 20v-5h14v5 M8 15V8 M16 15V8 M6 8h12",
 };
 
-export function GhostPanel({ session, update, advanced, toast }: ModeProps) {
+export function GhostPanel(props: ModeProps) {
+  if (needsSetup(props.session.ghost)) return <GhostWizard {...props} />;
+  return <GhostSetup {...props} />;
+}
+
+function GhostSetup({ session, update, advanced, toast }: ModeProps) {
   const g = session.ghost, a = autoOf(g), r = rig(a);
   const set = (p: Partial<GhostState>) => update({ ghost: { ...g, ...p } });
   const setA = (p: Partial<GhostAuto>) => {
@@ -35,6 +41,7 @@ export function GhostPanel({ session, update, advanced, toast }: ModeProps) {
           ))}
         </div>
         <p className="note">{SPACES.find((s) => s.id === a.space)!.blurb}</p>
+        <div className="btns"><Btn onClick={() => set({ auto: undefined, setup: { step: 0, device: a.device, space: a.space } })}>Start the set-up questions again</Btn></div>
       </Group>
 
       <Group title="2 · What makes the ghost" tip="Phone laid flat: the classic tabletop box. Projector: the NEC shines onto a screen hidden to the side, for a person-sized ghost.">

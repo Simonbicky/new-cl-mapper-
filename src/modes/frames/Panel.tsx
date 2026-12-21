@@ -13,7 +13,7 @@ const QUICK: SurfaceKind[] = ["frame", "rect", "circle", "triangle", "arch", "st
 const CORNER = ["Top left", "Top right", "Bottom right", "Bottom left"];
 
 export function FramesPanel(props: ModeProps) {
-  const { session, update, advanced } = props;
+  const { session, update, advanced, toast } = props;
   const f = session.frames;
   const set = (p: Partial<FramesState>) => update({ frames: { ...f, ...p } });
   const sel = f.surfaces.find((s) => s.id === f.sel);
@@ -50,6 +50,9 @@ export function FramesPanel(props: ModeProps) {
       <Group title="Add" tip="Adds a shape to the stage. Drag its amber corner dots onto a real frame or object so the picture fits it exactly.">
         <div className="chip-grid small">
           {QUICK.map((k) => <button key={k} className="chip" onClick={() => addOne(k)}><ShapeIcon id={k} />{shapeLabel(k)}</button>)}
+          <button className={`chip ${f.shapeDraft ? "on" : ""}`} onClick={() => { if (f.shapeDraft) return set({ shapeDraft: undefined }); set({ shapeDraft: [], sel: undefined, selCell: undefined, selMask: undefined }); props.closeSheet?.(); toast("Tap each corner of your shape on the stage, then tap the first dot to finish"); }}>
+            <svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 18l4-12 9 3 3 9z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="3 2" /></svg>{f.shapeDraft ? "Stop drawing" : "Draw your own"}
+          </button>
         </div>
         <details className="more">
           <summary>All shapes</summary>
@@ -90,9 +93,9 @@ export function FramesPanel(props: ModeProps) {
           <Group title={sel.name}>
             <p className="note">Drag the amber dots to fit the shape to your frame. Drag the middle to move it.{sel.cells ? " Tap a window to choose what it shows." : ""}</p>
             <details className="more">
-              <summary><ShapeIcon id={sel.kind} size={18} /> Shape: {shapeLabel(sel.kind)}</summary>
-              <div className="chip-grid small"><button className={`chip ${sel.kind === "frame" ? "on" : ""}`} onClick={() => patch({ kind: "frame" })}><ShapeIcon id="rect" />Picture frame</button></div>
-              <ShapeGrid value={sel.kind} onPick={(kind) => patch({ kind })} />
+              <summary><ShapeIcon id={sel.outline ? "chevron" : sel.kind} size={18} /> Shape: {sel.outline ? "Your own" : shapeLabel(sel.kind)}</summary>
+              <div className="chip-grid small"><button className={`chip ${sel.kind === "frame" && !sel.outline ? "on" : ""}`} onClick={() => patch({ kind: "frame", outline: undefined })}><ShapeIcon id="rect" />Picture frame</button></div>
+              <ShapeGrid value={sel.outline ? undefined : sel.kind} onPick={(kind) => patch({ kind, outline: undefined })} />
             </details>
             <Row label="Mesh warp" tip="For curved or uneven surfaces (a pillar, an arch, a drum, a bumpy wall). Adds a grid of points you drag to bend the picture onto the surface. Off uses the 4 corners.">
               <Seg value={sel.mesh ? String(sel.mesh.cols + 1) : "off"} onChange={(v) => patch(v === "off" ? { mesh: undefined, corners: sel.mesh ? meshCorners(sel.mesh) : sel.corners } : { mesh: makeMesh(sel.mesh ? meshCorners(sel.mesh) : sel.corners, +v) })}
@@ -125,6 +128,13 @@ export function FramesPanel(props: ModeProps) {
           <Group title={target ? `Shows · ${target.label}` : "Shows"} tip="Media plays a clip or photo. Colour projects a solid colour or a blend. Effects are animated lighting and patterns. Off keeps it dark.">
             {target ? <ContentEditor content={target.content} onChange={target.set} advanced={advanced} props={props} />
               : <p className="note">Tap a window on the stage, or pick one above, to choose what it shows.</p>}
+            {target && f.surfaces.length > 1 && (
+              <div className="btns"><Btn onClick={() => {
+                const c = JSON.parse(JSON.stringify(target.content)) as Content;
+                set({ surfaces: f.surfaces.map((s) => (s.cells ? { ...s, cells: s.cells.map((k) => ({ ...k, content: JSON.parse(JSON.stringify(c)) })) } : { ...s, content: JSON.parse(JSON.stringify(c)), mediaId: c.mediaId })) });
+                toast("Every shape now shows the same thing");
+              }}>Use this on every shape</Btn></div>
+            )}
           </Group>
 
           <Group title="Masks" tip="Masks hide part of the picture (Hide inside) or cut it to a shape (Keep only inside). Soft edge fades the cut.">

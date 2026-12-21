@@ -10,5 +10,7 @@ export type ModeProps = {
   /** Tell the shell the thing being edited is on the right, so the button moves left. */
   setFocusRight: (right: boolean) => void;
   openSheet: () => void;
+  /** Hide the controls, e.g. so the person can tap on the stage. */
+  closeSheet?: () => void;
 };
 export type ModeDef = { id: ModeId; name: string; Stage: FC<ModeProps>; Panel: FC<ModeProps>; Quick?: FC<ModeProps>; seed?: () => Partial<Session> };

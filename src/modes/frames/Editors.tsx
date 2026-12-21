@@ -96,7 +96,7 @@ function ColourEditor({ c, onChange, advanced }: { c: ColourFill; onChange: (c: 
 
 function EffectsEditor({ effects, onChange, advanced, props }: { effects: Effect[]; onChange: (e: Effect[]) => void; advanced: boolean; props: ModeProps }) {
   const [adding, setAdding] = useState(!effects.length);
-  const groups = [...new Set(EFFECTS.map((e) => e.group))].filter((g) => g !== "Content");
+  const groups = [...new Set(EFFECTS.map((e) => e.group))];
   const add = (id: EffectId) => { onChange([...effects, makeEffect(id, id === "snow" || id === "starfield" || id === "sparkle" ? "#ffffff" : "#f5b04c")]); setAdding(false); };
   return (
     <>
@@ -115,7 +115,7 @@ function EffectsEditor({ effects, onChange, advanced, props }: { effects: Effect
             <div key={g}>
               <div className="grid-label">{g}</div>
               <div className="chip-grid tiny">
-                {EFFECTS.filter((x) => x.group === g).map((x) => <button key={x.id} className="chip" onClick={() => add(x.id)}>{x.label}</button>)}
+                {EFFECTS.filter((x) => x.group === g && x.id !== "media").map((x) => <button key={x.id} className="chip" onClick={() => add(x.id)}>{x.label}</button>)}
               </div>
             </div>
           ))}

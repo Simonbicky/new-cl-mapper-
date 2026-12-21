@@ -33,7 +33,7 @@ export function App() {
 
   if (!session) return <div className="stage" />;
   const def = MODES.find((m) => m.id === session.mode)!;
-  const props = { session, update, advanced, perform: perform.on, toast, setFocusRight, openSheet: () => setSnap("full") };
+  const props = { session, update, advanced, perform: perform.on, toast, setFocusRight, openSheet: () => setSnap("full"), closeSheet: () => setSnap("hidden") };
   const panelDef = tab === "show" || tab === "live" ? null : MODES.find((m) => m.id === tab)!;
 
   const pickTab = (t: ModeId | "show" | "live") => {
