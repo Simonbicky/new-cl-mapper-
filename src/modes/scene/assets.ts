@@ -3,51 +3,165 @@ import type { AssetKind } from "../../store/session";
 
 export { ASSETS } from "./library";
 
-const mat = (color: number, rough = 0.7, metal = 0.1) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
-const BLACK = mat(0x141416), METAL = mat(0x8a8f99, 0.35, 0.8), WOOD = mat(0x6b4a2f), GREY = mat(0x2b2e35), CHROME = mat(0xd8dbe0, 0.2, 1);
+const std = (color: number, roughness = 0.6, metalness = 0, extra: THREE.MeshStandardMaterialParameters = {}) =>
+  new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+const M = {
+  black: std(0x0e0e10, 0.85),
+  satin: std(0x18181b, 0.45, 0.1),
+  alu: std(0xb9bec7, 0.28, 1),
+  chrome: std(0xe6e9ee, 0.12, 1),
+  brass: std(0xc8a24a, 0.22, 1),
+  tolex: std(0x1a1a1c, 0.95),
+  grille: std(0x2b2723, 1),
+  piping: std(0xd9c9a3, 0.5),
+  shell: std(0x8c1d22, 0.3, 0.2, { envMapIntensity: 1.2 }),
+  head: std(0xece9e2, 0.7),
+  wood: std(0x5a3b22, 0.55),
+  deck: std(0x16171b, 0.6, 0.05),
+  white: std(0xf2f2f0, 0.35),
+  lens: std(0x223344, 0.05, 0.6),
+};
 
 function box(w: number, h: number, d: number, m: THREE.Material, x = 0, y = h / 2, z = 0) {
   const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o;
 }
-function cyl(r: number, h: number, m: THREE.Material, x = 0, y = h / 2, z = 0, rx = 0) {
-  const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), m); o.position.set(x, y, z); o.rotation.x = rx; return o;
+function cyl(rt: number, rb: number, h: number, m: THREE.Material, x = 0, y = h / 2, z = 0, seg = 32) {
+  const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); o.position.set(x, y, z); return o;
+}
+function rod(a: THREE.Vector3, b: THREE.Vector3, r: number, m: THREE.Material) {
+  const d = new THREE.Vector3().subVectors(b, a), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 8), m);
+  o.position.copy(a).addScaledVector(d, 0.5);
+  o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  return o;
 }
 /** A plane named "media" that the stage paints the item's video or photo onto. */
 function mediaPlane(w: number, h: number, y: number, z: number) {
-  const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: 0x1a1d24 }));
+  const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: 0x111318, toneMapped: false }));
   o.name = "media"; o.position.set(0, y, z); return o;
 }
+const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-/** Simple, recognisable stand-ins in metres. The group's origin sits on the floor. */
+/** Square box truss: four chords with zig-zag lacing, from a to b along x. */
+function truss(len: number, y: number, size = 0.29) {
+  const g = new THREE.Group(), s = size / 2, r = 0.024;
+  const corners = [[-s, -s], [s, -s], [s, s], [-s, s]];
+  for (const [cy, cz] of corners) g.add(rod(v(-len / 2, y + cy, cz), v(len / 2, y + cy, cz), r, M.alu));
+  const n = Math.max(2, Math.round(len / size));
+  for (let i = 0; i < n; i++) {
+    const x0 = -len / 2 + (i * len) / n, x1 = -len / 2 + ((i + 1) * len) / n;
+    for (let f = 0; f < 4; f++) {
+      const [ay, az] = corners[f], [by, bz] = corners[(f + 1) % 4];
+      g.add(rod(v(i % 2 ? x0 : x1, y + ay, az), v(i % 2 ? x1 : x0, y + by, bz), 0.011, M.alu));
+    }
+  }
+  return g;
+}
+function tower(h: number, x: number, size = 0.29) {
+  const t = truss(h, 0, size); t.rotation.z = Math.PI / 2; t.position.set(x, h / 2, 0); return t;
+}
+
+/** Moving-head style lamp; the stage adds the real light and beam where it finds userData.lamp. */
+function lamp(x: number, y: number, z: number, color: number) {
+  const g = new THREE.Group();
+  g.add(box(0.22, 0.08, 0.22, M.black, 0, 0.04, 0), cyl(0.11, 0.13, 0.26, M.satin, 0, -0.14, 0));
+  const lens = cyl(0.09, 0.09, 0.01, new THREE.MeshBasicMaterial({ color, toneMapped: false }), 0, -0.275, 0);
+  g.add(lens);
+  g.position.set(x, y, z);
+  g.userData.lamp = color;
+  return g;
+}
+
+function drum(r: number, h: number, x: number, y: number, z: number, tilt = 0) {
+  const g = new THREE.Group();
+  g.add(cyl(r, r, h, M.shell, 0, 0, 0), cyl(r * 1.02, r * 1.02, 0.012, M.chrome, 0, h / 2, 0), cyl(r * 1.02, r * 1.02, 0.012, M.chrome, 0, -h / 2, 0));
+  g.add(cyl(r * 0.98, r * 0.98, 0.004, M.head, 0, h / 2 + 0.006, 0));
+  g.position.set(x, y, z); g.rotation.x = tilt;
+  return g;
+}
+function cymbal(r: number, x: number, h: number, z: number) {
+  const g = new THREE.Group();
+  g.add(rod(v(x, 0, z), v(x, h, z), 0.009, M.chrome));
+  for (const a of [0, 2.1, 4.2]) g.add(rod(v(x, 0.25, z), v(x + Math.cos(a) * 0.22, 0, z + Math.sin(a) * 0.22), 0.007, M.chrome));
+  const c = new THREE.Mesh(new THREE.ConeGeometry(r, 0.035, 40, 1, true), new THREE.MeshStandardMaterial({ color: 0xd4ad55, roughness: 0.25, metalness: 1, side: THREE.DoubleSide }));
+  c.position.set(x, h + 0.01, z); c.rotation.x = 0.12;
+  g.add(c);
+  return g;
+}
+
+function person(mat: THREE.Material) {
+  const g = new THREE.Group(), cap = (r: number, l: number) => new THREE.CapsuleGeometry(r, l, 6, 14);
+  const part = (geo: THREE.BufferGeometry, x: number, y: number, z = 0, rz = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.z = rz; g.add(o); };
+  part(cap(0.075, 0.68), -0.1, 0.45); part(cap(0.075, 0.68), 0.1, 0.45); // legs
+  part(cap(0.17, 0.42), 0, 1.15); // torso
+  part(cap(0.05, 0.5), -0.24, 1.12, 0, 0.12); part(cap(0.05, 0.5), 0.24, 1.12, 0, -0.12); // arms
+  part(new THREE.SphereGeometry(0.105, 24, 18), 0, 1.6); // head
+  return g;
+}
+
+/** Recognisable stand-ins in metres. The group's origin sits on the floor. */
 export function buildMesh(kind: AssetKind): THREE.Group {
   const g = new THREE.Group();
   const add = (...o: THREE.Object3D[]) => g.add(...o);
   switch (kind) {
-    case "stage": add(box(6, 0.4, 3.5, mat(0x1b1c20, 0.9)), box(6.02, 0.02, 3.52, mat(0x2a2c33), 0, 0.41)); break;
-    case "truss": add(box(0.29, 3.2, 0.29, METAL, -2.2, 1.6), box(0.29, 3.2, 0.29, METAL, 2.2, 1.6), box(4.7, 0.29, 0.29, METAL, 0, 3.2)); break;
-    case "speaker": add(box(0.55, 0.85, 0.45, BLACK), cyl(0.2, 0.03, GREY, 0, 0.5, 0.23, Math.PI / 2), cyl(0.07, 0.03, GREY, 0, 0.75, 0.23, Math.PI / 2)); break;
-    case "amp": add(box(0.72, 0.55, 0.3, BLACK), box(0.62, 0.38, 0.01, mat(0x3a3a3a, 1), 0, 0.24, 0.155), box(0.72, 0.08, 0.3, mat(0x9a7b4f), 0, 0.51)); break;
-    case "drums": {
-      add(cyl(0.28, 0.45, mat(0x7a1f1f), 0, 0.3, 0, Math.PI / 2)); // kick on its side
-      add(cyl(0.18, 0.16, CHROME, -0.45, 0.62, 0.3), cyl(0.16, 0.16, mat(0x7a1f1f), -0.18, 0.78, -0.05), cyl(0.16, 0.16, mat(0x7a1f1f), 0.18, 0.78, -0.05));
-      add(cyl(0.22, 0.32, mat(0x7a1f1f), 0.5, 0.36, 0.25), cyl(0.012, 1, METAL, -0.7, 0.5, -0.1), cyl(0.012, 1.2, METAL, 0.75, 0.6, -0.2));
-      add(cyl(0.22, 0.01, mat(0xc9a44a, 0.3, 1), -0.7, 1, -0.1), cyl(0.28, 0.01, mat(0xc9a44a, 0.3, 1), 0.75, 1.2, -0.2));
+    case "stage":
+      add(box(6, 0.4, 3.5, M.black), box(6, 0.025, 3.5, M.deck, 0, 0.4125));
+      add(box(6.02, 0.04, 0.04, M.alu, 0, 0.42, 1.75)); // nosing
+      break;
+    case "truss": {
+      add(tower(3.2, -2.3), tower(3.2, 2.3), truss(4.9, 3.2));
+      [-1.6, -0.55, 0.55, 1.6].forEach((x, i) => add(lamp(x, 3.03, 0, [0xff3d6e, 0x4f7bff, 0x4f7bff, 0xff3d6e][i])));
       break;
     }
-    case "mic": add(cyl(0.15, 0.02, BLACK, 0, 0.01), cyl(0.012, 1.55, METAL), new THREE.Mesh(new THREE.SphereGeometry(0.035), GREY).translateY(1.58)); break;
-    case "keyboard": add(box(0.04, 0.78, 0.04, METAL, -0.45, 0.39), box(0.04, 0.78, 0.04, METAL, 0.45, 0.39), box(1.25, 0.1, 0.32, BLACK, 0, 0.83), box(1.15, 0.015, 0.14, mat(0xeeeeee, 0.4), 0, 0.885, 0.06)); break;
-    case "screen": add(box(0.04, 1.2, 0.04, METAL, -1.05, 0.6), box(0.04, 1.2, 0.04, METAL, 1.05, 0.6), box(2.16, 1.36, 0.04, BLACK, 0, 1.88), mediaPlane(2.04, 1.53 * 0.82, 1.88, 0.025)); break;
-    case "frame": add(box(0.36, 0.46, 0.03, WOOD, 0, 1.4), mediaPlane(0.3, 0.4, 1.4, 0.017), box(0.04, 1.4, 0.04, BLACK, 0, 0.7, -0.03)); break;
+    case "speaker":
+      add(box(0.56, 0.9, 0.46, M.tolex), box(0.5, 0.84, 0.01, M.grille, 0, 0.45, 0.235));
+      add(cyl(0.2, 0.2, 0.02, M.black, 0, 0.36, 0.24).rotateX(Math.PI / 2), cyl(0.08, 0.08, 0.02, M.black, 0, 0.73, 0.24).rotateX(Math.PI / 2));
+      add(cyl(0.02, 0.02, 0.6, M.black, 0, -0.3, 0)); // pole stub hides under
+      break;
+    case "amp":
+      add(box(0.74, 0.56, 0.3, M.tolex), box(0.64, 0.36, 0.01, M.grille, 0, 0.24, 0.152), box(0.74, 0.11, 0.3, M.piping, 0, 0.505));
+      for (let i = 0; i < 6; i++) add(cyl(0.012, 0.012, 0.02, M.chrome, -0.25 + i * 0.1, 0.505, 0.16).rotateX(Math.PI / 2));
+      add(box(0.16, 0.03, 0.03, M.black, 0, 0.58, 0)); // handle
+      break;
+    case "drums":
+      add(drum(0.28, 0.42, 0, 0.3, 0, Math.PI / 2)); // kick
+      add(drum(0.18, 0.14, -0.42, 0.62, 0.32, 0.15), drum(0.15, 0.13, -0.16, 0.8, -0.02, 0.35), drum(0.16, 0.14, 0.18, 0.8, -0.02, 0.35), drum(0.22, 0.38, 0.52, 0.42, 0.28));
+      add(cymbal(0.2, -0.7, 0.95, 0.1), cymbal(0.26, 0.78, 1.15, -0.15), cymbal(0.24, -0.45, 1.25, -0.35));
+      add(cyl(0.18, 0.18, 0.08, M.satin, 0, 0.48, 0.7)); // throne
+      break;
+    case "mic":
+      for (const a of [0, 2.1, 4.2]) add(rod(v(0, 0.3, 0), v(Math.cos(a) * 0.25, 0, Math.sin(a) * 0.25), 0.01, M.black));
+      add(rod(v(0, 0.3, 0), v(0, 1.45, 0), 0.012, M.black), rod(v(0, 1.45, 0), v(0, 1.52, 0.2), 0.01, M.black));
+      add(cyl(0.022, 0.016, 0.16, M.satin, 0, 1.56, 0.26).rotateX(-0.6), new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 12), M.grille).translateY(1.62).translateZ(0.3));
+      break;
+    case "keyboard": {
+      add(rod(v(-0.45, 0, -0.15), v(0.45, 0.8, 0.15), 0.016, M.black), rod(v(0.45, 0, -0.15), v(-0.45, 0.8, 0.15), 0.016, M.black));
+      add(box(1.25, 0.1, 0.34, M.satin, 0, 0.85));
+      add(box(1.15, 0.02, 0.15, M.white, 0, 0.905, 0.06));
+      for (let i = 0; i < 25; i++) if ([0, 1, 3, 4, 5].includes(i % 7)) add(box(0.024, 0.025, 0.09, M.black, -0.538 + i * 0.044, 0.92, 0.025)); // black keys between whites
+      break;
+    }
+    case "screen":
+      add(box(0.05, 1.25, 0.05, M.black, -1.06, 0.62), box(0.05, 1.25, 0.05, M.black, 1.06, 0.62));
+      add(box(2.18, 1.4, 0.05, M.black, 0, 1.92), mediaPlane(2.06, 1.26, 1.92, 0.027));
+      break;
+    case "frame":
+      add(box(0.36, 0.46, 0.03, M.wood, 0, 1.4), box(0.32, 0.42, 0.031, std(0xd8ccb0, 0.9), 0, 1.4), mediaPlane(0.26, 0.36, 1.4, 0.018));
+      add(rod(v(0, 1.18, -0.02), v(0, 0, -0.25), 0.012, M.black), rod(v(-0.15, 1.18, -0.02), v(-0.15, 0, 0.1), 0.01, M.black), rod(v(0.15, 1.18, -0.02), v(0.15, 0, 0.1), 0.01, M.black));
+      break;
     case "pane": {
-      const glass = new THREE.MeshPhysicalMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.18, roughness: 0, metalness: 0.2, side: THREE.DoubleSide });
+      const glass = new THREE.MeshPhysicalMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.16, roughness: 0.02, metalness: 0, clearcoat: 1, reflectivity: 0.9, side: THREE.DoubleSide });
       const p = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), glass); p.position.set(0, 0.45, 0); p.rotation.x = -Math.PI / 4; add(p);
-      add(box(1.24, 0.03, 0.03, METAL, 0, 0.03, 0.42), box(1.24, 0.03, 0.03, METAL, 0, 0.87, -0.42));
+      add(box(1.24, 0.03, 0.03, M.alu, 0, 0.03, 0.42), box(1.24, 0.03, 0.03, M.alu, 0, 0.87, -0.42));
+      add(rod(v(-0.62, 0.03, 0.42), v(-0.62, 0.87, -0.42), 0.015, M.alu), rod(v(0.62, 0.03, 0.42), v(0.62, 0.87, -0.42), 0.015, M.alu));
       break;
     }
-    case "projector": add(box(0.4, 0.14, 0.31, mat(0xe8e8ea, 0.5)), cyl(0.04, 0.02, BLACK, 0.12, 0.09, 0.16, Math.PI / 2)); break;
+    case "projector": // NEC NP-M260XS-ish proportions
+      add(box(0.4, 0.14, 0.31, std(0xe9e9eb, 0.45)), box(0.4, 0.02, 0.31, std(0x9aa0a8, 0.4, 0.3), 0, 0.15));
+      add(cyl(0.045, 0.05, 0.03, M.lens, 0.11, 0.08, 0.165).rotateX(Math.PI / 2));
+      break;
     case "person": {
-      const body = new THREE.MeshStandardMaterial({ color: 0xdfe6ff, transparent: true, opacity: 0.55, emissive: 0x334466 });
-      add(new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 1.05, 6, 12), body).translateY(0.75), new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), body).translateY(1.62));
+      const ghost = new THREE.MeshStandardMaterial({ color: 0xdfe8ff, roughness: 0.6, transparent: true, opacity: 0.55, emissive: 0x6d86c8, emissiveIntensity: 0.6, depthWrite: false });
+      add(person(ghost));
       break;
     }
   }
