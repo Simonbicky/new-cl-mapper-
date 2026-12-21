@@ -7,6 +7,7 @@ import { uid, type SceneItem, type SceneState } from "../../store/session";
 import type { ModeProps } from "../types";
 import { buildMesh } from "./assets";
 import { offscreenVideos, playEverything } from "../../media/play";
+import { acquireLive, live as liveFeed, LIVE_ID, releaseLive, startLive } from "../../media/live";
 
 const VIEWS = {
   audience: { pos: [0, 2.2, 7.5], target: [0, 1, -0.5] },
@@ -16,7 +17,10 @@ const VIEWS = {
 } as const;
 
 const textures = new Map<string, THREE.Texture>();
+const liveTex = new THREE.CanvasTexture(liveFeed.canvas);
+liveTex.colorSpace = THREE.SRGBColorSpace;
 async function textureFor(id: string): Promise<THREE.Texture | null> {
+  if (id === LIVE_ID) { acquireLive(); if (liveFeed.status === "off") startLive(); return liveTex; }
   if (textures.has(id)) return textures.get(id)!;
   const url = await mediaUrl(id);
   if (!url) return null;
@@ -204,12 +208,14 @@ export function SceneStage({ session, update, perform, setFocusRight }: ModeProp
       const W = el.clientWidth, H = el.clientHeight;
       if (renderer.domElement.width !== Math.round(W * renderer.getPixelRatio()) || renderer.domElement.height !== Math.round(H * renderer.getPixelRatio())) { renderer.setSize(W, H); camera.aspect = W / H; camera.updateProjectionMatrix(); }
       controls.update();
+      if (liveFeed.status === "on") liveTex.needsUpdate = true;
       renderer.render(scene, camera);
     };
     loop();
     return () => {
       cancelAnimationFrame(raf);
       offscreenVideos.forEach((v) => v.pause()); // stop decoding off-screen video after leaving Scene
+      if (liveFeed.status !== "off") releaseLive();
       window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp);
       controls.dispose(); pmrem.dispose();
       scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose()); } });

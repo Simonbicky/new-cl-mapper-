@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { addMedia, deleteMedia, listMedia, mediaUrl, MediaTooBig, type MediaInfo } from "../store/db";
+import { LIVE_ID, live, onLive, setLiveSettings } from "./live";
+import { LiveView } from "./LiveView";
+import { Row, Seg, Toggle } from "../shell/ui";
+import { useReducer } from "react";
 
 export function useLibrary() {
   const [items, setItems] = useState<MediaInfo[]>([]);
@@ -47,6 +51,11 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", toast }
         <button className="thumb add" onClick={() => input.current?.click()} disabled={busy}>
           <span>{busy ? "Saving…" : "＋ Upload"}</span>
         </button>
+        {accept.includes("video") && (
+          <button className={`thumb live ${value === LIVE_ID ? "on" : ""}`} onClick={() => onPick(LIVE_ID)}>
+            <span><span className="live-dot" />Live<br />camera</span>
+          </button>
+        )}
         {value && <button className="thumb none" onClick={() => onPick(undefined)}><span>None</span></button>}
         {shown.map((m) => (
           <div key={m.id} className={`thumb ${m.id === value ? "on" : ""}`} onClick={() => onPick(m.id)}>
@@ -57,13 +66,18 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", toast }
           </div>
         ))}
       </div>
+      {value === LIVE_ID && <LiveSettingsPanel />}
       <input ref={input} type="file" accept={accept} multiple hidden onChange={(e) => { upload(e.target.files); e.target.value = ""; }} />
     </div>
   );
 }
 
 /** A <video> or <img> for a library item; videos follow the iPhone autoplay rules. */
-export function MediaView({ id, fit = "fit", style, className }: { id?: string; fit?: "fit" | "fill" | "stretch"; style?: React.CSSProperties; className?: string }) {
+export function MediaView(p: { id?: string; fit?: "fit" | "fill" | "stretch"; style?: React.CSSProperties; className?: string }) {
+  return p.id === LIVE_ID ? <LiveView fit={p.fit} style={p.style} className={p.className} /> : <FileView {...p} />;
+}
+
+function FileView({ id, fit = "fit", style, className }: { id?: string; fit?: "fit" | "fill" | "stretch"; style?: React.CSSProperties; className?: string }) {
   const [url, setUrl] = useState<string | null>(null);
   const [kind, setKind] = useState<"video" | "image">("image");
   useEffect(() => {
@@ -78,4 +92,20 @@ export function MediaView({ id, fit = "fit", style, className }: { id?: string; 
   return kind === "video"
     ? <video className={className} src={url} style={s} muted playsInline loop autoPlay />
     : <img className={className} src={url} style={s} alt="" draggable={false} />;
+}
+
+function LiveSettingsPanel() {
+  const [, rerender] = useReducer((x: number) => x + 1, 0);
+  useEffect(() => onLive(rerender), []);
+  const s = live.settings;
+  return (
+    <div className="live-settings">
+      <p className="note">Live ghost: the camera cuts out whoever is in front of it and turns them into a ghost on black. A plain wall behind them works best.</p>
+      <Row label="Camera"><Seg value={s.facing} onChange={(v) => setLiveSettings({ facing: v })} options={[{ id: "user", label: "Front" }, { id: "environment", label: "Back" }]} /></Row>
+      <Row label="Look"><Seg value={s.look} onChange={(v) => setLiveSettings({ look: v })} options={[{ id: "cold", label: "Cold" }, { id: "sepia", label: "1920s sepia" }, { id: "natural", label: "Natural" }]} /></Row>
+      <Toggle label="Auto-frame the person" value={s.autoFrame} onChange={(v) => setLiveSettings({ autoFrame: v })} />
+      <Toggle label="Mirror" value={s.mirror} onChange={(v) => setLiveSettings({ mirror: v })} />
+      {live.status === "error" && <p className="warn">{live.message}</p>}
+    </div>
+  );
 }

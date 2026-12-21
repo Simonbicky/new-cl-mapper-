@@ -191,3 +191,9 @@ select.sel { height: 36px; flex: 1; background: var(--panel-2); border: 1px soli
 /* scene */
 .scene-stage canvas { display: block; touch-action: none; }
 .tap-btn.on { border-color: var(--accent); color: var(--accent); }
+
+/* live ghost */
+.live-start { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 12px; color: var(--text); font-size: 13px; font-weight: 600; background: rgba(0,0,0,0.55); }
+.thumb.live { background: radial-gradient(circle at 50% 40%, #3a4a6b, #0b0d12); color: #fff; }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; display: inline-block; margin-right: 6px; box-shadow: 0 0 8px #ef4444; }
+.live-settings { padding: 6px 0; }

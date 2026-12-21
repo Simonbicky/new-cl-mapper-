@@ -7,6 +7,7 @@ import { compositeFor, effectAlpha } from "./effects";
 import { micBands, micLevel, micOn } from "./audio";
 import { mediaUrl, getMedia } from "../../store/db";
 import { offscreenVideos } from "../../media/play";
+import { acquireLive, live, LIVE_ID, startLive } from "../../media/live";
 import { beatAt } from "./tempo";
 
 const SNAP_PX = 18;
@@ -26,7 +27,8 @@ const rnd = (n: number) => { const s = Math.sin(n * 12.9898) * 43758.5453; retur
 
 // media inside shapes: one element per library item, kept playing
 const mediaEls = new Map<string, HTMLVideoElement | HTMLImageElement | null>();
-function mediaEl(id: string) {
+function mediaEl(id: string): HTMLVideoElement | HTMLImageElement | HTMLCanvasElement | null | undefined {
+  if (id === LIVE_ID) { if (live.status === "off") { acquireLive(); startLive(); } return live.canvas; }
   if (mediaEls.has(id)) return mediaEls.get(id);
   mediaEls.set(id, null);
   Promise.all([mediaUrl(id), getMedia(id)]).then(([url, m]) => {
@@ -89,7 +91,7 @@ function paint(ctx: CanvasRenderingContext2D, s: FxShape, e: Effect, beat: numbe
     }
   } else if (e.id === "media") {
     const el = e.mediaId ? mediaEl(e.mediaId) : null;
-    const iw = el ? ("videoWidth" in el ? el.videoWidth : el.naturalWidth) : 0, ih = el ? ("videoHeight" in el ? el.videoHeight : el.naturalHeight) : 0;
+    const iw = !el ? 0 : "videoWidth" in el ? el.videoWidth : "naturalWidth" in el ? el.naturalWidth : el.width, ih = !el ? 0 : "videoHeight" in el ? el.videoHeight : "naturalHeight" in el ? el.naturalHeight : el.height;
     if (el && iw && ih) { const sc = Math.max(b.w / iw, b.h / ih); ctx.drawImage(el, b.x + (b.w - iw * sc) / 2, b.y + (b.h - ih * sc) / 2, iw * sc, ih * sc); }
   } else if (e.id === "sweep") {
     const t = (beat * e.speed * 0.5) % 1, cx = b.x - b.w * 0.3 + t * b.w * 1.6, bw = b.w * 0.3;
