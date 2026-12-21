@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { addMedia, deleteMedia, listMedia, mediaUrl, MediaTooBig, type MediaInfo } from "../store/db";
+import { addMedia, deleteMedia, listMedia, mediaInfo, mediaUrl, MediaTooBig, type MediaInfo } from "../store/db";
 import { LIVE_ID, live, onLive, setLiveSettings } from "./live";
 import { LiveView } from "./LiveView";
 import { makePhotoGhost } from "./photoGhost";
@@ -110,20 +110,19 @@ export function MediaView(p: { id?: string; fit?: "fit" | "fill" | "stretch"; st
 }
 
 function FileView({ id, fit = "fit", style, className }: { id?: string; fit?: "fit" | "fill" | "stretch"; style?: React.CSSProperties; className?: string }) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [kind, setKind] = useState<"video" | "image">("image");
+  const [m, setM] = useState<{ url: string; kind: "video" | "image" } | null>(null);
   useEffect(() => {
-    setUrl(null);
-    if (!id) return;
-    mediaUrl(id).then(setUrl);
-    listMedia().then((l) => setKind(l.find((m) => m.id === id)?.kind ?? "image"));
+    let on = true;
+    setM(null);
+    if (id) mediaInfo(id).then((x) => on && setM(x)); // kind and link together: no flash of a video as a picture
+    return () => { on = false; };
   }, [id]);
-  if (!url) return null;
+  if (!m) return null;
   const objectFit = fit === "fit" ? "contain" : fit === "fill" ? "cover" : "fill";
   const s = { width: "100%", height: "100%", objectFit, display: "block", ...style } as React.CSSProperties;
-  return kind === "video"
-    ? <video className={className} src={url} style={s} muted playsInline loop autoPlay />
-    : <img className={className} src={url} style={s} alt="" draggable={false} />;
+  return m.kind === "video"
+    ? <video className={className} src={m.url} style={s} muted playsInline loop autoPlay />
+    : <img className={className} src={m.url} style={s} alt="" draggable={false} />;
 }
 
 function LiveSettingsPanel() {

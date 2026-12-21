@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { listMedia, mediaUrl } from "../../store/db";
+import { mediaInfo } from "../../store/db";
 import { uid, type SceneItem, type SceneState } from "../../store/session";
 import type { ModeProps } from "../types";
 import { buildMesh } from "./assets";
@@ -22,9 +22,9 @@ liveTex.colorSpace = THREE.SRGBColorSpace;
 async function textureFor(id: string): Promise<THREE.Texture | null> {
   if (id === LIVE_ID) { acquireLive(); if (liveFeed.status === "off") startLive(); return liveTex; }
   if (textures.has(id)) return textures.get(id)!;
-  const url = await mediaUrl(id);
-  if (!url) return null;
-  const kind = (await listMedia()).find((m) => m.id === id)?.kind;
+  const info = await mediaInfo(id);
+  if (!info) return null;
+  const { url, kind } = info;
   let tex: THREE.Texture;
   if (kind === "video") {
     const v = Object.assign(document.createElement("video"), { src: url, muted: true, loop: true, playsInline: true, autoplay: true, crossOrigin: "anonymous" });
@@ -42,7 +42,7 @@ export function SceneStage({ session, update, perform, setFocusRight }: ModeProp
   const wrap = useRef<HTMLDivElement>(null);
   const live = useRef({ sc: session.scene, perform });
   live.current = { sc: session.scene, perform };
-  const api = useRef<{ sync: () => void; view: (v: keyof typeof VIEWS) => void } | null>(null);
+  const api = useRef<{ sync: () => void; view: (v: keyof typeof VIEWS) => void; lockCamera: (on: boolean) => void } | null>(null);
   const set = (p: Partial<SceneState>) => update({ scene: { ...live.current.sc, ...p } });
 
   useEffect(() => {
@@ -144,7 +144,7 @@ export function SceneStage({ session, update, perform, setFocusRight }: ModeProp
       const a = el.clientWidth / Math.max(1, el.clientHeight), k = a < 1 ? 0.8 / a : 1; // step back on a portrait phone
       camera.position.fromArray(VIEWS[v].pos as unknown as number[]).sub(controls.target).multiplyScalar(k).add(controls.target); controls.update();
     };
-    api.current = { sync, view };
+    api.current = { sync, view, lockCamera: (on: boolean) => { controls.enabled = !on; } }; // Perform: triple-tap must not move the camera
     view("audience");
     sync();
 
@@ -190,10 +190,12 @@ export function SceneStage({ session, update, perform, setFocusRight }: ModeProp
     const onUp = (e: PointerEvent) => {
       if (!drag && !live.current.perform && !live.current.sc.add) {
         // a tap on empty space clears the selection; an orbit drag doesn't
-        const moved = Math.hypot(e.clientX - (downAt?.x ?? e.clientX), e.clientY - (downAt?.y ?? e.clientY)) > 6;
-        if (!moved && live.current.sc.sel) set({ sel: undefined });
+        if (downAt) { // only a tap that started on the 3D view clears the selection, never a tap in the panel
+          const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 6;
+          if (!moved && live.current.sc.sel) set({ sel: undefined });
+        }
       }
-      drag = null; controls.enabled = true;
+      drag = null; downAt = null; controls.enabled = !live.current.perform;
     };
     let downAt: { x: number; y: number } | null = null;
     const rec = (e: PointerEvent) => { downAt = { x: e.clientX, y: e.clientY }; };
@@ -217,13 +219,14 @@ export function SceneStage({ session, update, perform, setFocusRight }: ModeProp
       offscreenVideos.forEach((v) => v.pause()); // stop decoding off-screen video after leaving Scene
       if (liveFeed.status !== "off") releaseLive();
       window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp);
+      renderer.domElement.removeEventListener("pointerdown", rec); renderer.domElement.removeEventListener("pointerdown", onDown);
       controls.dispose(); pmrem.dispose();
       scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose()); } });
       renderer.dispose(); renderer.forceContextLoss(); el.removeChild(renderer.domElement);
     };
   }, []);
 
-  useEffect(() => { api.current?.sync(); }, [session.scene, perform]);
+  useEffect(() => { api.current?.sync(); api.current?.lockCamera(perform); }, [session.scene, perform]);
   useEffect(() => { if (session.scene.cam) api.current?.view(session.scene.cam.view); }, [session.scene.cam?.n]);
   useEffect(() => { setFocusRight(false); playEverything(); }, []);
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { lastSessionId, loadSession, saveSession } from "./db";
 import { loadInitial, makeSaver } from "./saver";
+import { History } from "./history";
 import { newSession, type ModeId, type Session } from "./session";
 
 /** Fill in fields added to the app since a show was saved. */
@@ -13,6 +14,8 @@ export function useSession(seed: (mode: ModeId) => Session, toast: (m: string) =
   const [session, setSession] = useState<Session | null>(null);
   const saver = useRef(makeSaver<Session>(saveSession, 400, () => toast("Couldn't save — the phone may be out of storage.")));
   const loaded = useRef(false);
+  const history = useRef(new History<Session>());
+  const [, bump] = useState(0);
 
   useEffect(() => {
     loadInitial(async () => { const id = await lastSessionId(); return id ? loadSession(id) : undefined; }, () => seed("frames"), 4000)
@@ -38,8 +41,16 @@ export function useSession(seed: (mode: ModeId) => Session, toast: (m: string) =
   }, [session]);
 
   const update = useCallback((patch: Partial<Session>) => {
-    setSession((prev) => (prev ? { ...prev, ...patch, updated: Date.now() } : prev));
+    setSession((prev) => {
+      if (!prev) return prev;
+      history.current.record(prev);
+      return { ...prev, ...patch, updated: Date.now() };
+    });
+    bump((n) => n + 1);
   }, []);
-  const replace = useCallback((s: Session) => setSession(s), []);
-  return { session, update, replace };
+  const replace = useCallback((s: Session) => { history.current = new History<Session>(); setSession(s); bump((n) => n + 1); }, []);
+  const step = (dir: "undo" | "redo") => setSession((cur) => (cur ? history.current[dir](cur) ?? cur : cur));
+  const undo = useCallback(() => { step("undo"); bump((n) => n + 1); }, []);
+  const redo = useCallback(() => { step("redo"); bump((n) => n + 1); }, []);
+  return { session, update, replace, undo, redo, canUndo: history.current.canUndo, canRedo: history.current.canRedo };
 }

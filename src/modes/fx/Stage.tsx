@@ -5,7 +5,7 @@ import { uid } from "../../store/session";
 import type { ModeProps } from "../types";
 import { compositeFor, effectAlpha } from "./effects";
 import { micBands, micLevel, micOn } from "./audio";
-import { mediaUrl, getMedia } from "../../store/db";
+import { mediaInfo } from "../../store/db";
 import { offscreenVideos } from "../../media/play";
 import { acquireLive, live, LIVE_ID, startLive } from "../../media/live";
 import { beatAt } from "./tempo";
@@ -31,8 +31,9 @@ function mediaEl(id: string): HTMLVideoElement | HTMLImageElement | HTMLCanvasEl
   if (id === LIVE_ID) { if (live.status === "off") { acquireLive(); startLive(); } return live.canvas; }
   if (mediaEls.has(id)) return mediaEls.get(id);
   mediaEls.set(id, null);
-  Promise.all([mediaUrl(id), getMedia(id)]).then(([url, m]) => {
-    if (!url || !m) return;
+  mediaInfo(id).then((m) => {
+    if (!m) return;
+    const url = m.url;
     if (m.kind === "video") {
       const v = Object.assign(document.createElement("video"), { src: url, muted: true, loop: true, playsInline: true, autoplay: true });
       v.setAttribute("playsinline", ""); v.play().catch(() => {}); offscreenVideos.add(v); mediaEls.set(id, v);

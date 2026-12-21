@@ -24,9 +24,13 @@ export function usePerform() {
       if (taps.current.length >= 3) { taps.current = []; exit(); }
     };
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && exit();
+    const onVis = async () => { // iOS drops the wake lock when the app is hidden
+      if (document.visibilityState === "visible") try { lock.current = await navigator.wakeLock?.request("screen"); } catch { /* ignore */ }
+    };
+    document.addEventListener("visibilitychange", onVis);
     window.addEventListener("pointerdown", onTap);
     window.addEventListener("keydown", onKey);
-    return () => { window.removeEventListener("pointerdown", onTap); window.removeEventListener("keydown", onKey); };
+    return () => { window.removeEventListener("pointerdown", onTap); window.removeEventListener("keydown", onKey); document.removeEventListener("visibilitychange", onVis); };
   }, [on, exit]);
 
   return { on, enter, exit };

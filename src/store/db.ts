@@ -45,18 +45,22 @@ export async function listMedia(): Promise<MediaInfo[]> {
   return all.map(({ blob: _b, ...info }) => info);
 }
 
-const urls = new Map<string, string>();
-export async function mediaUrl(id: string): Promise<string | null> {
-  if (urls.has(id)) return urls.get(id)!;
-  const m = await tx<Media | undefined>("media", "readonly", (s) => s.get(id));
-  if (!m) return null;
-  const u = URL.createObjectURL(m.blob);
-  urls.set(id, u);
-  return u;
+// One object URL per item, shared by every view; the promise is cached so simultaneous requests don't make duplicates.
+const urls = new Map<string, Promise<{ url: string; kind: Media["kind"] } | null>>();
+export function mediaInfo(id: string) {
+  if (!urls.has(id)) {
+    urls.set(id, tx<Media | undefined>("media", "readonly", (s) => s.get(id)).then((m) => (m ? { url: URL.createObjectURL(m.blob), kind: m.kind } : null)));
+  }
+  return urls.get(id)!;
 }
+export const mediaUrl = async (id: string) => (await mediaInfo(id))?.url ?? null;
 export async function getMedia(id: string) { return tx<Media | undefined>("media", "readonly", (s) => s.get(id)); }
 export async function putMedia(m: Media) { await tx("media", "readwrite", (s) => s.put(m)); }
-export async function deleteMedia(id: string) { await tx("media", "readwrite", (s) => s.delete(id)); urls.delete(id); }
+export async function deleteMedia(id: string) {
+  await tx("media", "readwrite", (s) => s.delete(id));
+  const u = await urls.get(id); if (u) URL.revokeObjectURL(u.url);
+  urls.delete(id);
+}
 
 /** One transaction, started in the same tick when the database is open, so it survives the app closing. */
 export function saveSession(s: Session): Promise<void> {

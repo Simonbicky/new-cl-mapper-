@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { bakeGhost } from "../../media/bakeGhost";
 import { live } from "../../media/live";
 import { MediaPicker } from "../../media/MediaPicker";
@@ -22,6 +22,8 @@ export function RailwayPanel({ session, update, advanced, toast }: ModeProps) {
   const [selfie, setSelfie] = useState<File | null>(null);
   const [busy, setBusy] = useState<{ f: number; label: string } | null>(null);
   const shot = useRef<HTMLInputElement>(null), back = useRef<HTMLInputElement>(null);
+  const selfieUrl = useMemo(() => (selfie ? URL.createObjectURL(selfie) : null), [selfie]);
+  useEffect(() => () => { if (selfieUrl) URL.revokeObjectURL(selfieUrl); }, [selfieUrl]);
 
   const addPassenger = (mediaId: string, spot: Spot) => {
     const s = SPOTS[spot];
@@ -66,7 +68,7 @@ export function RailwayPanel({ session, update, advanced, toast }: ModeProps) {
             <b>1</b><span>Take a selfie<small>Just your face is fine</small></span>
             <Btn kind={selfie ? undefined : "primary"} onClick={() => shot.current?.click()}>{selfie ? "Retake" : "Camera"}</Btn>
           </div>
-          {selfie && <img className="selfie" src={URL.createObjectURL(selfie)} alt="Your selfie" />}
+          {selfieUrl && <img className="selfie" src={selfieUrl} alt="Your selfie" />}
           <Row label="What you do" tip="The movement Gemini gives your ghost. It also picks where you stand on the platform.">
             <select className="sel" value={r.action} onChange={(e) => set({ action: e.target.value as Action })}>
               {Object.entries(ACTION_LABELS).map(([id, l]) => <option key={id} value={id}>{l}</option>)}

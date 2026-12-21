@@ -229,3 +229,10 @@ select.sel { height: 36px; flex: 1; background: var(--panel-2); border: 1px soli
 .prompts p { background: var(--panel-2); padding: 8px; border-radius: 8px; }
 /* the platform keeps a wide 16:9 shape (like the projector), letterboxed on a portrait phone */
 .railway-scene { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(100vw, calc(100vh * 16 / 9)); aspect-ratio: 16 / 9; overflow: hidden; }
+.icon-btn.undo { font-size: 20px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); }
+.icon-btn.undo:disabled { opacity: 0.35; }
+.adv-btn { height: 36px; padding: 0 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); font-size: 14px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.adv-btn.on { color: var(--accent); border-color: var(--accent); }
+.sheet-head .icon-btn.undo { width: 36px; height: 34px; font-size: 18px; flex: 0 0 auto; }
+.quick { gap: 6px; }
+.perform-btn { padding: 0 12px; }

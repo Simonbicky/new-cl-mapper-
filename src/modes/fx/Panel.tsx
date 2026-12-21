@@ -14,14 +14,14 @@ export function MicButton({ toast }: { toast: (m: string) => void }) {
       if (on) return;
       const ok = await startMic(); setOn(ok);
       toast(ok ? "Listening — effects set to “Reacts to sound” now follow the band" : "Mic blocked — allow it in Settings › Safari › Microphone");
-    }}>{on ? "🎤 Listening" : "🎤 Listen"}</button>
+    }} aria-label={on ? "Listening to the band" : "Listen to the band"}>{on ? "🎤 On" : "🎤"}</button>
   );
 }
 
 export function TapButton({ session, update }: ModeProps) {
   return (
     <button className="tap-btn" onClick={() => { const b = tap(); if (b && b >= 40 && b <= 240) update({ fx: { ...session.fx, bpm: b } }); }}>
-      Tap · {session.fx.bpm} BPM
+      Tap {session.fx.bpm}
     </button>
   );
 }

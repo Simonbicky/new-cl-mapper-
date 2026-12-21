@@ -27,3 +27,22 @@ describe("db", () => {
     expect("blob" in row).toBe(false);
   });
 });
+
+import { mediaUrl, mediaInfo, deleteMedia } from "../src/store/db";
+describe("media loading", () => {
+  it("two views asking at once share one link", async () => {
+    const m = await addMedia(new File([new Uint8Array(5)], "a.mp4", { type: "video/mp4" }));
+    const [a, b] = await Promise.all([mediaUrl(m.id), mediaUrl(m.id)]);
+    expect(a).toBe(b);
+  });
+  it("kind and link come together, so a video never shows as a picture first", async () => {
+    const m = await addMedia(new File([new Uint8Array(5)], "clip.mp4", { type: "video/mp4" }));
+    const info = await mediaInfo(m.id);
+    expect(info?.kind).toBe("video"); expect(info?.url).toMatch(/^blob:/);
+  });
+  it("deleting frees the link", async () => {
+    const m = await addMedia(new File([new Uint8Array(5)], "b.png", { type: "image/png" }));
+    const u1 = await mediaUrl(m.id); await deleteMedia(m.id);
+    expect(await mediaUrl(m.id)).toBeNull(); expect(u1).toBeTruthy();
+  });
+});

@@ -25,7 +25,7 @@ export function FramesPanel({ session, update, advanced, toast }: ModeProps) {
     set({ surfaces: list });
   };
   const nudge = (dx: number, dy: number) => {
-    if (!sel) return;
+    if (!sel || sel.locked) return;
     const step = 1 / 1000; // ~1 px on a 1024-wide projector
     const corners = sel.corners.map((c, i) => (f.selCorner === undefined || f.selCorner === i ? { x: c.x + dx * step, y: c.y + dy * step } : c)) as Quad;
     patch({ corners });

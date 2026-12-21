@@ -3,7 +3,6 @@ import { Fab } from "./shell/Fab";
 import { Sheet } from "./shell/Sheet";
 import { usePerform } from "./shell/perform";
 import type { Snap } from "./shell/snap";
-import { Seg } from "./shell/ui";
 import { useSession } from "./store/useSession";
 import { newSession, type ModeId, type Session } from "./store/session";
 import { mode as frames } from "./modes/frames";
@@ -22,7 +21,7 @@ export const seed = (m: ModeId): Session => Object.assign(newSession(m), ...MODE
 export function App() {
   const [toastMsg, setToast] = useState<string | null>(null);
   const toast = useCallback((m: string) => { setToast(m); setTimeout(() => setToast(null), 3500); }, []);
-  const { session, update, replace } = useSession(seed, toast);
+  const { session, update, replace, undo, redo, canUndo, canRedo } = useSession(seed, toast);
   const [snap, setSnap] = useState<Snap>("hidden");
   const [tab, setTab] = useState<ModeId | "show">("frames");
   const [advanced, setAdvanced] = useState(() => localStorage.getItem("tf-advanced") === "1");
@@ -53,16 +52,18 @@ export function App() {
           <div className="sheet-head">
             <nav className="tabs">
               {MODES.map((m) => (
-                <button key={m.id} className={`tab ${tab === m.id ? "on" : ""}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => pickTab(m.id)}>{m.name}</button>
+                <button key={m.id} ref={(el) => { if (el && tab === m.id) el.scrollIntoView({ inline: "nearest", block: "nearest" }); }} className={`tab ${tab === m.id ? "on" : ""}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => pickTab(m.id)}>{m.name}</button>
               ))}
               <button className={`tab ${tab === "show" ? "on" : ""}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => pickTab("show")}>Shows</button>
             </nav>
+            <button className="icon-btn undo" aria-label="Undo" disabled={!canUndo} onPointerDown={(e) => e.stopPropagation()} onClick={undo}>↶</button>
+            <button className="icon-btn undo" aria-label="Redo" disabled={!canRedo} onPointerDown={(e) => e.stopPropagation()} onClick={redo}>↷</button>
             <button className="icon-btn" aria-label="Close controls" onPointerDown={(e) => e.stopPropagation()} onClick={() => setSnap("hidden")}>✕</button>
           </div>
           <div className="quick" onPointerDown={(e) => e.stopPropagation()}>
             <button className="perform-btn" onClick={() => { setSnap("hidden"); perform.enter(); playEverything(); }}>▶ Perform</button>
-            <Seg value={advanced ? "adv" : "simple"} onChange={(v) => setAdvanced(v === "adv")}
-              options={[{ id: "simple", label: "Simple" }, { id: "adv", label: "Advanced" }]} />
+            <button className={`adv-btn ${advanced ? "on" : ""}`} role="switch" aria-checked={advanced} onClick={() => setAdvanced(!advanced)}
+              title="Show every setting">{advanced ? "Advanced ✓" : "Advanced"}</button>
             {panelDef?.Quick && <panelDef.Quick {...props} />}
           </div>
         </>
