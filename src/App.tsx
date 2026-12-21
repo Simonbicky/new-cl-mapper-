@@ -5,17 +5,14 @@ import { usePerform } from "./shell/perform";
 import type { Snap } from "./shell/snap";
 import { useSession } from "./store/useSession";
 import { newSession, type ModeId, type Session } from "./store/session";
-import { mode as frames } from "./modes/frames";
-import { mode as ghost } from "./modes/ghost";
-import { mode as scene } from "./modes/scene";
-import { mode as fx } from "./modes/fx";
-import { mode as railway } from "./modes/railway";
+import { MODES } from "./modes";
 import { ShowPanel } from "./shell/ShowPanel";
-import type { ModeDef } from "./modes/types";
 import { ErrorBoundary } from "./shell/ErrorBoundary";
 import { playEverything } from "./media/play";
+import { useLive, outputOf } from "./live/useLive";
+import { OutputWrap } from "./live/OutputWrap";
+import { LivePanel } from "./live/LivePanel";
 
-const MODES: ModeDef[] = [frames, ghost, scene, fx, railway];
 export const seed = (m: ModeId): Session => Object.assign(newSession(m), ...MODES.map((d) => d.seed?.() ?? {}));
 
 export function App() {
@@ -23,28 +20,31 @@ export function App() {
   const toast = useCallback((m: string) => { setToast(m); setTimeout(() => setToast(null), 3500); }, []);
   const { session, update, replace, undo, redo, canUndo, canRedo } = useSession(seed, toast);
   const [snap, setSnap] = useState<Snap>("hidden");
-  const [tab, setTab] = useState<ModeId | "show">("frames");
+  const [tab, setTab] = useState<ModeId | "show" | "live">("frames");
   const [advanced, setAdvanced] = useState(() => localStorage.getItem("tf-advanced") === "1");
   const [focusRight, setFocusRight] = useState(false);
   const perform = usePerform();
+  const live = useLive(session, update, perform);
 
-  useEffect(() => { if (session) setTab((t) => (t === "show" ? t : session.mode)); }, [session?.mode]);
+  useEffect(() => { if (session) setTab((t) => (t === "show" || t === "live" ? t : session.mode)); }, [session?.mode]);
   useEffect(() => { localStorage.setItem("tf-advanced", advanced ? "1" : "0"); }, [advanced]);
   useEffect(() => { window.addEventListener("pointerdown", playEverything); return () => window.removeEventListener("pointerdown", playEverything); }, []);
 
   if (!session) return <div className="stage" />;
   const def = MODES.find((m) => m.id === session.mode)!;
   const props = { session, update, advanced, perform: perform.on, toast, setFocusRight, openSheet: () => setSnap("full") };
-  const panelDef = tab === "show" ? null : MODES.find((m) => m.id === tab)!;
+  const panelDef = tab === "show" || tab === "live" ? null : MODES.find((m) => m.id === tab)!;
 
-  const pickTab = (t: ModeId | "show") => {
+  const pickTab = (t: ModeId | "show" | "live") => {
     setTab(t);
-    if (t !== "show" && t !== session.mode) update({ mode: t });
+    if (t !== "show" && t !== "live" && t !== session.mode) update({ mode: t });
   };
 
   return (
     <div className={perform.on ? "perform" : ""}>
-      <ErrorBoundary resetKey={session.mode}><def.Stage {...props} /></ErrorBoundary>
+      <OutputWrap o={outputOf(session)} active={perform.on} blackout={session.frames.blackout}>
+        <ErrorBoundary resetKey={session.mode}><def.Stage {...props} /></ErrorBoundary>
+      </OutputWrap>
       {perform.on && <div className="perform-hint">Triple-tap to exit</div>}
       {snap === "hidden" && <Fab onClick={() => setSnap("peek")} left={focusRight} />}
       <Sheet snap={snap} onSnap={setSnap} header={
@@ -54,6 +54,7 @@ export function App() {
               {MODES.map((m) => (
                 <button key={m.id} ref={(el) => { if (el && tab === m.id) el.scrollIntoView({ inline: "nearest", block: "nearest" }); }} className={`tab ${tab === m.id ? "on" : ""}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => pickTab(m.id)}>{m.name}</button>
               ))}
+              <button ref={(el) => { if (el && tab === "live") el.scrollIntoView({ inline: "nearest", block: "nearest" }); }} className={`tab ${tab === "live" ? "on" : ""}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => pickTab("live")}>Live</button>
               <button className={`tab ${tab === "show" ? "on" : ""}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => pickTab("show")}>Shows</button>
             </nav>
             <button className="icon-btn undo" aria-label="Undo" disabled={!canUndo} onPointerDown={(e) => e.stopPropagation()} onClick={undo}>↶</button>
@@ -68,7 +69,7 @@ export function App() {
           </div>
         </>
       }>
-        {panelDef ? <panelDef.Panel {...props} /> : <ShowPanel session={session} replace={replace} update={update} seed={seed} toast={toast} />}
+        {panelDef ? <panelDef.Panel {...props} /> : tab === "live" ? <LivePanel session={session} update={update} live={live} advanced={advanced} toast={toast} /> : <ShowPanel session={session} replace={replace} update={update} seed={seed} toast={toast} />}
       </Sheet>
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
     </div>

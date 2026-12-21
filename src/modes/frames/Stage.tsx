@@ -6,6 +6,9 @@ import { apply, homography, matrix3d } from "./homography";
 import { surfaceContent } from "./layouts";
 import { makeMask, maskImage, maskPx, moveMask, needsMask } from "./masks";
 import { clipCss, insideShape } from "./shapes";
+import { snapMove, snapPoint, type Guides } from "./snapping";
+import { MeshSurface } from "./MeshSurface";
+import { meshCorners, meshOutline } from "./mesh";
 
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp01 = (v: number) => Math.min(1.2, Math.max(-0.2, v)); // a little past the edge is allowed for overscan
@@ -45,6 +48,12 @@ export function TestPattern({ name }: { name: string }) {
 function SurfaceView({ s, W, H, test, editing, selected, selCell, bpm, onDown }: {
   s: Surface; W: number; H: number; test: boolean; editing: boolean; selected: boolean; selCell?: string; bpm: number; onDown: (e: React.PointerEvent) => void;
 }) {
+  if (s.mesh) return (
+    <>
+      <MeshSurface s={s} test={test} bpm={bpm} />
+      <svg className="mesh-hit" width={W} height={H}><polygon points={meshOutline(s.mesh).map((p) => `${p.x * W},${p.y * H}`).join(" ")} onPointerDown={onDown} /></svg>
+    </>
+  );
   const g = geom(s, W, H);
   if (!g.h) return null; // folded shape: skip drawing rather than blank the whole stage
   const { bw, bh } = g;
@@ -82,7 +91,8 @@ type Drag =
   | { kind: "surface"; id: string; corner: number | null; start: Pt; orig: Quad }
   | { kind: "mask-move"; id: string; start: Pt; orig: Mask }
   | { kind: "mask-size"; id: string; orig: Mask }
-  | { kind: "mask-pt"; id: string; i: number; orig: Mask };
+  | { kind: "mask-pt"; id: string; i: number; orig: Mask }
+  | { kind: "mesh-pt"; id: string; i: number; start: Pt; orig: Pt };
 
 export function FramesStage({ session, update, perform, setFocusRight }: ModeProps) {
   const ref = useRef<HTMLDivElement>(null);
@@ -90,6 +100,8 @@ export function FramesStage({ session, update, perform, setFocusRight }: ModePro
   const f = session.frames;
   const set = (p: Partial<FramesState>) => update({ frames: { ...session.frames, ...p } });
   const drag = useRef<Drag | null>(null);
+  const [guides, setGuides] = useState<Guides | null>(null);
+  const snapOn = session.snap !== false;
   const editing = !perform;
   const sel = editing ? f.surfaces.find((s) => s.id === f.sel) : undefined;
   const selMask = sel?.masks?.find((m) => m.id === f.selMask);
@@ -138,9 +150,30 @@ export function FramesStage({ session, update, perform, setFocusRight }: ModePro
     if (d.kind === "surface") {
       const s = f.surfaces.find((x) => x.id === d.id);
       if (!s || s.locked) return;
-      const p = toFrac(e), dx = p.x - d.start.x, dy = p.y - d.start.y;
+      const p = toFrac(e);
+      let dx = p.x - d.start.x, dy = p.y - d.start.y;
+      const targets = f.surfaces.filter((x) => x.id !== d.id).flatMap((x) => x.corners);
+      let g: Guides | null = null;
+      if (snapOn && d.corner !== null) {
+        const sp = snapPoint({ x: d.orig[d.corner].x + dx, y: d.orig[d.corner].y + dy }, targets, W, H);
+        dx = sp.p.x - d.orig[d.corner].x; dy = sp.p.y - d.orig[d.corner].y; g = sp.g;
+      } else if (snapOn) {
+        const sm = snapMove(d.orig.map((c) => ({ x: c.x + dx, y: c.y + dy })), targets, W, H);
+        dx += sm.dx; dy += sm.dy; g = sm.g;
+      }
+      setGuides(g && (g.x.length || g.y.length) ? g : null);
       const corners = d.orig.map((c, i) => (d.corner === null || d.corner === i ? { x: clamp01(c.x + dx), y: clamp01(c.y + dy) } : c)) as Quad;
-      return set({ surfaces: f.surfaces.map((x) => (x.id === d.id ? { ...x, corners } : x)) });
+      const moved = { x: corners[0].x - s.corners[0].x, y: corners[0].y - s.corners[0].y };
+      return set({ surfaces: f.surfaces.map((x) => (x.id === d.id ? { ...x, corners, mesh: x.mesh && d.corner === null ? { ...x.mesh, pts: x.mesh.pts.map((q) => ({ x: q.x + moved.x, y: q.y + moved.y })) } : x.mesh } : x)) });
+    }
+    if (d.kind === "mesh-pt") {
+      const s = f.surfaces.find((x) => x.id === d.id);
+      if (!s?.mesh || s.locked) return;
+      const p = toFrac(e);
+      let q = { x: clamp01(d.orig.x + p.x - d.start.x), y: clamp01(d.orig.y + p.y - d.start.y) };
+      if (snapOn) { const sp = snapPoint(q, f.surfaces.filter((x) => x.id !== d.id).flatMap((x) => x.corners), W, H); q = sp.p; setGuides(sp.g.x.length || sp.g.y.length ? sp.g : null); }
+      const mesh = { ...s.mesh, pts: s.mesh.pts.map((k, i) => (i === d.i ? q : k)) };
+      return set({ surfaces: f.surfaces.map((x) => (x.id === d.id ? { ...x, mesh, corners: meshCorners(mesh) } : x)) });
     }
     if (!g?.inv) return;
     const u = g.back(toPx(e));
@@ -154,7 +187,7 @@ export function FramesStage({ session, update, perform, setFocusRight }: ModePro
       patchMask({ ...m, x: m.x + m.w / 2 - w / 2, y: m.y + m.h / 2 - h / 2, w, h });
     }
   };
-  const end = () => { drag.current = null; };
+  const end = () => { drag.current = null; setGuides(null); };
 
   const stageDown = (e: React.PointerEvent) => {
     if (!editing) return;
@@ -171,7 +204,8 @@ export function FramesStage({ session, update, perform, setFocusRight }: ModePro
     if (f.sel) set({ sel: undefined, selCell: undefined });
   };
 
-  const showCorners = sel && !f.blackout && !selMask && !drafting;
+  const showCorners = sel && !sel.mesh && !f.blackout && !selMask && !drafting;
+  const showMesh = sel?.mesh && !f.blackout && !selMask && !drafting ? sel : null;
 
   return (
     <div ref={ref} className="stage frames-stage" onPointerMove={move} onPointerUp={end} onPointerCancel={end} onPointerDown={stageDown}>
@@ -179,6 +213,12 @@ export function FramesStage({ session, update, perform, setFocusRight }: ModePro
         <SurfaceView key={s.id} s={s} W={W} H={H} test={f.test} editing={editing} selected={s.id === sel?.id} selCell={f.selCell} bpm={session.fx.bpm} onDown={(e) => begin(e, s, null)} />
       ))}
       {f.blackout && <div className="blackout" />}
+      {guides && editing && (
+        <svg className="guides" width={W} height={H}>
+          {guides.x.map((x, i) => <line key={`x${i}`} x1={x * W} x2={x * W} y1={0} y2={H} />)}
+          {guides.y.map((y, i) => <line key={`y${i}`} y1={y * H} y2={y * H} x1={0} x2={W} />)}
+        </svg>
+      )}
       {showCorners && (
         <svg className="handles" width={W} height={H}>
           <polygon points={sel.corners.map((c) => `${c.x * W},${c.y * H}`).join(" ")} />
@@ -190,6 +230,22 @@ export function FramesStage({ session, update, perform, setFocusRight }: ModePro
           ))}
         </svg>
       )}
+      {showMesh && (() => {
+        const m = showMesh.mesh!, at = (r: number, c: number) => m.pts[r * (m.cols + 1) + c];
+        return (
+          <svg className="handles" width={W} height={H}>
+            <polygon points={meshOutline(m).map((p) => `${p.x * W},${p.y * H}`).join(" ")} />
+            {Array.from({ length: m.rows + 1 }, (_, r) => <polyline key={`r${r}`} className="mesh-line" points={Array.from({ length: m.cols + 1 }, (_, c) => `${at(r, c).x * W},${at(r, c).y * H}`).join(" ")} />)}
+            {Array.from({ length: m.cols + 1 }, (_, c) => <polyline key={`c${c}`} className="mesh-line" points={Array.from({ length: m.rows + 1 }, (_, r) => `${at(r, c).x * W},${at(r, c).y * H}`).join(" ")} />)}
+            {m.pts.map((p, i) => (
+              <g key={i} onPointerDown={(e) => { e.stopPropagation(); ref.current!.setPointerCapture(e.pointerId); drag.current = { kind: "mesh-pt", id: showMesh.id, i, start: toFrac(e), orig: p }; }}>
+                <circle cx={p.x * W} cy={p.y * H} r={18} className="hit" />
+                <circle cx={p.x * W} cy={p.y * H} r={7} className="dot" />
+              </g>
+            ))}
+          </svg>
+        );
+      })()}
       {selMask && g?.h && !f.blackout && (() => {
         const toStage = (p: Pt) => g.out({ x: p.x / g.bw, y: p.y / g.bh });
         const outline = maskPx(selMask, g.bw, g.bh).map((r) => r.map(toStage));

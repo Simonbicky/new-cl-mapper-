@@ -6,6 +6,7 @@ import { ContentEditor, LayoutGrid, LayoutIcon, MaskEditor, ShapeGrid, ShapeIcon
 import { applyLayout, LAYOUTS, surfaceContent } from "./layouts";
 import { addSurface, blank, duplicate, threeFrames } from "./model";
 import { shapeLabel } from "./shapes";
+import { makeMesh, meshCorners } from "./mesh";
 
 const QUICK: SurfaceKind[] = ["frame", "rect", "circle", "triangle", "arch", "star", "heart", "hexagon"];
 const CORNER = ["Top left", "Top right", "Bottom right", "Bottom left"];
@@ -35,7 +36,8 @@ export function FramesPanel(props: ModeProps) {
     if (!sel || sel.locked) return;
     const step = 1 / 1000; // ~1 px on a 1024-wide projector
     const corners = sel.corners.map((c, i) => (f.selCorner === undefined || f.selCorner === i ? { x: c.x + dx * step, y: c.y + dy * step } : c)) as Quad;
-    patch({ corners });
+    // a mesh moves as a whole
+    patch(sel.mesh ? { corners: sel.corners.map((c) => ({ x: c.x + dx * step, y: c.y + dy * step })) as Quad, mesh: { ...sel.mesh, pts: sel.mesh.pts.map((p) => ({ x: p.x + dx * step, y: p.y + dy * step })) } } : { corners });
   };
 
   // what the content editor is changing: one window, or the whole shape
@@ -77,6 +79,11 @@ export function FramesPanel(props: ModeProps) {
               <div className="chip-grid small"><button className={`chip ${sel.kind === "frame" ? "on" : ""}`} onClick={() => patch({ kind: "frame" })}><ShapeIcon id="rect" />Picture frame</button></div>
               <ShapeGrid value={sel.kind} onPick={(kind) => patch({ kind })} />
             </details>
+            <Row label="Mesh warp" tip="For curved or uneven surfaces (a pillar, an arch, a drum, a bumpy wall). Adds a grid of points you drag to bend the picture onto the surface. Off uses the 4 corners.">
+              <Seg value={sel.mesh ? String(sel.mesh.cols + 1) : "off"} onChange={(v) => patch(v === "off" ? { mesh: undefined, corners: sel.mesh ? meshCorners(sel.mesh) : sel.corners } : { mesh: makeMesh(sel.mesh ? meshCorners(sel.mesh) : sel.corners, +v) })}
+                options={[{ id: "off", label: "Off" }, { id: "3", label: "3×3" }, { id: "4", label: "4×4" }, { id: "5", label: "5×5" }]} />
+            </Row>
+            {sel.mesh && <p className="note">Drag the grid dots to bend the picture. The edges curve smoothly between dots. Changing the grid size starts a fresh, flat grid.</p>}
           </Group>
 
           <Group title="Windows" tip="Split this shape into several windows, each with its own picture, colour or effect. The space around them is the mount.">
@@ -153,6 +160,7 @@ export function FramesPanel(props: ModeProps) {
 
       <Group title="Show">
         <Toggle label="Blackout" tip="Turns the whole output black instantly — handy between pieces." value={f.blackout} onChange={(v) => set({ blackout: v })} />
+        <Toggle label="Snap & guides" tip="Corners click onto other shapes' corners, the stage edges and the centre lines, with a guide line to show it. Turn off for free placement." value={session.snap !== false} onChange={(v) => update({ snap: v })} />
         {advanced && <Toggle label="Test pattern" tip="Shows a grid with each shape's name, so you can line the corners up with the projector." value={f.test} onChange={(v) => set({ test: v })} />}
         <div className="btns">
           <Btn onClick={() => { if (!f.surfaces.length || confirm("Replace with three frames?")) set({ ...threeFrames(), sel: undefined, selCell: undefined, selMask: undefined }); }}>Start with 3 frames</Btn>

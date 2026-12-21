@@ -32,6 +32,8 @@ export type Surface = {
   masks?: Mask[];
   /** Soft edge round the whole shape, 0–0.2 of its size. */
   soft?: number;
+  /** Mesh warp: a grid of points on the stage (0–1), row by row, for bending onto curved things. */
+  mesh?: { cols: number; rows: number; pts: Pt[] };
 };
 export type FramesState = {
   surfaces: Surface[]; test: boolean; blackout: boolean; sel?: string; selCorner?: number;
@@ -72,9 +74,21 @@ export type Spot = "bench" | "walk" | "door" | "edge";
 export type Passenger = { id: string; mediaId: string; spot: Spot; x: number; feet: number; scale: number; flip: boolean };
 export type RailwayState = { backdropId?: string; showBackdrop: boolean; passengers: Passenger[]; sel?: string; action: "walk" | "wave" | "bench" | "tip" };
 
+/** What one shape shows in a cue (its position is left alone). */
+export type SurfaceLook = Pick<Surface, "id" | "content" | "mediaId" | "fit" | "opacity" | "brightness" | "mat" | "masks" | "soft"> & { cells?: { id: string; content: Content; shape: ShapeId }[] };
+export type Cue = {
+  id: string; name: string; fade: number; mode: ModeId;
+  frames: { surfaces: SurfaceLook[]; blackout: boolean };
+  fx: { id: string; effects: Effect[] }[];
+  ghostMediaId?: string;
+};
+/** Applies to the whole picture when performing or in the output window. */
+export type OutputSettings = { flipH: boolean; flipV: boolean; rotate: 0 | 90 | 180 | 270; brightness: number };
+
 export type Session = {
   id: string; name: string; mode: ModeId; updated: number;
   frames: FramesState; ghost: GhostState; scene: SceneState; fx: FxState; railway: RailwayState;
+  cues?: Cue[]; cueIdx?: number; output?: OutputSettings; snap?: boolean;
 };
 
 export const uid = () => Math.random().toString(36).slice(2, 10);

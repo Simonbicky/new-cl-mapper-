@@ -20,7 +20,7 @@ const rnd = (n: number) => { const s = Math.sin(n * 12.9898) * 43758.5453; retur
 
 // media inside shapes: one element per library item, kept playing
 const mediaEls = new Map<string, HTMLVideoElement | HTMLImageElement | null>();
-function mediaEl(id: string): HTMLVideoElement | HTMLImageElement | HTMLCanvasElement | null | undefined {
+export function mediaEl(id: string): HTMLVideoElement | HTMLImageElement | HTMLCanvasElement | null | undefined {
   if (id === LIVE_ID) { if (live.status === "off") { acquireLive(); startLive(); } return live.canvas; }
   if (mediaEls.has(id)) return mediaEls.get(id);
   mediaEls.set(id, null);

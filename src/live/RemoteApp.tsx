@@ -1,0 +1,48 @@
+// The screen on the remote phone: big Go and Back, the cue list, blackout and brightness.
+import { useEffect, useRef, useState } from "react";
+import { connectRemote, type RemoteCmd, type RemoteState } from "./remote";
+
+export function RemoteApp({ code }: { code: string }) {
+  const [st, setSt] = useState<RemoteState | null>(null);
+  const [status, setStatus] = useState<{ s: string; msg?: string }>({ s: "connecting" });
+  const link = useRef<ReturnType<typeof connectRemote> | null>(null);
+  const [n, retry] = useState(0);
+  useEffect(() => {
+    link.current = connectRemote(code, setSt, (s, msg) => setStatus({ s, msg }));
+    return () => link.current?.stop();
+  }, [code, n]);
+  const send = (c: RemoteCmd) => { navigator.vibrate?.(15); link.current?.send(c); };
+  const ok = status.s === "connected";
+  return (
+    <div className="remote-app">
+      <h1>{st?.name ?? "Tree Frames remote"}</h1>
+      <div className="status">
+        {status.s === "connecting" ? `Connecting to ${code}…` : ok ? `✓ Connected to ${code}` : status.s === "lost" ? "Connection lost." : status.msg ?? "Couldn't connect."}
+        {!ok && status.s !== "connecting" && <> <button className="btn" onClick={() => retry(n + 1)}>Try again</button></>}
+      </div>
+      <div className="go-row">
+        <button className="back-btn" disabled={!ok || !st?.cues.length} onClick={() => send({ cmd: "back" })}>◀ Back</button>
+        <button className="go-btn" disabled={!ok || !st?.cues.length} onClick={() => send({ cmd: "go" })}>GO ▶</button>
+      </div>
+      {st && st.cues.length > 0 && <p className="cue-next">Next: {((st.idx + 1) % st.cues.length) + 1}. {st.cues[(st.idx + 1) % st.cues.length]}</p>}
+      {st && !st.cues.length && <p className="note">No cues yet. Save some on the show phone (Live › Cues).</p>}
+      <div className="cue-list">
+        {st?.cues.map((c, i) => (
+          <button key={i} className={`cue-row ${i === st.idx ? "on" : ""}`} onClick={() => send({ cmd: "cue", idx: i })}>
+            <span className="cue-num">{i + 1}</span><span className="cue-name">{c}</span>
+          </button>
+        ))}
+      </div>
+      {st && <>
+        <div className="btns">
+          <button className={`btn ${st.blackout ? "primary" : ""}`} onClick={() => send({ cmd: "blackout", on: !st.blackout })}>{st.blackout ? "Blackout ON" : "Blackout"}</button>
+          <button className="btn" onClick={() => send({ cmd: "perform", on: !st.performing })}>{st.performing ? "Stop performing" : "Start performing"}</button>
+        </div>
+        <div className="row"><span className="row-label">Brightness</span><span className="row-ctl">
+          <input type="range" min={0} max={1.5} step={0.05} value={st.brightness} onChange={(e) => send({ cmd: "bright", v: +e.target.value })} />
+          <output>{Math.round(st.brightness * 100)}%</output></span></div>
+      </>}
+      <p className="note">Keep this screen open. Leave the remote with <a href={location.pathname} onClick={() => { location.hash = ""; }}>Open the full app</a>.</p>
+    </div>
+  );
+}

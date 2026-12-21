@@ -38,5 +38,6 @@ export function duplicate(sel: Surface): Surface {
     ...clone, id: uid(), name: sel.name + " copy", locked: false,
     corners: sel.corners.map((c) => ({ x: c.x + 0.03, y: c.y + 0.03 })) as Quad,
     cells: clone.cells?.map((c) => ({ ...c, id: uid() })), masks: clone.masks?.map((m) => ({ ...m, id: uid() })),
+    mesh: clone.mesh && { ...clone.mesh, pts: clone.mesh.pts.map((p) => ({ x: p.x + 0.03, y: p.y + 0.03 })) },
   };
 }
