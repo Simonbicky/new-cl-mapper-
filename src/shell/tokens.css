@@ -365,3 +365,5 @@ details.more[open] { padding-bottom: 8px; }
 .choice-icon { font-size: 26px; line-height: 1; }
 .choice b { display: block; font-size: 16px; margin-bottom: 3px; }
 .choice small { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.bg-tool { border: 1px solid var(--accent); border-radius: 12px; padding: 10px 12px; margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.bg-tool b { font-size: 14px; }

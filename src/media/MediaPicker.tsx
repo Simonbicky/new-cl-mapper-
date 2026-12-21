@@ -3,6 +3,8 @@ import { addMedia, deleteMedia, listMedia, mediaInfo, mediaUrl, MediaTooBig, typ
 import { LIVE_ID, live, onLive, setLiveSettings } from "./live";
 import { LiveView } from "./LiveView";
 import { makePhotoGhost } from "./photoGhost";
+import { blackBackground, type BgOptions } from "./blackBackground";
+import { Slider } from "../shell/ui";
 import { Row, Seg, Toggle } from "../shell/ui";
 import { useReducer } from "react";
 
@@ -44,6 +46,23 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", toast }
       toast(e instanceof Error ? e.message : "Couldn't make the ghost — try another photo.");
     } finally { setMaking(null); }
   };
+
+  const [bg, setBg] = useState<BgOptions | null>(null);
+  const cleanBg = async () => {
+    if (!value || value === LIVE_ID || !bg) return;
+    const o = bg; setBg(null);
+    setMaking({ f: 0, label: o.method === "person" ? "Cutting out the person…" : "Blacking out the background…" });
+    try {
+      const file = await blackBackground(value, o, (f) => setMaking({ f, label: o.method === "person" ? "Cutting out the person…" : "Blacking out the background…" }));
+      const m = await addMedia(file);
+      await refresh();
+      onPick(m.id);
+      toast("Saved as a new file — the original is kept");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't do that one — try the other method.");
+    } finally { setMaking(null); }
+  };
+  const selected = items.find((m) => m.id === value);
 
   const upload = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -89,6 +108,20 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", toast }
         ))}
       </div>
       {value === LIVE_ID && <LiveSettingsPanel />}
+      {selected && !bg && <div className="btns"><button className="btn" onClick={() => setBg({ method: "person", strength: 0.4, transparent: false })}>⬛ Black background / cut out</button></div>}
+      {selected && bg && (
+        <div className="bg-tool">
+          <b>Black background for "{selected.name}"</b>
+          <p className="note">Black is invisible on a projection and in a ghost pane, so this cuts the subject out. Makes a new copy; the original is kept.</p>
+          <Row label="How" tip="Cut out people: AI finds people and blacks out everything else. Darken near-black: for clips whose background is already almost black (AI or Muse videos) — it forces it to pure black.">
+            <Seg value={bg.method} onChange={(method) => setBg({ ...bg, method })} options={[{ id: "person", label: "Cut out people" }, { id: "dark", label: "Darken near-black" }]} />
+          </Row>
+          {bg.method === "dark" && <Slider label="Strength" tip="Higher blacks out lighter greys too. Too high starts eating into dark clothes." value={bg.strength} min={0} max={1} onChange={(strength) => setBg({ ...bg, strength })} format={(v) => `${Math.round(v * 100)}%`} />}
+          {selected.kind === "image" && <Toggle label="See-through instead of black" tip="Saves a PNG with a transparent background — handy for layering. For projection, black works the same." value={bg.transparent} onChange={(transparent) => setBg({ ...bg, transparent })} />}
+          {selected.kind === "video" && <p className="note">Videos are processed as they play, so it takes as long as the clip. Sound is dropped.</p>}
+          <div className="btns"><button className="btn primary" onClick={cleanBg}>Make it</button><button className="btn" onClick={() => setBg(null)}>Cancel</button></div>
+        </div>
+      )}
       <input ref={photo} type="file" accept="image/*" hidden onChange={(e) => { photoGhost(e.target.files?.[0]); e.target.value = ""; }} />
       {making && (
         <div className="making" role="status">
