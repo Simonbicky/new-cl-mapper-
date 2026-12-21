@@ -43,10 +43,10 @@ function EffectRow({ e, i, n, advanced, toast, onChange, onRemove, onMove }: {
       </div>
       {e.id === "media" && <MediaPicker value={e.mediaId} onPick={(id) => onChange({ mediaId: id })} toast={toast} />}
       {e.id === "text" && <Row label="Text"><input className="name-in" value={e.text ?? ""} onChange={(ev) => onChange({ text: ev.target.value })} /></Row>}
-      <Slider label="Strength" value={e.intensity} min={0} max={1} onChange={(v) => onChange({ intensity: v })} format={(v) => `${Math.round(v * 100)}%`} />
-      <Toggle label="Reacts to sound" value={!!e.react} onChange={(v) => onChange({ react: v })} />
-      {advanced && <Row label="Mix"><Seg value={e.blend ?? "screen"} onChange={(v) => onChange({ blend: v })} options={[{ id: "screen", label: "Screen" }, { id: "add", label: "Add" }, { id: "multiply", label: "Multiply" }, { id: "normal", label: "Normal" }]} /></Row>}
-      {advanced && <Slider label="Speed" value={e.speed} min={0.25} max={4} step={0.25} onChange={(v) => onChange({ speed: v })} format={(v) => `×${v}`} />}
+      <Slider label="Strength" tip="How strong this effect is." value={e.intensity} min={0} max={1} onChange={(v) => onChange({ intensity: v })} format={(v) => `${Math.round(v * 100)}%`} />
+      <Toggle tip="Follows the band's volume through the phone mic. Tap Listen first." label="Reacts to sound" value={!!e.react} onChange={(v) => onChange({ react: v })} />
+      {advanced && <Row label="Mix" tip="How this effect blends with the ones under it. Add and Screen brighten, Multiply darkens, Normal covers."><Seg value={e.blend ?? "screen"} onChange={(v) => onChange({ blend: v })} options={[{ id: "screen", label: "Screen" }, { id: "add", label: "Add" }, { id: "multiply", label: "Multiply" }, { id: "normal", label: "Normal" }]} /></Row>}
+      {advanced && <Slider label="Speed" tip="How fast it moves compared with the beat (×2 = twice per beat)." value={e.speed} min={0.25} max={4} step={0.25} onChange={(v) => onChange({ speed: v })} format={(v) => `×${v}`} />}
     </div>
   );
 }
@@ -61,7 +61,7 @@ export function FxPanel(props: ModeProps) {
 
   return (
     <>
-      <Group title="Draw">
+      <Group title="Draw" tip="Select: tap a shape to edit it. Draw shape: tap points around something (an amp, the kit). Rectangle: drag a box.">
         <Seg value={fx.tool ?? "select"} onChange={(v) => set({ tool: v, draft: undefined, sel: v === "select" ? fx.sel : undefined })}
           options={[{ id: "select", label: "Select" }, { id: "draw", label: "Draw shape" }, { id: "rect", label: "Rectangle" }]} />
         <p className="note">Corners snap to nearby shapes, so you can trace the kit, amps and backdrop.</p>
@@ -69,13 +69,13 @@ export function FxPanel(props: ModeProps) {
       </Group>
 
       {sel ? (<>
-        <Group title={`Shape ${fx.shapes.indexOf(sel) + 1} · looks`}>
+        <Group title={`Shape ${fx.shapes.indexOf(sel) + 1} · looks`} tip="One-tap stacks of effects for moments in a song. You can tweak them afterwards.">
           <div className="chip-grid">
             {LOOKS.map((l) => <button key={l.name} className="chip" onClick={() => patchShape({ effects: l.effects() })}>{l.name}</button>)}
           </div>
           <p className="note">A look replaces this shape's effects with a ready-made stack. Tweak it below.</p>
         </Group>
-        <Group title={`Shape ${fx.shapes.indexOf(sel) + 1} · effects`}>
+        <Group title={`Shape ${fx.shapes.indexOf(sel) + 1} · effects`} tip="A shape can stack several effects; they mix on top of each other, top of the list first.">
           {sel.effects.map((e, i) => (
             <EffectRow key={i} e={e} i={i} n={sel.effects.length} advanced={advanced} toast={toast} onChange={(p) => patchFx(i, p)}
               onRemove={() => patchShape({ effects: sel.effects.filter((_, j) => j !== i) })}
@@ -91,13 +91,13 @@ export function FxPanel(props: ModeProps) {
         <p className="note">{fx.shapes.length ? "Tap a shape on the stage to change its effects." : "Draw a shape, or load the Live band preset."}</p>
       )}
 
-      <Group title="Tempo">
+      <Group title="Tempo" tip="Tap in time with the drummer to set the speed. Listen lets effects hear the band through the mic.">
         <div className="btns"><TapButton {...props} /><MicButton toast={toast} /></div>
         {advanced && <NumberIn label="BPM" value={fx.bpm} unit="BPM" onChange={(v) => set({ bpm: Math.min(240, Math.max(30, Math.round(v))) })} />}
         <p className="note">Tap along with the drummer — the effects lock to the beat. Listen uses the phone's mic so effects marked “Reacts to sound” follow the band's volume.</p>
       </Group>
 
-      <Group title="Stage photo">
+      <Group title="Stage photo" tip="A photo of the stage to draw your shapes on top of.">
         <MediaPicker value={fx.backdropId} onPick={(id) => set({ backdropId: id })} accept="image/*,video/*" toast={toast} />
       </Group>
 

@@ -197,3 +197,11 @@ select.sel { height: 36px; flex: 1; background: var(--panel-2); border: 1px soli
 .thumb.live { background: radial-gradient(circle at 50% 40%, #3a4a6b, #0b0d12); color: #fff; }
 .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; display: inline-block; margin-right: 6px; box-shadow: 0 0 8px #ef4444; }
 .live-settings { padding: 6px 0; }
+
+/* tips */
+.row-wrap { display: flex; flex-wrap: wrap; align-items: center; position: relative; }
+.row-wrap > .row { flex: 1; min-width: 0; }
+.tip-btn { flex: 0 0 auto; width: 22px; height: 22px; margin-left: 6px; border-radius: 50%; border: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 700; font-style: italic; font-family: Georgia, serif; display: inline-grid; place-items: center; vertical-align: middle; }
+.tip-btn.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.tip-text { flex-basis: 100%; display: block; font-size: 13px; line-height: 1.45; color: var(--text); background: var(--panel-2); border-left: 3px solid var(--accent); border-radius: 8px; padding: 8px 10px; margin: 2px 0 8px; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.group h3 { display: flex; align-items: center; flex-wrap: wrap; }

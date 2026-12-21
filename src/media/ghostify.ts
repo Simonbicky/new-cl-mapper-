@@ -43,3 +43,15 @@ export function cropFor(b: Box, W: number, H: number, aspect: number): Box {
   const cx = b.x + b.w / 2, cy = b.y + b.h / 2 - b.h * 0.04;
   return { x: Math.min(W - w, Math.max(0, cx - w / 2)), y: Math.min(H - h, Math.max(0, cy - h / 2)), w, h };
 }
+
+/** In place: prev becomes a blend of itself and next (k = weight of the new frame). Calms edge flicker. */
+export function smoothMask(prev: Float32Array, next: Float32Array, k: number) {
+  for (let i = 0; i < prev.length; i++) prev[i] += (next[i] - prev[i]) * k;
+}
+
+/** Move a crop towards a target, ignoring small jitters (under 6% of its width). */
+export function easeBox(cur: Box, want: Box, k: number): Box {
+  const d = Math.max(Math.abs(want.x - cur.x), Math.abs(want.y - cur.y), Math.abs(want.w - cur.w), Math.abs(want.h - cur.h));
+  if (d < cur.w * 0.06) return cur;
+  return { x: cur.x + (want.x - cur.x) * k, y: cur.y + (want.y - cur.y) * k, w: cur.w + (want.w - cur.w) * k, h: cur.h + (want.h - cur.h) * k };
+}

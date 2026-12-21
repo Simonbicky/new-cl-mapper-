@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { deleteSession, listSessions } from "../store/db";
 import { newSession, uid, type ModeId, type Session } from "../store/session";
-import { Btn, Group } from "./ui";
+import { Btn, Group, Toggle, setTipsOn, tipsOn } from "./ui";
 import { withDefaults } from "../store/useSession";
 
 type Props = { session: Session; replace: (s: Session) => void; update: (p: Partial<Session>) => void; seed: (m: ModeId) => Session; toast: (m: string) => void };
@@ -22,6 +22,9 @@ export function ShowPanel({ session, replace, update, seed, toast }: Props) {
         </div>
         <p className="note">Shows save on this device automatically.</p>
       </Group>
+      <Group title="Help">
+        <TipsToggle />
+      </Group>
       <Group title="Saved shows">
         <div className="sessions">
           {all.map((s) => (
@@ -35,4 +38,9 @@ export function ShowPanel({ session, replace, update, seed, toast }: Props) {
       </Group>
     </>
   );
+}
+
+function TipsToggle() {
+  const [on, setOn] = useState(tipsOn());
+  return <Toggle label="Show tips (i)" value={on} onChange={(v) => { setTipsOn(v); setOn(v); }} />;
 }

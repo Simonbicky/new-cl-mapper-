@@ -1,5 +1,5 @@
 import type { ImageSegmenter } from "@mediapipe/tasks-vision";
-import { cropFor, ghostify, LOOKS, personBox, type Box, type GhostLook } from "./ghostify";
+import { cropFor, easeBox, ghostify, LOOKS, personBox, smoothMask, type Box, type GhostLook } from "./ghostify";
 
 export const LIVE_ID = "live";
 export type LiveSettings = { facing: "user" | "environment"; look: keyof typeof LOOKS; mirror: boolean; autoFrame: boolean };
@@ -28,6 +28,8 @@ const work = document.createElement("canvas");
 const W = 288; // processing width: small enough for a phone to keep up
 const OUT = { w: 240, h: 360 }; // auto-framed output: 2:3 portrait, the shape of a 6×4 frame
 let crop: Box | null = null;
+let steady: Float32Array | null = null; // running average of the mask
+let lastSeen = 0;
 
 async function loadSegmenter(): Promise<ImageSegmenter> {
   const { FilesetResolver, ImageSegmenter } = await import("@mediapipe/tasks-vision");
@@ -83,8 +85,11 @@ function loop() {
   wc.drawImage(video, 0, 0, W, H);
   wc.restore();
   const res = seg.segmentForVideo(work, now);
-  const mask = res.confidenceMasks?.[0]?.getAsFloat32Array();
-  if (mask && mask.length === W * H) {
+  const raw = res.confidenceMasks?.[0]?.getAsFloat32Array();
+  if (raw && raw.length === W * H) {
+    if (!steady || steady.length !== raw.length) steady = raw.slice();
+    else smoothMask(steady, raw, 0.55); // blend frames: edges stop flickering, movement still follows
+    const mask = steady;
     const img = wc.getImageData(0, 0, W, H);
     ghostify(img.data, mask, LOOKS[live.settings.look] as GhostLook);
     wc.putImageData(img, 0, 0);
@@ -92,8 +97,10 @@ function loop() {
     let src: Box = { x: 0, y: 0, w: W, h: H };
     if (live.settings.autoFrame) {
       const box = personBox(mask, W, H);
-      const want = box ? cropFor(box, W, H, OUT.w / OUT.h) : crop ?? cropFor({ x: W * 0.3, y: 0, w: W * 0.4, h: H }, W, H, OUT.w / OUT.h);
-      crop = crop ? { x: crop.x + (want.x - crop.x) * 0.15, y: crop.y + (want.y - crop.y) * 0.15, w: crop.w + (want.w - crop.w) * 0.15, h: crop.h + (want.h - crop.h) * 0.15 } : want;
+      if (box && box.h > H * 0.15) lastSeen = now;
+      // keep the last framing for a moment if the person is briefly lost, rather than jumping
+      const want = box && box.h > H * 0.15 ? cropFor(box, W, H, OUT.w / OUT.h) : crop && now - lastSeen < 1500 ? crop : cropFor({ x: W * 0.3, y: 0, w: W * 0.4, h: H }, W, H, OUT.w / OUT.h);
+      crop = crop ? easeBox(crop, want, 0.08) : want;
       src = crop;
     }
     const oc = live.canvas.getContext("2d")!;

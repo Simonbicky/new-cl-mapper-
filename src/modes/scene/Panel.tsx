@@ -19,7 +19,7 @@ export function ScenePanel({ session, update, advanced, toast }: ModeProps) {
 
   return (
     <>
-      <Group title="Camera">
+      <Group title="Camera" tip="Jump to a viewpoint. Drag to orbit, pinch to zoom, two fingers to pan.">
         <Seg value={sc.cam?.view ?? "audience"} onChange={cam} options={[{ id: "audience", label: "Audience" }, { id: "front", label: "Front" }, { id: "top", label: "Top" }, { id: "side", label: "Side" }]} />
         <p className="note">Drag to orbit, pinch to zoom, two fingers to pan.</p>
       </Group>
@@ -27,10 +27,10 @@ export function ScenePanel({ session, update, advanced, toast }: ModeProps) {
       {sel ? (
         <Group title={ASSETS.find((a) => a.kind === sel.kind)?.label}>
           {(sel.kind === "screen" || sel.kind === "frame") && <MediaPicker value={sel.mediaId} onPick={(id) => patch({ mediaId: id })} toast={toast} />}
-          <Slider label="Turn" value={(sel.rot * 180) / Math.PI} min={-180} max={180} step={5} onChange={(v) => patch({ rot: (v * Math.PI) / 180 })} format={(v) => `${Math.round(v)}°`} />
+          <Slider tip="Rotates the selected item." label="Turn" value={(sel.rot * 180) / Math.PI} min={-180} max={180} step={5} onChange={(v) => patch({ rot: (v * Math.PI) / 180 })} format={(v) => `${Math.round(v)}°`} />
           {advanced && <>
-            <Slider label="Size" value={sel.scale} min={0.25} max={3} step={0.05} onChange={(v) => patch({ scale: v })} format={(v) => `${Math.round(v * 100)}%`} />
-            <Slider label="Height" value={sel.y ?? 0} min={0} max={4} step={0.05} unit=" m" onChange={(v) => patch({ y: v })} />
+            <Slider label="Size" tip="Makes the selected item bigger or smaller." value={sel.scale} min={0.25} max={3} step={0.05} onChange={(v) => patch({ scale: v })} format={(v) => `${Math.round(v * 100)}%`} />
+            <Slider label="Height" tip="Lifts the item off the floor — for hanging screens or raising a frame." value={sel.y ?? 0} min={0} max={4} step={0.05} unit=" m" onChange={(v) => patch({ y: v })} />
           </>}
           <div className="btns">
             <Btn onClick={() => { const d = { ...sel, id: uid(), x: sel.x + 0.4 }; set({ items: [...sc.items, d], sel: d.id }); }}>Duplicate</Btn>
@@ -39,7 +39,7 @@ export function ScenePanel({ session, update, advanced, toast }: ModeProps) {
           </div>
         </Group>
       ) : (
-        <Group title="Add to the scene">
+        <Group title="Add to the scene" tip="Pick an item, then tap the floor or the stage to place it. Tap an item in the scene to edit it.">
           <div className="chip-grid">
             {ASSETS.map((a) => (
               <button key={a.kind} className={`chip ${sc.add === a.kind ? "on" : ""}`} onClick={() => set({ add: sc.add === a.kind ? undefined : a.kind })}>{a.label}</button>
@@ -49,7 +49,7 @@ export function ScenePanel({ session, update, advanced, toast }: ModeProps) {
         </Group>
       )}
 
-      <Group title="Presets">
+      <Group title="Presets" tip="Ready-made rooms to start from. Save as my scene keeps your own.">
         <div className="btns">
           {Object.entries(PRESETS).map(([id, p]) => (
             <Btn key={id} onClick={() => { if (!sc.items.length || confirm(`Replace the scene with ${p.label}?`)) set({ ...p.scene(), cam: { view: "audience", n: (sc.cam?.n ?? 0) + 1 } }); }}>{p.label}</Btn>

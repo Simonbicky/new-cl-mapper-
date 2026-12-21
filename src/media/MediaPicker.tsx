@@ -101,10 +101,10 @@ function LiveSettingsPanel() {
   return (
     <div className="live-settings">
       <p className="note">Live ghost: the camera cuts out whoever is in front of it and turns them into a ghost on black. A plain wall behind them works best.</p>
-      <Row label="Camera"><Seg value={s.facing} onChange={(v) => setLiveSettings({ facing: v })} options={[{ id: "user", label: "Front" }, { id: "environment", label: "Back" }]} /></Row>
-      <Row label="Look"><Seg value={s.look} onChange={(v) => setLiveSettings({ look: v })} options={[{ id: "cold", label: "Cold" }, { id: "sepia", label: "1920s sepia" }, { id: "natural", label: "Natural" }]} /></Row>
-      <Toggle label="Auto-frame the person" value={s.autoFrame} onChange={(v) => setLiveSettings({ autoFrame: v })} />
-      <Toggle label="Mirror" value={s.mirror} onChange={(v) => setLiveSettings({ mirror: v })} />
+      <Row label="Camera" tip="Front is the selfie camera; Back is the main camera."><Seg value={s.facing} onChange={(v) => setLiveSettings({ facing: v })} options={[{ id: "user", label: "Front" }, { id: "environment", label: "Back" }]} /></Row>
+      <Row label="Look" tip="Colour style of the ghost."><Seg value={s.look} onChange={(v) => setLiveSettings({ look: v })} options={[{ id: "cold", label: "Cold" }, { id: "sepia", label: "1920s sepia" }, { id: "natural", label: "Natural" }]} /></Row>
+      <Toggle tip="Zooms in on the person and follows them, so they fill the frame." label="Auto-frame the person" value={s.autoFrame} onChange={(v) => setLiveSettings({ autoFrame: v })} />
+      <Toggle label="Mirror" tip="Flips left-right like a mirror — feels natural when people watch themselves." value={s.mirror} onChange={(v) => setLiveSettings({ mirror: v })} />
       {live.status === "error" && <p className="warn">{live.message}</p>}
     </div>
   );

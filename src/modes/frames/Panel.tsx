@@ -33,7 +33,7 @@ export function FramesPanel({ session, update, advanced, toast }: ModeProps) {
 
   return (
     <>
-      <Group title="Add">
+      <Group title="Add" tip="Adds a shape to the stage. Drag its amber corner dots onto a real frame or object so the picture fits it exactly.">
         <div className="chip-grid">
           {SHAPES.map((s) => (
             <button key={s.id} className="chip" onClick={() => { const next = addSurface(f, s.id); set({ ...next, sel: next.surfaces.at(-1)!.id }); }}>
@@ -48,15 +48,15 @@ export function FramesPanel({ session, update, advanced, toast }: ModeProps) {
           <Group title={sel.name}>
             <p className="note">Drag the amber dots to fit the shape to your frame. Drag the middle to move it.</p>
             <MediaPicker value={sel.mediaId} onPick={(id) => patch({ mediaId: id })} toast={toast} />
-            <Row label="Fit"><Seg value={sel.fit} onChange={(v) => patch({ fit: v })} options={[{ id: "fit", label: "Fit" }, { id: "fill", label: "Fill" }, { id: "stretch", label: "Stretch" }]} /></Row>
-            <Slider label="Opacity" value={sel.opacity} min={0} max={1} onChange={(v) => patch({ opacity: v })} format={(v) => `${Math.round(v * 100)}%`} />
+            <Row label="Fit" tip="Fit shows the whole picture (may leave black bars). Fill covers the shape and trims the edges. Stretch squashes it to the shape."><Seg value={sel.fit} onChange={(v) => patch({ fit: v })} options={[{ id: "fit", label: "Fit" }, { id: "fill", label: "Fill" }, { id: "stretch", label: "Stretch" }]} /></Row>
+            <Slider label="Opacity" tip="How see-through this shape is. Lower it to fade a video or layer shapes." value={sel.opacity} min={0} max={1} onChange={(v) => patch({ opacity: v })} format={(v) => `${Math.round(v * 100)}%`} />
           </Group>
           {advanced && (
             <Group title="Advanced">
               <Row label="Name"><input className="name-in" value={sel.name} onChange={(e) => patch({ name: e.target.value })} /></Row>
-              <Slider label="Brightness" value={sel.brightness} min={0} max={2} onChange={(v) => patch({ brightness: v })} format={(v) => `${Math.round(v * 100)}%`} />
-              <Row label="Blend"><Seg value={sel.blend} onChange={(v) => patch({ blend: v })} options={[{ id: "normal", label: "Normal" }, { id: "screen", label: "Screen" }]} /></Row>
-              <Toggle label="Lock position" value={sel.locked} onChange={(v) => patch({ locked: v })} />
+              <Slider label="Brightness" tip="Brighten or dim this shape only — useful when one frame sits further from the projector." value={sel.brightness} min={0} max={2} onChange={(v) => patch({ brightness: v })} format={(v) => `${Math.round(v * 100)}%`} />
+              <Row label="Blend" tip="Screen makes black see-through so only bright parts show — best for ghosts layered over other shapes."><Seg value={sel.blend} onChange={(v) => patch({ blend: v })} options={[{ id: "normal", label: "Normal" }, { id: "screen", label: "Screen" }]} /></Row>
+              <Toggle label="Lock position" tip="Stops the shape moving by accident once it is lined up." value={sel.locked} onChange={(v) => patch({ locked: v })} />
               <div className="btns">
                 <Btn onClick={() => reorder(idx + 1)} disabled={idx === f.surfaces.length - 1}>Bring forward</Btn>
                 <Btn onClick={() => reorder(idx - 1)} disabled={idx === 0}>Send back</Btn>
@@ -64,7 +64,7 @@ export function FramesPanel({ session, update, advanced, toast }: ModeProps) {
                 <Btn kind="danger" onClick={() => set({ surfaces: f.surfaces.filter((s) => s.id !== sel.id), sel: undefined })}>Delete</Btn>
               </div>
               <h3>Fine-tune {f.selCorner === undefined ? "whole shape" : CORNER[f.selCorner]}</h3>
-              <Row label="Move"><Seg value={f.selCorner === undefined ? "all" : String(f.selCorner)} onChange={(v) => set({ selCorner: v === "all" ? undefined : +v })}
+              <Row label="Move" tip="Pick one corner (or All), then use the arrows to nudge it a pixel at a time onto the real frame."><Seg value={f.selCorner === undefined ? "all" : String(f.selCorner)} onChange={(v) => set({ selCorner: v === "all" ? undefined : +v })}
                 options={[{ id: "all", label: "All" }, ...CORNER.map((c, i) => ({ id: String(i), label: c.replace("Top ", "T").replace("Bottom ", "B").replace("left", "L").replace("right", "R") }))]} /></Row>
               <div className="nudge">
                 <span /><button onClick={() => nudge(0, -1)} aria-label="Nudge up">↑</button><span />
@@ -87,8 +87,8 @@ export function FramesPanel({ session, update, advanced, toast }: ModeProps) {
       )}
 
       <Group title="Show">
-        <Toggle label="Blackout" value={f.blackout} onChange={(v) => set({ blackout: v })} />
-        {advanced && <Toggle label="Test pattern" value={f.test} onChange={(v) => set({ test: v })} />}
+        <Toggle label="Blackout" tip="Turns the whole output black instantly — handy between pieces." value={f.blackout} onChange={(v) => set({ blackout: v })} />
+        {advanced && <Toggle label="Test pattern" tip="Shows a grid with each shape's name, so you can line the corners up with the projector." value={f.test} onChange={(v) => set({ test: v })} />}
         <div className="btns">
           <Btn onClick={() => { if (!f.surfaces.length || confirm("Replace with three frames?")) set({ ...threeFrames(), sel: undefined }); }}>Start with 3 frames</Btn>
           <Btn onClick={() => { if (!f.surfaces.length || confirm("Clear every shape?")) set({ ...blank() }); }}>Clear stage</Btn>

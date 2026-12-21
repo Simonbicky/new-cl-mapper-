@@ -39,3 +39,20 @@ describe("auto-frame", () => {
     expect(c.x + c.w).toBeLessThanOrEqual(288.001); expect(c.y + c.h).toBeLessThanOrEqual(216.001);
   });
 });
+
+import { smoothMask, easeBox } from "../src/media/ghostify";
+describe("steadier live ghost", () => {
+  it("mask blends with the last frame so edges don't flicker", () => {
+    const prev = new Float32Array([1, 0]), next = new Float32Array([0, 1]);
+    smoothMask(prev, next, 0.6);
+    expect(prev[0]).toBeCloseTo(0.4); expect(prev[1]).toBeCloseTo(0.6);
+  });
+  it("small person movements don't move the crop", () => {
+    const cur = { x: 100, y: 0, w: 120, h: 180 };
+    expect(easeBox(cur, { x: 103, y: 2, w: 121, h: 181 }, 0.1)).toEqual(cur);
+  });
+  it("big moves glide towards the target", () => {
+    const n = easeBox({ x: 100, y: 0, w: 120, h: 180 }, { x: 160, y: 0, w: 120, h: 180 }, 0.1);
+    expect(n.x).toBeCloseTo(106); expect(n.w).toBe(120);
+  });
+});
