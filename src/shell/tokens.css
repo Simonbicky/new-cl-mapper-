@@ -339,3 +339,7 @@ details.more[open] { padding-bottom: 8px; }
 .mesh-hit { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
 .mesh-hit polygon { fill: transparent; pointer-events: all; }
 .handles .mesh-line { fill: none; stroke: var(--accent); stroke-width: 1; opacity: 0.6; }
+.tab.feature { color: var(--accent); }
+.tab.feature.on { background: var(--accent); color: var(--accent-ink); }
+.tab.more { color: var(--muted); font-weight: 500; }
+.chip.feature { border-color: var(--accent); color: var(--accent); }

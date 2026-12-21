@@ -5,6 +5,7 @@ import type { ModeProps } from "../types";
 import { ContentEditor, LayoutGrid, LayoutIcon, MaskEditor, ShapeGrid, ShapeIcon, Swatches } from "./Editors";
 import { applyLayout, LAYOUTS, surfaceContent } from "./layouts";
 import { addSurface, blank, duplicate, threeFrames } from "./model";
+import { makeSurface, rect } from "./model";
 import { shapeLabel } from "./shapes";
 import { makeMesh, meshCorners } from "./mesh";
 
@@ -66,8 +67,22 @@ export function FramesPanel(props: ModeProps) {
       </Group>
   );
 
+  const template = (surfaces: Surface[]) => set({ ...blank(), surfaces, sel: undefined, selCell: undefined, selMask: undefined });
+  const fromLayout = (layout: string, name: string) => { const s = applyLayout(makeSurface("rect", rect(0.2, 0.2, 0.6, 0.55), name), layout); return [s]; };
+
   return (
     <>
+      {!f.surfaces.length && (
+        <Group title="Start" tip="Start from a blank stage and add shapes, or pick a ready-made starting point.">
+          <div className="chip-grid small">
+            <button className="chip feature" onClick={() => update({ mode: "railway" })}><svg viewBox="0 0 24 24"><path d="M6 21l3-18M18 21l-3-18M7 16h10M8 10h8M9 5h6" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>Railway Walk</button>
+            <button className="chip" onClick={() => template(threeFrames().surfaces)}><LayoutIcon id="3-across" />3 frames</button>
+            <button className="chip" onClick={() => template(fromLayout("collage", "Collage frame"))}><LayoutIcon id="collage" />Collage frame</button>
+            <button className="chip" onClick={() => template(fromLayout("church-3", "Church windows"))}><LayoutIcon id="church-3" />Church windows</button>
+          </div>
+          <p className="note">Or add your own shapes below.</p>
+        </Group>
+      )}
       {sel ? <details className="more add-more"><summary>＋ Add another shape</summary>{addBlock}</details> : addBlock}
 
       {sel ? (

@@ -5,7 +5,7 @@ import { usePerform } from "./shell/perform";
 import type { Snap } from "./shell/snap";
 import { useSession } from "./store/useSession";
 import { newSession, type ModeId, type Session } from "./store/session";
-import { MODES } from "./modes";
+import { MAIN_TABS, MODES } from "./modes";
 import { ShowPanel } from "./shell/ShowPanel";
 import { ErrorBoundary } from "./shell/ErrorBoundary";
 import { playEverything } from "./media/play";
@@ -23,6 +23,7 @@ export function App() {
   const [tab, setTab] = useState<ModeId | "show" | "live">("frames");
   const [advanced, setAdvanced] = useState(() => localStorage.getItem("tf-advanced") === "1");
   const [focusRight, setFocusRight] = useState(false);
+  const [more, setMore] = useState(false);
   const perform = usePerform();
   const live = useLive(session, update, perform);
 
@@ -51,11 +52,15 @@ export function App() {
         <>
           <div className="sheet-head">
             <nav className="tabs">
-              {MODES.map((m) => (
-                <button key={m.id} ref={(el) => { if (el && tab === m.id) el.scrollIntoView({ inline: "nearest", block: "nearest" }); }} className={`tab ${tab === m.id ? "on" : ""}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => pickTab(m.id)}>{m.name}</button>
+              {MODES.filter((m) => MAIN_TABS.includes(m.id)).map((m) => (
+                <button key={m.id} ref={(el) => { if (el && tab === m.id) el.scrollIntoView({ inline: "nearest", block: "nearest" }); }} className={`tab ${tab === m.id ? "on" : ""} ${m.id === "railway" ? "feature" : ""}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => pickTab(m.id)}>{m.name}</button>
               ))}
               <button ref={(el) => { if (el && tab === "live") el.scrollIntoView({ inline: "nearest", block: "nearest" }); }} className={`tab ${tab === "live" ? "on" : ""}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => pickTab("live")}>Live</button>
               <button className={`tab ${tab === "show" ? "on" : ""}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => pickTab("show")}>Shows</button>
+              {(more || !MAIN_TABS.includes(tab) && tab !== "live" && tab !== "show") && MODES.filter((m) => !MAIN_TABS.includes(m.id)).map((m) => (
+                <button key={m.id} ref={(el) => { if (el && tab === m.id) el.scrollIntoView({ inline: "nearest", block: "nearest" }); }} className={`tab ${tab === m.id ? "on" : ""}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => pickTab(m.id)}>{m.name}</button>
+              ))}
+              <button className="tab more" aria-expanded={more} onPointerDown={(e) => e.stopPropagation()} onClick={() => setMore(!more)}>{more ? "Less" : "More…"}</button>
             </nav>
             <button className="icon-btn undo" aria-label="Undo" disabled={!canUndo} onPointerDown={(e) => e.stopPropagation()} onClick={undo}>↶</button>
             <button className="icon-btn undo" aria-label="Redo" disabled={!canRedo} onPointerDown={(e) => e.stopPropagation()} onClick={redo}>↷</button>

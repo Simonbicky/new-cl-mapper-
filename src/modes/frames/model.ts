@@ -2,7 +2,7 @@ import { uid, type FramesState, type Quad, type Surface, type SurfaceKind } from
 import { applyLayout, LAYOUTS } from "./layouts";
 import { shapeLabel } from "./shapes";
 
-const rect = (x: number, y: number, w: number, h: number): Quad => [
+export const rect = (x: number, y: number, w: number, h: number): Quad => [
   { x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h },
 ];
 

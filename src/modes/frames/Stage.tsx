@@ -282,7 +282,7 @@ export function FramesStage({ session, update, perform, setFocusRight }: ModePro
       {drafting && <div className="view-tag">Tap round the area to mask · tap the first dot to finish</div>}
       {selMask && !drafting && <div className="view-tag">{selMask.shape === "free" ? "Drag ✛ to move · drag a dot to reshape" : "Drag ✛ to move · drag the outer dot to resize"}</div>}
       {editing && f.surfaces.length === 0 && (
-        <div className="empty-hint">Blank stage<small>Open the controls and tap a shape to add it</small></div>
+        <div className="empty-hint">Blank stage<small>Open the controls to add shapes, or start from a template</small></div>
       )}
     </div>
   );
