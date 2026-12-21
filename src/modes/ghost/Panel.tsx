@@ -1,92 +1,98 @@
 import { MediaPicker } from "../../media/MediaPicker";
-import { Group, NumberIn, Row, Seg, Slider, Toggle } from "../../shell/ui";
-import type { GhostState } from "../../store/session";
+import { Btn, Group, NumberIn, Row, Seg, Slider, Toggle } from "../../shell/ui";
+import type { GhostAuto, GhostState } from "../../store/session";
 import type { ModeProps } from "../types";
-import { ardeeBox, doubleImageMm, ghostNits, imageSize, MATERIALS, NEC, paneFor, phoneInFrame, projectorRig, tiltWarning } from "./optics";
-import { sideGeometry } from "./Stage";
+import { bestSide, biggestThatFits, brightness, cm, ghostForSpace, rig, SPACES } from "./auto";
+import { doubleImageMm, MATERIALS, NEC } from "./optics";
+import { autoOf } from "./Stage";
 
-const PRESETS: { id: string; label: string; make: () => GhostState }[] = [
-  { id: "ardee", label: "Ardee Railway Box", make: ardeeBox },
-  { id: "frame", label: "Phone in a 6×4 frame", make: phoneInFrame },
-  { id: "projector", label: "NEC projector rig", make: projectorRig },
-];
+const ICON: Record<string, string> = {
+  box: "M4 8l8-4 8 4v9l-8 4-8-4z M4 8l8 4 8-4 M12 12v9",
+  room: "M3 20V8l9-5 9 5v12z M9 20v-6h6v6",
+  pub: "M3 20h18 M5 20v-5h14v5 M8 15V8 M16 15V8 M6 8h12",
+};
 
 export function GhostPanel({ session, update, advanced, toast }: ModeProps) {
-  const g = session.ghost;
+  const g = session.ghost, a = autoOf(g), r = rig(a);
   const set = (p: Partial<GhostState>) => update({ ghost: { ...g, ...p } });
-  const pane = (p: Partial<GhostState["pane"]>) => set({ pane: { ...g.pane, ...p } });
-  const mat = MATERIALS.find((m) => m.id === g.pane.material)!;
-  const geo = sideGeometry(g);
-  const ghostH = Math.abs(geo.ghost[0].y - geo.ghost[1].y);
-  const img = imageSize(g.throwM);
-  const fit = g.box ? paneFor(g.box, g.pane.angleDeg) : null;
-  const tooBig = fit && (g.pane.w > fit.w + 0.05 || g.pane.h > fit.h + 0.05);
-  const tooSmall = g.source === "projector" && g.pane.w < img.w * 100;
-  const tilt = g.source === "projector" ? tiltWarning(0) : null;
+  const setA = (p: Partial<GhostAuto>) => {
+    const next = { ...a, ...p };
+    // moving things keeps the rig on the side with room, unless the person picked the side
+    set({ auto: p.side ? next : { ...next, side: bestSide(next) } });
+  };
+  const mat = MATERIALS.find((m) => m.id === g.pane.material) ?? MATERIALS[0];
+  const nits = brightness(a, mat.id, r);
+  const dbl = doubleImageMm(mat.id, g.pane.thicknessMm);
 
   return (
     <>
-      <Group title="View" tip="Plan: side diagram with measurements. Preview: how the audience sees it over your backdrop. Phone output: what the phone under the pane should play.">
-        <Seg value={g.view} onChange={(v) => set({ view: v })} options={[{ id: "plan", label: "Plan" }, { id: "preview", label: "Preview" }, { id: "output", label: "Phone output" }]} />
-        <p className="note">{g.view === "plan" ? "Side view with real measurements." : g.view === "preview" ? "Your backdrop with the ghost blended in. Drag the ghost to place it." : "What the source screen plays. Press Perform and lay the phone under the pane."}</p>
-      </Group>
-
-      <Group title="Rig">
-        <Row label="Preset" tip="Ready-made rigs. Ardee Railway Box is your 27 × 21 × 23 cm box with the phone lying flat.">
-          <select className="sel" value={g.preset} onChange={(e) => { const p = PRESETS.find((x) => x.id === e.target.value); if (p) set({ ...p.make(), mediaId: g.mediaId, backdropId: g.backdropId }); }}>
-            {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-            <option value="custom">Custom</option>
-          </select>
-        </Row>
-        <Row label="Source" tip="Phone flat: a phone lies screen-up under the pane. Projector: the NEC shines onto a hidden screen that the pane reflects."><Seg value={g.source} onChange={(v) => set({ source: v, preset: "custom" })} options={[{ id: "phone", label: "Phone flat" }, { id: "projector", label: "Projector" }]} /></Row>
-        <Row label="Material" tip="The clear sheet the ghost reflects in. Brighter materials give a brighter, sharper ghost."><select className="sel" value={g.pane.material} onChange={(e) => pane({ material: e.target.value })}>{MATERIALS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Row>
-        <p className="note">{mat.note}<br />Reflects about {+(mat.reflectance * 100).toFixed(1)}% at 45° · {mat.cost}.</p>
-        <NumberIn tip="Width of the reflective sheet. It must be at least as wide as the picture it reflects." label="Pane width" value={g.pane.w} step={0.5} unit="cm" onChange={(v) => pane({ w: v })} />
-        <NumberIn tip="Length of the sheet from its bottom edge to its top edge, along the slope." label="Pane height" value={g.pane.h} step={0.5} unit="cm" onChange={(v) => pane({ h: v })} />
-        {fit && <p className="note">Largest pane that fits this box at {g.pane.angleDeg}°: <b>{fit.w.toFixed(1)} × {fit.h.toFixed(1)} cm</b>. <button className="btn" onClick={() => pane({ w: +fit.w.toFixed(1), h: +fit.h.toFixed(1) })}>Use it</button></p>}
-        {tooBig && <p className="warn">This pane is bigger than the box allows — it won't sit at {g.pane.angleDeg}°.</p>}
-        {tooSmall && <p className="warn">The projected image is {(img.w * 100).toFixed(0)} cm wide — wider than the pane, so the edges of the ghost will be cut off.</p>}
-      </Group>
-
-      <Group title="Ghost video" tip="The clip that becomes the ghost. Videos on pure black work best — black turns invisible. Photo → ghost turns any photo of a person into an 8-second ghost clip.">
-        <MediaPicker value={g.mediaId} onPick={(id) => set({ mediaId: id })} accept="video/*,image/*" toast={toast} />
-        <Slider label="Size" tip="How big the ghost plays on the source screen, so its feet land where you want." value={g.fig.scale} min={0.2} max={2} onChange={(v) => set({ fig: { ...g.fig, scale: v } })} format={(v) => `${Math.round(v * 100)}%`} />
-        <Toggle tip="The pane mirrors the picture. Flip it so the ghost appears the right way up." label="Flip for reflection" value={g.fig.flip} onChange={(v) => set({ fig: { ...g.fig, flip: v } })} />
-        <p className="note">If the ghost looks upside-down in the pane, switch Flip. If it looks dim or vanishes, turn the phone 90° — phone screens are polarised and plain sheets reflect one direction far better.</p>
-      </Group>
-
-      <Group title="Backdrop (for Preview)" tip="The picture behind the ghost, so you can check placement before building.">
-        <MediaPicker value={g.backdropId} onPick={(id) => set({ backdropId: id })} accept="image/*,video/*" toast={toast} />
-        <p className="note">Print backdrops on matte paper — gloss acts like a mirror and washes the ghost out.</p>
-      </Group>
-
-      <Group title="Measurements" tip="Worked out from your rig. Ghost height is the tallest the ghost can appear; brightness is a rough guide for comparing set-ups.">
-        <div className="measures">
-          {g.box && <><span>Box (w × h × d)</span><b>{g.box.w} × {g.box.h} × {g.box.d} cm</b></>}
-          <span>Pane</span><b>{g.pane.w} × {g.pane.h} cm at {g.pane.angleDeg}°</b>
-          <span>Ghost height (max)</span><b>{ghostH.toFixed(1)} cm</b>
-          {g.source === "phone" && g.box && <><span>Figure in the video</span><b>{g.figureCm} cm of {g.box.h} cm backdrop</b></>}
-          {g.source === "projector" && <><span>Throw distance</span><b>{g.throwM.toFixed(2)} m</b><span>Image size</span><b>{(img.w * 100).toFixed(0)} × {(img.h * 100).toFixed(0)} cm ({img.diagIn.toFixed(0)}″)</b></>}
-          <span>Ghost brightness</span><b>≈ {Math.round(ghostNits(g))} nits</b>
-          <span>Double image</span><b>{doubleImageMm(g.pane.material, g.pane.thicknessMm) < 0.1 ? "none visible" : `${doubleImageMm(g.pane.material, g.pane.thicknessMm).toFixed(1)} mm apart`}</b>
+      <Group title="1 · Where" tip="Pick the kind of space. Everything else is worked out for you: you just drag the viewer and the ghost on the plan.">
+        <div className="chip-grid">
+          {SPACES.map((s) => (
+            <button key={s.id} className={`chip ${a.space === s.id ? "on" : ""}`} onClick={() => set({ ...ghostForSpace(s.id, g) })}>
+              <svg viewBox="0 0 24 24"><path d={ICON[s.id]} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>{s.label}
+            </button>
+          ))}
         </div>
-        {tilt && <p className="warn">{tilt}</p>}
-        {g.source === "projector" && <p className="note">{NEC.name}: {NEC.lumens} lm, {NEC.resolution}, {NEC.throwRatio}:1 throw, max tilt {NEC.tiltMax}°.</p>}
+        <p className="note">{SPACES.find((s) => s.id === a.space)!.blurb}</p>
+      </Group>
+
+      <Group title="2 · What makes the ghost" tip="Phone laid flat: the classic tabletop box. Projector: the NEC shines onto a screen hidden to the side, for a person-sized ghost.">
+        <Seg value={a.device} onChange={(device) => { if (device === "projector" && a.space === "box") return toast("The projector is too big for the tabletop box — pick a room first."); const next = { ...a, device }; set({ auto: { ...next, side: bestSide(next) }, source: device, fig: { ...g.fig, flip: device === "phone" } }); }}
+          options={[{ id: "phone", label: "Phone laid flat" }, { id: "projector", label: "NEC projector" }]} />
+      </Group>
+
+      <Group title="3 · Your ghost" tip="The clip that becomes the ghost. Videos on pure black work best — black turns invisible.">
+        <MediaPicker value={g.mediaId} onPick={(id) => set({ mediaId: id })} accept="video/*,image/*" toast={toast} />
+        {a.device === "projector" && <>
+          <Slider label="Ghost height" tip="How tall the ghost appears. Bigger needs a bigger pane and more room to the side for the screen and projector." value={a.size} min={0.3} max={2.2} step={0.05} onChange={(size) => setA({ size })} format={(v) => cm(v)} />
+          <div className="btns">
+            <Btn onClick={() => { const b = biggestThatFits(a); if (b) set({ auto: { ...a, ...b } }); else toast("Nothing fits there — move the ghost spot towards the middle of the room."); }}>Biggest that fits</Btn>
+          </div>
+          <Row label="Screen side" tip="Which side of the ghost the hidden screen and projector go. It picks the side with room automatically."><Seg value={a.side > 0 ? "r" : "l"} onChange={(v) => setA({ side: v === "r" ? 1 : -1 })} options={[{ id: "l", label: "Left" }, { id: "r", label: "Right" }]} /></Row>
+        </>}
+      </Group>
+
+      <Group title="4 · Place it" tip="Plan: drag the viewer, the ghost spot and the projector. 3D: look around the set-up. Viewer's view: what the audience sees. Output: what to play on the phone or projector.">
+        <Seg value={a.view} onChange={(view) => set({ auto: { ...a, view } })} options={[{ id: "plan", label: "Plan" }, { id: "3d", label: "3D" }, { id: "eye", label: "Viewer's view" }, { id: "output", label: "Output" }]} />
+        <p className="note">{a.view === "plan" ? (a.space === "box" ? "Drag the viewer. The box sets everything else." : a.device === "projector" ? "Drag the viewer and the ghost. Drag the projector to choose the side — further away makes a bigger ghost." : "Drag the viewer and where the ghost should appear.")
+          : a.view === "3d" ? "Drag to look around. The ghost glows where the audience will see it." : a.view === "eye" ? "Exactly what the viewer sees from where they sit." : "Press Perform to show this full screen on the phone or projector."}</p>
+        <Row label="Viewer" tip="Eye height changes what they can see past the pane."><Seg value={a.seated ? "s" : "t"} onChange={(v) => setA({ seated: v === "s" })} options={[{ id: "s", label: "Sitting" }, { id: "t", label: "Standing" }]} /></Row>
+      </Group>
+
+      <Group title="Photo from the audience's view" tip="Optional. Take a photo from where the audience will be. The Viewer's view then shows the ghost in your own room, instead of a plain 3D one.">
+        <MediaPicker value={a.photoId} onPick={(photoId) => set({ auto: { ...a, photoId, view: photoId ? "eye" : a.view } })} accept="image/*" toast={toast} />
+      </Group>
+
+      <Group title="Build list" tip="Worked out from the space, the device and where you dragged things.">
+        {r.warnings.map((w) => <p key={w} className="warn">⚠ {w}</p>)}
+        {!r.warnings.length && <p className="ok-line">✓ It fits. The ghost appears {cm(r.ghost.h)} tall, {cm(r.dist)} from the viewer.</p>}
+        <div className="build-list">
+          <div><b>Pane</b><span>{cm(r.pane.w)} wide × {cm(r.pane.h)} {r.kind === "side" ? "tall, standing upright, turned 45° across the viewer's line of sight" : "long, leaning towards the viewer at 45°"}.</span></div>
+          <div><b>{r.kind === "side" ? "Screen" : "Phone"}</b><span>{r.kind === "side" ? `${cm(r.source.w)} × ${cm(r.source.h)} rear-projection screen, standing ${a.side > 0 ? "right" : "left"} of the pane, facing it. Tracing paper or a shower curtain works.` : `Under the pane, top of the video towards the viewer.`}</span></div>
+          {r.projector && <div><b>Projector</b><span>{cm(r.projector.throw)} behind the screen, lens at {cm(r.projector.pos.y)} high, set to rear projection.</span></div>}
+          {r.blocker && <div><b>Black flat</b><span>{cm(r.blocker.w)} × {cm(r.blocker.h)} in front of the {r.kind === "side" ? "screen and projector" : "phone"}, so the audience can't see them.</span></div>}
+          <div><b>Ghost</b><span>Appears {cm(r.ghost.h)} tall{r.ghost.bottom > 0.01 ? `, ${cm(r.ghost.bottom)} off the ${a.space === "box" ? "box floor" : "floor"}` : ""}. Keep the area behind it dark.</span></div>
+        </div>
+        <Row label="Pane material" tip="Brighter materials give a brighter, sharper ghost.">
+          <select className="sel" value={mat.id} onChange={(e) => set({ pane: { ...g.pane, material: e.target.value } })}>{MATERIALS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
+        </Row>
+        <p className="note">{mat.note} · {mat.cost}</p>
+        <p className="note">Ghost brightness ≈ {Math.round(nits)} nits{nits < 15 ? " — needs a dark room" : nits < 40 ? " — dim room" : " — works with some light"}.</p>
+      </Group>
+
+      <Group title="Output">
+        <Toggle tip="If the ghost looks upside-down or back-to-front in the pane, switch this." label="Flip picture" value={g.fig.flip} onChange={(v) => set({ fig: { ...g.fig, flip: v } })} />
+        <Slider label="Size on screen" tip="Shrinks or grows the ghost inside the phone or projector picture." value={g.fig.scale} min={0.2} max={2} onChange={(v) => set({ fig: { ...g.fig, scale: v } })} format={(v) => `${Math.round(v * 100)}%`} />
       </Group>
 
       {advanced && (
-        <Group title="Advanced">
-          <Slider tip="45° is the classic angle. Changing it moves where the ghost appears and how big a pane fits." label="Pane angle" value={g.pane.angleDeg} min={30} max={60} step={1} unit="°" onChange={(v) => pane({ angleDeg: v })} />
-          <NumberIn tip="Thicker sheets show a second, fainter ghost from their back face." label="Thickness" value={g.pane.thicknessMm} step={0.5} unit="mm" onChange={(v) => pane({ thicknessMm: v })} />
-          {doubleImageMm(g.pane.material, g.pane.thicknessMm) > 1 && <p className="warn">The back face makes a second ghost {doubleImageMm(g.pane.material, g.pane.thicknessMm).toFixed(1)} mm away — thinner sheet, PET film or teleprompter glass fixes it.</p>}
-          {g.source === "projector" && <Slider label="Throw" tip="Distance from the projector lens to the screen. Further away gives a bigger picture." value={g.throwM} min={0.4} max={1.1} unit=" m" onChange={(v) => set({ throwM: v })} />}
-          {g.box && <>
-            <NumberIn label="Box width" value={g.box.w} step={0.5} unit="cm" onChange={(v) => set({ box: { ...g.box!, w: v }, preset: "custom" })} />
-            <NumberIn label="Box height" value={g.box.h} step={0.5} unit="cm" onChange={(v) => set({ box: { ...g.box!, h: v }, preset: "custom" })} />
-            <NumberIn label="Box depth" value={g.box.d} step={0.5} unit="cm" onChange={(v) => set({ box: { ...g.box!, d: v }, preset: "custom" })} />
-            <NumberIn tip="How tall the figure should look against the backdrop (8–10 cm suits the Ardee box)." label="Figure height" value={g.figureCm} step={0.5} unit="cm" onChange={(v) => set({ figureCm: v })} />
-          </>}
-          {!g.box && g.source === "phone" && <button className="btn" onClick={() => set({ box: { w: 27, h: 21, d: 23 } })}>Add a box</button>}
+        <Group title="Check my build" tip="The finer details, for when you're building it for real.">
+          <NumberIn tip="Thicker sheets show a second, fainter ghost from their back face." label="Pane thickness" value={g.pane.thicknessMm} step={0.5} unit="mm" onChange={(v) => set({ pane: { ...g.pane, thicknessMm: v } })} />
+          <p className="note">Double image: {dbl < 0.1 ? "none visible" : `${dbl.toFixed(1)} mm apart${dbl > 1 ? " — use a thinner sheet or PET film" : ""}`}.</p>
+          {a.device === "projector" && <p className="note">{NEC.name}: {NEC.lumens} lm, {NEC.throwRatio}:1 throw, so a {cm(r.source.w)} wide picture needs {cm(r.projector!.throw)} from lens to screen. Keep it level (max tilt {NEC.tiltMax}°).</p>}
+          <p className="note">Viewer's eye height: {cm(r.eye.y)}. Pane edges: keep them out of the light, and tape any frame matt black.</p>
+          <p className="note">If the ghost looks dim or vanishes with a phone, turn the phone 90° — phone screens are polarised.</p>
         </Group>
       )}
     </>

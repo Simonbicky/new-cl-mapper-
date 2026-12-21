@@ -43,6 +43,17 @@ export type GhostState = {
   pane: { w: number; h: number; thicknessMm: number; angleDeg: number; material: string };
   box?: { w: number; h: number; d: number }; mediaId?: string; backdropId?: string; figureCm: number;
   view: "plan" | "preview" | "output"; fig: { x: number; y: number; scale: number; flip: boolean };
+  /** Guided set-up: pick a space and device, drag the viewer and ghost; the rig is worked out from these. */
+  auto?: GhostAuto;
+};
+export type GhostSpace = "box" | "room" | "pub";
+export type GhostAuto = {
+  space: GhostSpace; device: "phone" | "projector";
+  /** Positions on the floor plan in metres: x across, z from the audience end (0) to the back. */
+  viewer: { x: number; z: number }; seated: boolean; ghost: { x: number; z: number };
+  /** Ghost height in metres (projector set-ups). */
+  size: number; side: 1 | -1;
+  photoId?: string; view: "plan" | "3d" | "eye" | "output";
 };
 
 export type AssetKind = "stage" | "truss" | "speaker" | "amp" | "drums" | "mic" | "keyboard" | "screen" | "frame" | "pane" | "projector" | "person";
