@@ -1,23 +1,30 @@
-import { MediaPicker } from "../../media/MediaPicker";
+import { useEffect } from "react";
 import { Btn, Group, NumberIn, Row, Seg, Slider, Toggle } from "../../shell/ui";
-import type { FramesState, Quad, Surface, SurfaceKind } from "../../store/session";
+import type { Cell, Content, FramesState, Quad, Surface, SurfaceKind } from "../../store/session";
 import type { ModeProps } from "../types";
-import { addSurface, blank, makeSurface, threeFrames } from "./model";
+import { ContentEditor, LayoutGrid, LayoutIcon, MaskEditor, ShapeGrid, ShapeIcon, Swatches } from "./Editors";
+import { applyLayout, LAYOUTS, surfaceContent } from "./layouts";
+import { addSurface, blank, duplicate, threeFrames } from "./model";
+import { shapeLabel } from "./shapes";
 
-const SHAPES: { id: SurfaceKind; label: string; icon: string }[] = [
-  { id: "frame", label: "Frame", icon: "M5 3h14v18H5z M8 6h8v12H8z" },
-  { id: "rect", label: "Rectangle", icon: "M3 6h18v12H3z" },
-  { id: "circle", label: "Circle", icon: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18" },
-  { id: "triangle", label: "Triangle", icon: "M12 3l9 18H3z" },
-];
+const QUICK: SurfaceKind[] = ["frame", "rect", "circle", "triangle", "arch", "star", "heart", "hexagon"];
 const CORNER = ["Top left", "Top right", "Bottom right", "Bottom left"];
 
-export function FramesPanel({ session, update, advanced, toast }: ModeProps) {
+export function FramesPanel(props: ModeProps) {
+  const { session, update, advanced } = props;
   const f = session.frames;
   const set = (p: Partial<FramesState>) => update({ frames: { ...f, ...p } });
   const sel = f.surfaces.find((s) => s.id === f.sel);
-  const patch = (p: Partial<Surface>) => sel && set({ surfaces: f.surfaces.map((s) => (s.id === sel.id ? { ...s, ...p } : s)) });
+  // a newly picked shape: jump back to the top so its settings are in view
+  useEffect(() => { if (f.sel) document.querySelector(".sheet-body")?.scrollTo({ top: 0, behavior: "smooth" }); }, [f.sel]);
+  const replace = (next: Surface) => set({ surfaces: f.surfaces.map((s) => (s.id === next.id ? next : s)) });
+  const patch = (p: Partial<Surface>) => sel && replace({ ...sel, ...p });
   const idx = sel ? f.surfaces.indexOf(sel) : -1;
+  const cellIdx = sel?.cells?.findIndex((c) => c.id === f.selCell) ?? -1;
+  const cell = sel?.cells?.[cellIdx];
+  const patchCell = (p: Partial<Cell>) => sel?.cells && cell && patch({ cells: sel.cells.map((c) => (c.id === cell.id ? { ...c, ...p } : c)) });
+  const addOne = (kind: SurfaceKind, layout?: string) => { const next = addSurface(f, kind, layout); set({ ...next, sel: next.surfaces.at(-1)!.id, selCell: next.surfaces.at(-1)!.cells?.[0]?.id, selMask: undefined }); };
+
   const reorder = (to: number) => {
     if (!sel || to < 0 || to >= f.surfaces.length) return;
     const list = f.surfaces.filter((s) => s.id !== sel.id);
@@ -31,26 +38,84 @@ export function FramesPanel({ session, update, advanced, toast }: ModeProps) {
     patch({ corners });
   };
 
+  // what the content editor is changing: one window, or the whole shape
+  const target: { label: string; content: Content; set: (c: Content) => void } | null = !sel ? null
+    : sel.cells ? (cell ? { label: `Window ${cellIdx + 1}`, content: cell.content, set: (content) => patchCell({ content }) } : null)
+    : { label: "Whole shape", content: surfaceContent(sel), set: (content) => patch({ content, mediaId: content.mediaId, fit: content.fit ?? sel.fit }) };
+
+  const addBlock = (
+      <Group title="Add" tip="Adds a shape to the stage. Drag its amber corner dots onto a real frame or object so the picture fits it exactly.">
+        <div className="chip-grid small">
+          {QUICK.map((k) => <button key={k} className="chip" onClick={() => addOne(k)}><ShapeIcon id={k} />{shapeLabel(k)}</button>)}
+        </div>
+        <details className="more">
+          <summary>All shapes</summary>
+          <ShapeGrid onPick={(k) => addOne(k)} />
+        </details>
+        <details className="more">
+          <summary>Frames with several windows</summary>
+          <p className="note">One frame you map once, with a separate picture in each window. Good for multi-aperture photo frames.</p>
+          <div className="chip-grid small">
+            {LAYOUTS.filter((l) => l.id !== "single").map((l) => (
+              <button key={l.id} className="chip" onClick={() => addOne("rect", l.id)}><LayoutIcon id={l.id} />{l.label}</button>
+            ))}
+          </div>
+        </details>
+      </Group>
+  );
+
   return (
     <>
-      <Group title="Add" tip="Adds a shape to the stage. Drag its amber corner dots onto a real frame or object so the picture fits it exactly.">
-        <div className="chip-grid">
-          {SHAPES.map((s) => (
-            <button key={s.id} className="chip" onClick={() => { const next = addSurface(f, s.id); set({ ...next, sel: next.surfaces.at(-1)!.id }); }}>
-              <svg viewBox="0 0 24 24"><path d={s.icon} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /></svg>{s.label}
-            </button>
-          ))}
-        </div>
-      </Group>
+      {sel ? <details className="more add-more"><summary>＋ Add another shape</summary>{addBlock}</details> : addBlock}
 
       {sel ? (
         <>
           <Group title={sel.name}>
-            <p className="note">Drag the amber dots to fit the shape to your frame. Drag the middle to move it.</p>
-            <MediaPicker value={sel.mediaId} onPick={(id) => patch({ mediaId: id })} toast={toast} />
-            <Row label="Fit" tip="Fit shows the whole picture (may leave black bars). Fill covers the shape and trims the edges. Stretch squashes it to the shape."><Seg value={sel.fit} onChange={(v) => patch({ fit: v })} options={[{ id: "fit", label: "Fit" }, { id: "fill", label: "Fill" }, { id: "stretch", label: "Stretch" }]} /></Row>
-            <Slider label="Opacity" tip="How see-through this shape is. Lower it to fade a video or layer shapes." value={sel.opacity} min={0} max={1} onChange={(v) => patch({ opacity: v })} format={(v) => `${Math.round(v * 100)}%`} />
+            <p className="note">Drag the amber dots to fit the shape to your frame. Drag the middle to move it.{sel.cells ? " Tap a window to choose what it shows." : ""}</p>
+            <details className="more">
+              <summary><ShapeIcon id={sel.kind} size={18} /> Shape: {shapeLabel(sel.kind)}</summary>
+              <div className="chip-grid small"><button className={`chip ${sel.kind === "frame" ? "on" : ""}`} onClick={() => patch({ kind: "frame" })}><ShapeIcon id="rect" />Picture frame</button></div>
+              <ShapeGrid value={sel.kind} onPick={(kind) => patch({ kind })} />
+            </details>
           </Group>
+
+          <Group title="Windows" tip="Split this shape into several windows, each with its own picture, colour or effect. The space around them is the mount.">
+            <details className="more" open={!!sel.cells}>
+              <summary>Layout: {LAYOUTS.find((l) => l.id === (sel.layout ?? "single"))?.label}</summary>
+              <LayoutGrid value={sel.layout} onPick={(id) => { const next = applyLayout(sel, id); set({ surfaces: f.surfaces.map((s) => (s.id === next.id ? next : s)), selCell: next.cells?.[0]?.id }); }} />
+            </details>
+            {sel.cells && <>
+              <div className="grid-label">Choose a window</div>
+              <div className="win-pick">
+                {sel.cells.map((c, i) => <button key={c.id} className={`win ${c.id === f.selCell ? "on" : ""}`} onClick={() => set({ selCell: c.id })}>{i + 1}</button>)}
+              </div>
+              <Slider label="Mount" tip="How wide the border round the windows is." value={sel.margin ?? 0.05} min={0} max={0.25} step={0.005} onChange={(v) => replace(applyLayout(sel, sel.layout!, v, sel.gap))} format={(v) => `${Math.round(v * 100)}%`} />
+              <Slider label="Gap" tip="Space between windows." value={sel.gap ?? 0.04} min={0} max={0.15} step={0.005} onChange={(v) => replace(applyLayout(sel, sel.layout!, sel.margin, v))} format={(v) => `${Math.round(v * 100)}%`} />
+              <div className="grid-label">Mount colour</div>
+              <Swatches value={sel.mat} allowNone onPick={(mat) => patch({ mat })} />
+              {cell && <details className="more">
+                <summary><ShapeIcon id={cell.shape} size={18} /> Window {cellIdx + 1} shape: {shapeLabel(cell.shape)}</summary>
+                <ShapeGrid value={cell.shape} onPick={(shape) => patchCell({ shape })} />
+              </details>}
+            </>}
+          </Group>
+
+          <Group title={target ? `Shows · ${target.label}` : "Shows"} tip="Media plays a clip or photo. Colour projects a solid colour or a blend. Effects are animated lighting and patterns. Off keeps it dark.">
+            {target ? <ContentEditor content={target.content} onChange={target.set} advanced={advanced} props={props} />
+              : <p className="note">Tap a window on the stage, or pick one above, to choose what it shows.</p>}
+          </Group>
+
+          <Group title="Masks" tip="Masks hide part of the picture (Hide inside) or cut it to a shape (Keep only inside). Soft edge fades the cut.">
+            <MaskEditor masks={sel.masks ?? []} selMask={f.selMask} drafting={!!f.maskDraft} advanced={advanced}
+              onChange={(masks, select) => sel && set({ surfaces: f.surfaces.map((s) => (s.id === sel.id ? { ...s, masks } : s)), ...(select !== undefined ? { selMask: select ?? undefined, maskDraft: undefined } : {}) })} onSelect={(selMask) => set({ selMask, maskDraft: undefined })}
+              onDraw={(on) => set({ maskDraft: on ? [] : undefined, selMask: undefined })} />
+          </Group>
+
+          <Group title="Look">
+            <Slider label="Opacity" tip="How see-through this shape is. Lower it to fade a video or layer shapes." value={sel.opacity} min={0} max={1} onChange={(v) => patch({ opacity: v })} format={(v) => `${Math.round(v * 100)}%`} />
+            <Slider label="Soft edges" tip="Fades the outside edge of the whole shape, so it melts into the wall instead of a hard line." value={sel.soft ?? 0} min={0} max={0.2} step={0.005} onChange={(v) => patch({ soft: v })} format={(v) => (v ? `${Math.round(v * 500)}%` : "Off")} />
+          </Group>
+
           {advanced && (
             <Group title="Advanced">
               <Row label="Name"><input className="name-in" value={sel.name} onChange={(e) => patch({ name: e.target.value })} /></Row>
@@ -60,8 +125,8 @@ export function FramesPanel({ session, update, advanced, toast }: ModeProps) {
               <div className="btns">
                 <Btn onClick={() => reorder(idx + 1)} disabled={idx === f.surfaces.length - 1}>Bring forward</Btn>
                 <Btn onClick={() => reorder(idx - 1)} disabled={idx === 0}>Send back</Btn>
-                <Btn onClick={() => { const d = { ...makeSurface(sel.kind, sel.corners.map((c) => ({ x: c.x + 0.03, y: c.y + 0.03 })) as Quad, sel.name + " copy"), mediaId: sel.mediaId, fit: sel.fit }; set({ surfaces: [...f.surfaces, d], sel: d.id }); }}>Duplicate</Btn>
-                <Btn kind="danger" onClick={() => set({ surfaces: f.surfaces.filter((s) => s.id !== sel.id), sel: undefined })}>Delete</Btn>
+                <Btn onClick={() => { const d = duplicate(sel); set({ surfaces: [...f.surfaces, d], sel: d.id, selCell: d.cells?.[0]?.id, selMask: undefined }); }}>Duplicate</Btn>
+                <Btn kind="danger" onClick={() => set({ surfaces: f.surfaces.filter((s) => s.id !== sel.id), sel: undefined, selCell: undefined, selMask: undefined })}>Delete</Btn>
               </div>
               <h3>Fine-tune {f.selCorner === undefined ? "whole shape" : CORNER[f.selCorner]}</h3>
               <Row label="Move" tip="Pick one corner (or All), then use the arrows to nudge it a pixel at a time onto the real frame."><Seg value={f.selCorner === undefined ? "all" : String(f.selCorner)} onChange={(v) => set({ selCorner: v === "all" ? undefined : +v })}
@@ -90,10 +155,11 @@ export function FramesPanel({ session, update, advanced, toast }: ModeProps) {
         <Toggle label="Blackout" tip="Turns the whole output black instantly — handy between pieces." value={f.blackout} onChange={(v) => set({ blackout: v })} />
         {advanced && <Toggle label="Test pattern" tip="Shows a grid with each shape's name, so you can line the corners up with the projector." value={f.test} onChange={(v) => set({ test: v })} />}
         <div className="btns">
-          <Btn onClick={() => { if (!f.surfaces.length || confirm("Replace with three frames?")) set({ ...threeFrames(), sel: undefined }); }}>Start with 3 frames</Btn>
+          <Btn onClick={() => { if (!f.surfaces.length || confirm("Replace with three frames?")) set({ ...threeFrames(), sel: undefined, selCell: undefined, selMask: undefined }); }}>Start with 3 frames</Btn>
           <Btn onClick={() => { if (!f.surfaces.length || confirm("Clear every shape?")) set({ ...blank() }); }}>Clear stage</Btn>
         </div>
       </Group>
     </>
   );
 }
+

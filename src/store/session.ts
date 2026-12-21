@@ -3,13 +3,40 @@ export type ModeId = "frames" | "ghost" | "scene" | "fx" | "railway";
 export type Pt = { x: number; y: number }; // 0–1 fractions of the stage
 export type Quad = [Pt, Pt, Pt, Pt]; // TL, TR, BR, BL
 
-export type SurfaceKind = "frame" | "rect" | "circle" | "triangle";
+export type ShapeId =
+  | "rect" | "rounded" | "circle" | "triangle" | "rtriangle" | "diamond" | "pentagon" | "hexagon" | "octagon"
+  | "arch" | "gothic" | "ring" | "border" | "oval-frame" | "shield" | "tombstone"
+  | "star" | "star6" | "heart" | "cross" | "arrow" | "chevron" | "crescent" | "cloud" | "speech" | "bolt" | "drop";
+/** "frame" is a rectangle drawn as a wooden picture frame; every other kind is a ShapeId. */
+export type SurfaceKind = "frame" | ShapeId;
+export type Fit = "fit" | "fill" | "stretch";
+
+/** What a shape (or one window of it) shows. */
+export type ColourFill = { style: "solid" | "linear" | "radial"; a: string; b: string; angle: number };
+export type Content = { kind: "media" | "colour" | "effects" | "none"; mediaId?: string; fit?: Fit; colour?: ColourFill; effects?: Effect[] };
+/** A window inside a multi-window frame, in 0–1 of the shape's own box. */
+export type Cell = { id: string; x: number; y: number; w: number; h: number; shape: ShapeId; content: Content };
+/** A mask in 0–1 of the shape's own box. "free" masks use points; the rest fill their box. */
+export type Mask = {
+  id: string; shape: ShapeId | "free"; x: number; y: number; w: number; h: number; rot: number;
+  points?: Pt[]; mode: "hide" | "keep"; feather: number; on: boolean;
+};
+
 export type Surface = {
   id: string; name: string; kind: SurfaceKind; corners: Quad; mediaId?: string;
-  fit: "fit" | "fill" | "stretch"; opacity: number; brightness: number;
+  fit: Fit; opacity: number; brightness: number;
   blend: "normal" | "screen"; locked: boolean;
+  /** Whole-shape content. Older saves only have mediaId/fit. */
+  content?: Content;
+  layout?: string; margin?: number; gap?: number; mat?: string; cells?: Cell[];
+  masks?: Mask[];
+  /** Soft edge round the whole shape, 0–0.2 of its size. */
+  soft?: number;
 };
-export type FramesState = { surfaces: Surface[]; test: boolean; blackout: boolean; sel?: string; selCorner?: number };
+export type FramesState = {
+  surfaces: Surface[]; test: boolean; blackout: boolean; sel?: string; selCorner?: number;
+  selCell?: string; selMask?: string; maskDraft?: Pt[];
+};
 
 export type GhostState = {
   preset: string; source: "projector" | "phone"; throwM: number;
@@ -22,7 +49,9 @@ export type AssetKind = "stage" | "truss" | "speaker" | "amp" | "drums" | "mic" 
 export type SceneItem = { id: string; kind: AssetKind; x: number; y?: number; z: number; rot: number; scale: number; mediaId?: string };
 export type SceneState = { preset: string; items: SceneItem[]; sel?: string; add?: AssetKind; cam?: { view: "front" | "top" | "side" | "audience"; n: number } };
 
-export type EffectId = "wash" | "strobe" | "pulse" | "chase" | "sweep" | "sparkle" | "text" | "rainbow" | "scanner" | "fire" | "glitch" | "bars" | "media";
+export type EffectId = "wash" | "strobe" | "pulse" | "chase" | "sweep" | "sparkle" | "text" | "rainbow" | "scanner" | "fire" | "glitch" | "bars" | "media"
+  | "plasma" | "tunnel" | "spiral" | "stripes" | "checker" | "starfield" | "snow" | "rain" | "smoke" | "bubbles"
+  | "spotlight" | "outline" | "lightning" | "breathe" | "confetti" | "ripple";
 export type Blend = "screen" | "add" | "multiply" | "normal";
 export type Effect = { id: EffectId; color: string; speed: number; intensity: number; text?: string; blend?: Blend; react?: boolean; mediaId?: string };
 export type FxShape = { id: string; points: Pt[]; effects: Effect[] };

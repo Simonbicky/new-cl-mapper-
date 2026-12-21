@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { MediaView } from "../../media/MediaPicker";
-import type { FramesState, Pt, Quad, Surface } from "../../store/session";
+import type { FramesState, Mask, Pt, Quad, Surface } from "../../store/session";
 import type { ModeProps } from "../types";
-import { homography, matrix3d } from "./homography";
+import { ContentView } from "./Content";
+import { apply, homography, matrix3d } from "./homography";
+import { surfaceContent } from "./layouts";
+import { makeMask, maskImage, maskPx, moveMask, needsMask } from "./masks";
+import { clipCss, insideShape } from "./shapes";
 
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp01 = (v: number) => Math.min(1.2, Math.max(-0.2, v)); // a little past the edge is allowed for overscan
@@ -17,6 +20,20 @@ function useStageSize(ref: React.RefObject<HTMLDivElement | null>) {
   return size;
 }
 
+/** How a surface's own flat box maps onto the stage, both ways. */
+export function geom(s: Surface, W: number, H: number) {
+  const px = s.corners.map((c) => ({ x: c.x * W, y: c.y * H })) as Quad;
+  const bw = Math.max(20, (dist(px[0], px[1]) + dist(px[3], px[2])) / 2);
+  const bh = Math.max(20, (dist(px[0], px[3]) + dist(px[1], px[2])) / 2);
+  const box: Quad = [{ x: 0, y: 0 }, { x: bw, y: 0 }, { x: bw, y: bh }, { x: 0, y: bh }];
+  const h = homography(box, px), inv = homography(px, box);
+  /** 0–1 of the surface box → stage pixels */
+  const out = (p: Pt) => apply(h!, { x: p.x * bw, y: p.y * bh });
+  /** stage pixels → 0–1 of the surface box */
+  const back = (p: Pt) => { const q = apply(inv!, p); return { x: q.x / bw, y: q.y / bh }; };
+  return { bw, bh, h, inv, out, back };
+}
+
 export function TestPattern({ name }: { name: string }) {
   return (
     <div className="testpat">
@@ -25,33 +42,59 @@ export function TestPattern({ name }: { name: string }) {
   );
 }
 
-function SurfaceView({ s, W, H, test, editing, selected, onDown }: {
-  s: Surface; W: number; H: number; test: boolean; editing: boolean; selected: boolean; onDown: (e: React.PointerEvent) => void;
+function SurfaceView({ s, W, H, test, editing, selected, selCell, bpm, onDown }: {
+  s: Surface; W: number; H: number; test: boolean; editing: boolean; selected: boolean; selCell?: string; bpm: number; onDown: (e: React.PointerEvent) => void;
 }) {
-  const px = s.corners.map((c) => ({ x: c.x * W, y: c.y * H })) as Quad;
-  const bw = Math.max(20, (dist(px[0], px[1]) + dist(px[3], px[2])) / 2);
-  const bh = Math.max(20, (dist(px[0], px[3]) + dist(px[1], px[2])) / 2);
-  const h = homography([{ x: 0, y: 0 }, { x: bw, y: 0 }, { x: bw, y: bh }, { x: 0, y: bh }], px);
-  if (!h) return null; // folded shape: skip drawing rather than blank the whole stage
-  const clip = s.kind === "circle" ? "ellipse(50% 50% at 50% 50%)" : s.kind === "triangle" ? "polygon(50% 0, 100% 100%, 0 100%)" : undefined;
+  const g = geom(s, W, H);
+  if (!g.h) return null; // folded shape: skip drawing rather than blank the whole stage
+  const { bw, bh } = g;
+  const mask = maskImage(s, bw, bh);
+  const clip = needsMask(s) ? undefined : clipCss(s.kind);
   return (
-    <div className={`surface ${s.kind} ${selected ? "sel" : ""}`} onPointerDown={onDown}
-      style={{ width: bw, height: bh, transform: matrix3d(h), opacity: s.opacity, mixBlendMode: s.blend, clipPath: clip, WebkitClipPath: clip, filter: s.brightness !== 1 ? `brightness(${s.brightness})` : undefined }}>
-      <div className="surface-inner">
-        {test ? <TestPattern name={s.name} /> : s.mediaId ? <MediaView id={s.mediaId} fit={s.fit} /> : editing && <div className="surface-empty">{s.name}<small>Add media in the panel</small></div>}
+    <div className={`surface ${s.kind === "frame" ? "frame" : ""} ${selected ? "sel" : ""}`} onPointerDown={onDown}
+      style={{
+        width: bw, height: bh, transform: matrix3d(g.h), opacity: s.opacity, mixBlendMode: s.blend, clipPath: clip, WebkitClipPath: clip,
+        maskImage: mask, WebkitMaskImage: mask, maskSize: "100% 100%", WebkitMaskSize: "100% 100%", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat",
+        filter: s.brightness !== 1 ? `brightness(${s.brightness})` : undefined,
+      }}>
+      <div className="surface-inner" style={s.cells ? { background: s.mat === "none" ? "transparent" : s.mat ?? "#111" } : undefined}>
+        {test ? <TestPattern name={s.name} /> : s.cells ? (
+          <>
+            {s.cells.map((c, i) => {
+              const cc = clipCss(c.shape);
+              return (
+                <div key={c.id} className="cell" style={{ left: `${c.x * 100}%`, top: `${c.y * 100}%`, width: `${c.w * 100}%`, height: `${c.h * 100}%`, clipPath: cc, WebkitClipPath: cc }}>
+                  <ContentView content={c.content} shape={c.shape} bpm={bpm} index={i} editing={editing} label={`Window ${i + 1}`} />
+                </div>
+              );
+            })}
+            {editing && selected && s.cells.filter((c) => c.id === selCell).map((c) => (
+              <div key="sel" className="cell-sel" style={{ left: `${c.x * 100}%`, top: `${c.y * 100}%`, width: `${c.w * 100}%`, height: `${c.h * 100}%` }} />
+            ))}
+          </>
+        ) : <ContentView content={surfaceContent(s)} shape={s.kind} bpm={bpm} index={0} editing={editing} label={s.name} />}
       </div>
     </div>
   );
 }
+
+type Drag =
+  | { kind: "surface"; id: string; corner: number | null; start: Pt; orig: Quad }
+  | { kind: "mask-move"; id: string; start: Pt; orig: Mask }
+  | { kind: "mask-size"; id: string; orig: Mask }
+  | { kind: "mask-pt"; id: string; i: number; orig: Mask };
 
 export function FramesStage({ session, update, perform, setFocusRight }: ModeProps) {
   const ref = useRef<HTMLDivElement>(null);
   const { w: W, h: H } = useStageSize(ref);
   const f = session.frames;
   const set = (p: Partial<FramesState>) => update({ frames: { ...session.frames, ...p } });
-  const drag = useRef<{ id: string; corner: number | null; start: Pt; orig: Quad } | null>(null);
+  const drag = useRef<Drag | null>(null);
   const editing = !perform;
   const sel = editing ? f.surfaces.find((s) => s.id === f.sel) : undefined;
+  const selMask = sel?.masks?.find((m) => m.id === f.selMask);
+  const drafting = editing && !!sel && !!f.maskDraft;
+  const g = sel ? geom(sel, W, H) : null;
 
   useEffect(() => {
     if (!sel) return setFocusRight(false);
@@ -62,32 +105,81 @@ export function FramesStage({ session, update, perform, setFocusRight }: ModePro
     const r = ref.current!.getBoundingClientRect();
     return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
   };
+  const toPx = (e: React.PointerEvent): Pt => { const p = toFrac(e); return { x: p.x * W, y: p.y * H }; };
+  const patchMask = (m: Mask) => sel && set({ surfaces: f.surfaces.map((s) => (s.id === sel.id ? { ...s, masks: s.masks?.map((k) => (k.id === m.id ? m : k)) } : s)) });
+
   const begin = (e: React.PointerEvent, s: Surface, corner: number | null) => {
-    if (!editing) return;
+    if (!editing || drafting) return;
     e.stopPropagation();
     ref.current!.setPointerCapture(e.pointerId);
-    drag.current = { id: s.id, corner, start: toFrac(e), orig: s.corners };
-    if (f.sel !== s.id || (corner !== null && f.selCorner !== corner)) set({ sel: s.id, selCorner: corner ?? f.selCorner });
+    drag.current = { kind: "surface", id: s.id, corner, start: toFrac(e), orig: s.corners };
+    // which window was tapped?
+    let selCell = f.selCell;
+    if (corner === null && s.cells) {
+      const q = geom(s, W, H);
+      if (q.inv) {
+        const u = q.back(toPx(e));
+        const hit = [...s.cells].reverse().find((c) => insideShape(c.shape, { x: (u.x - c.x) / c.w, y: (u.y - c.y) / c.h }));
+        selCell = hit?.id ?? (f.sel === s.id ? f.selCell : undefined);
+      }
+    } else if (f.sel !== s.id) selCell = undefined;
+    if (f.sel !== s.id || selCell !== f.selCell || (corner !== null && f.selCorner !== corner))
+      set({ sel: s.id, selCell, selMask: f.sel === s.id ? f.selMask : undefined, selCorner: corner ?? f.selCorner });
   };
+  const beginMask = (e: React.PointerEvent, d: Drag) => {
+    e.stopPropagation();
+    ref.current!.setPointerCapture(e.pointerId);
+    drag.current = d;
+  };
+
   const move = (e: React.PointerEvent) => {
     const d = drag.current;
     if (!d) return;
-    const s = f.surfaces.find((x) => x.id === d.id);
-    if (!s || s.locked) return;
-    const p = toFrac(e), dx = p.x - d.start.x, dy = p.y - d.start.y;
-    const corners = d.orig.map((c, i) => (d.corner === null || d.corner === i ? { x: clamp01(c.x + dx), y: clamp01(c.y + dy) } : c)) as Quad;
-    set({ surfaces: f.surfaces.map((x) => (x.id === d.id ? { ...x, corners } : x)) });
+    if (d.kind === "surface") {
+      const s = f.surfaces.find((x) => x.id === d.id);
+      if (!s || s.locked) return;
+      const p = toFrac(e), dx = p.x - d.start.x, dy = p.y - d.start.y;
+      const corners = d.orig.map((c, i) => (d.corner === null || d.corner === i ? { x: clamp01(c.x + dx), y: clamp01(c.y + dy) } : c)) as Quad;
+      return set({ surfaces: f.surfaces.map((x) => (x.id === d.id ? { ...x, corners } : x)) });
+    }
+    if (!g?.inv) return;
+    const u = g.back(toPx(e));
+    if (d.kind === "mask-move") patchMask(moveMask(d.orig, u.x - d.start.x, u.y - d.start.y));
+    else if (d.kind === "mask-pt") patchMask({ ...d.orig, points: d.orig.points!.map((p, i) => (i === d.i ? u : p)) });
+    else {
+      // size from the finger's distance to the centre, measured along the mask's own (rotated) axes
+      const m = d.orig, a = (-m.rot * Math.PI) / 180;
+      const lx = (u.x - (m.x + m.w / 2)) * g.bw, ly = (u.y - (m.y + m.h / 2)) * g.bh;
+      const w = Math.max(0.03, (2 * Math.abs(lx * Math.cos(a) - ly * Math.sin(a))) / g.bw), h = Math.max(0.03, (2 * Math.abs(lx * Math.sin(a) + ly * Math.cos(a))) / g.bh);
+      patchMask({ ...m, x: m.x + m.w / 2 - w / 2, y: m.y + m.h / 2 - h / 2, w, h });
+    }
   };
   const end = () => { drag.current = null; };
 
+  const stageDown = (e: React.PointerEvent) => {
+    if (!editing) return;
+    if (drafting && g?.inv) {
+      // drawing a mask: each tap adds a point; tapping the first point closes it
+      const u = g.back(toPx(e)), d = f.maskDraft!;
+      if (d.length >= 3 && dist(g.out(d[0]), toPx(e)) < 24) {
+        const m = makeMask("free", d);
+        return set({ maskDraft: undefined, selMask: m.id, surfaces: f.surfaces.map((s) => (s.id === sel!.id ? { ...s, masks: [...(s.masks ?? []), m] } : s)) });
+      }
+      return set({ maskDraft: [...d, u] });
+    }
+    if (f.selMask) return set({ selMask: undefined });
+    if (f.sel) set({ sel: undefined, selCell: undefined });
+  };
+
+  const showCorners = sel && !f.blackout && !selMask && !drafting;
+
   return (
-    <div ref={ref} className="stage frames-stage" onPointerMove={move} onPointerUp={end} onPointerCancel={end}
-      onPointerDown={() => editing && f.sel && set({ sel: undefined })}>
+    <div ref={ref} className="stage frames-stage" onPointerMove={move} onPointerUp={end} onPointerCancel={end} onPointerDown={stageDown}>
       {f.surfaces.map((s) => (
-        <SurfaceView key={s.id} s={s} W={W} H={H} test={f.test} editing={editing} selected={s.id === sel?.id} onDown={(e) => begin(e, s, null)} />
+        <SurfaceView key={s.id} s={s} W={W} H={H} test={f.test} editing={editing} selected={s.id === sel?.id} selCell={f.selCell} bpm={session.fx.bpm} onDown={(e) => begin(e, s, null)} />
       ))}
       {f.blackout && <div className="blackout" />}
-      {sel && !f.blackout && (
+      {showCorners && (
         <svg className="handles" width={W} height={H}>
           <polygon points={sel.corners.map((c) => `${c.x * W},${c.y * H}`).join(" ")} />
           {sel.corners.map((c, i) => (
@@ -98,6 +190,41 @@ export function FramesStage({ session, update, perform, setFocusRight }: ModePro
           ))}
         </svg>
       )}
+      {selMask && g?.h && !f.blackout && (() => {
+        const toStage = (p: Pt) => g.out({ x: p.x / g.bw, y: p.y / g.bh });
+        const outline = maskPx(selMask, g.bw, g.bh).map((r) => r.map(toStage));
+        const c = g.out({ x: selMask.x + selMask.w / 2, y: selMask.y + selMask.h / 2 });
+        const a = (selMask.rot * Math.PI) / 180;
+        const lx = (selMask.w * g.bw) / 2, ly = (selMask.h * g.bh) / 2;
+        const corner = toStage({ x: (selMask.x + selMask.w / 2) * g.bw + lx * Math.cos(a) - ly * Math.sin(a), y: (selMask.y + selMask.h / 2) * g.bh + lx * Math.sin(a) + ly * Math.cos(a) });
+        return (
+          <svg className="handles mask-handles" width={W} height={H}>
+            {outline.map((r, i) => <polygon key={i} points={r.map((p) => `${p.x},${p.y}`).join(" ")} />)}
+            <g onPointerDown={(e) => g.inv && beginMask(e, { kind: "mask-move", id: selMask.id, start: g.back(toPx(e)), orig: selMask })}>
+              <circle cx={c.x} cy={c.y} r={26} className="hit" /><circle cx={c.x} cy={c.y} r={12} className="dot move" />
+              <path d={`M${c.x - 6} ${c.y}h12M${c.x} ${c.y - 6}v12`} className="glyph" />
+            </g>
+            {selMask.shape === "free"
+              ? selMask.points?.map((p, i) => { const q = g.out(p); return (
+                <g key={i} onPointerDown={(e) => beginMask(e, { kind: "mask-pt", id: selMask.id, i, orig: selMask })}>
+                  <circle cx={q.x} cy={q.y} r={20} className="hit" /><circle cx={q.x} cy={q.y} r={7} className="dot" />
+                </g>); })
+              : (
+                <g onPointerDown={(e) => beginMask(e, { kind: "mask-size", id: selMask.id, orig: selMask })}>
+                  <circle cx={corner.x} cy={corner.y} r={24} className="hit" /><circle cx={corner.x} cy={corner.y} r={10} className="dot size" />
+                </g>
+              )}
+          </svg>
+        );
+      })()}
+      {drafting && g?.h && (
+        <svg className="handles" width={W} height={H}>
+          <polyline className="draft" points={f.maskDraft!.map((p) => { const q = g.out(p); return `${q.x},${q.y}`; }).join(" ")} />
+          {f.maskDraft!.map((p, i) => { const q = g.out(p); return <circle key={i} cx={q.x} cy={q.y} r={i === 0 ? 11 : 6} className={i === 0 ? "dot first" : "dot"} />; })}
+        </svg>
+      )}
+      {drafting && <div className="view-tag">Tap round the area to mask · tap the first dot to finish</div>}
+      {selMask && !drafting && <div className="view-tag">{selMask.shape === "free" ? "Drag ✛ to move · drag a dot to reshape" : "Drag ✛ to move · drag the outer dot to resize"}</div>}
       {editing && f.surfaces.length === 0 && (
         <div className="empty-hint">Blank stage<small>Open the controls and tap a shape to add it</small></div>
       )}

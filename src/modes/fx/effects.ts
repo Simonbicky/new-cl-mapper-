@@ -16,6 +16,7 @@ export function effectAlpha(e: Effect, beat: number, index: number, level = 1): 
     case "strobe": return frac(b) < 0.25 ? e.intensity * s : 0; // one flash a beat; raise speed for faster
     case "pulse": return e.intensity * Math.exp(-4 * frac(b)) * s;
     case "chase": return Math.floor(b) % 4 === index % 4 ? e.intensity * s : 0;
+    case "breathe": return e.intensity * (0.5 - 0.5 * Math.cos((b * Math.PI) / 2)) * s; // one slow fade in and out every 4 beats
     default: return e.intensity * s; // the rest draw their own movement in the painter
   }
 }
@@ -23,12 +24,36 @@ export function effectAlpha(e: Effect, beat: number, index: number, level = 1): 
 export const compositeFor = (b: Blend | undefined): GlobalCompositeOperation =>
   b === "add" ? "lighter" : b === "multiply" ? "multiply" : b === "normal" ? "source-over" : "screen";
 
-export const EFFECTS: { id: EffectId; label: string; group: string }[] = [
-  { id: "wash", label: "Colour wash", group: "Colour" }, { id: "rainbow", label: "Rainbow", group: "Colour" }, { id: "sweep", label: "Sweep", group: "Colour" },
-  { id: "pulse", label: "Pulse", group: "Beat" }, { id: "strobe", label: "Strobe", group: "Beat" }, { id: "chase", label: "Chase", group: "Beat" },
-  { id: "scanner", label: "Scanner beams", group: "Movement" }, { id: "fire", label: "Fire", group: "Movement" }, { id: "sparkle", label: "Sparkle", group: "Movement" }, { id: "glitch", label: "Glitch", group: "Movement" },
-  { id: "bars", label: "EQ bars", group: "Sound" },
-  { id: "text", label: "Text", group: "Content" }, { id: "media", label: "Video / photo", group: "Content" },
+export const EFFECTS: { id: EffectId; label: string; group: string; tip: string }[] = [
+  { id: "wash", label: "Colour wash", group: "Colour", tip: "A steady fill of one colour." },
+  { id: "breathe", label: "Breathe", group: "Colour", tip: "The colour slowly fades up and down, every 4 beats." },
+  { id: "rainbow", label: "Rainbow", group: "Colour", tip: "A moving rainbow across the shape." },
+  { id: "sweep", label: "Sweep", group: "Colour", tip: "A band of colour sweeps across." },
+  { id: "plasma", label: "Plasma", group: "Colour", tip: "Swirling liquid colour, built from the colour you pick." },
+  { id: "pulse", label: "Pulse", group: "Beat", tip: "Flashes on every beat, then fades." },
+  { id: "strobe", label: "Strobe", group: "Beat", tip: "Sharp flashes. Use carefully: some people are sensitive to strobes." },
+  { id: "chase", label: "Chase", group: "Beat", tip: "Shapes light up one after another, in turn." },
+  { id: "lightning", label: "Lightning", group: "Beat", tip: "Random lightning strikes with a flash." },
+  { id: "spotlight", label: "Spotlight", group: "Light", tip: "A soft round light that wanders around the shape." },
+  { id: "scanner", label: "Scanner beams", group: "Light", tip: "Two moving-head beams fanning up from the bottom." },
+  { id: "outline", label: "Edge glow", group: "Light", tip: "A glowing line traced round the edge, with a light running round it. Great on real picture frames." },
+  { id: "stripes", label: "Stripes", group: "Pattern", tip: "Diagonal stripes sliding across." },
+  { id: "checker", label: "Checkerboard", group: "Pattern", tip: "Squares that swap on every beat." },
+  { id: "spiral", label: "Spiral", group: "Pattern", tip: "A turning hypnotic spiral." },
+  { id: "tunnel", label: "Tunnel", group: "Pattern", tip: "Rings flying out from the middle." },
+  { id: "ripple", label: "Ripples", group: "Pattern", tip: "Rings spreading like drops on water." },
+  { id: "fire", label: "Fire", group: "Nature", tip: "Flickering flames from the bottom." },
+  { id: "smoke", label: "Smoke", group: "Nature", tip: "Soft drifting smoke, rising slowly. Lovely for ghosts." },
+  { id: "snow", label: "Snow", group: "Nature", tip: "Falling snowflakes." },
+  { id: "rain", label: "Rain", group: "Nature", tip: "Falling rain streaks." },
+  { id: "bubbles", label: "Bubbles", group: "Nature", tip: "Bubbles rising up." },
+  { id: "starfield", label: "Starfield", group: "Nature", tip: "Flying through stars." },
+  { id: "sparkle", label: "Sparkle", group: "Party", tip: "Twinkling points of light." },
+  { id: "confetti", label: "Confetti", group: "Party", tip: "Coloured confetti falling. Ignores the colour you pick." },
+  { id: "glitch", label: "Glitch", group: "Party", tip: "Digital glitch bars." },
+  { id: "bars", label: "EQ bars", group: "Sound", tip: "Bars that bounce with the music (tap the mic first)." },
+  { id: "text", label: "Text", group: "Content", tip: "Scrolling words." },
+  { id: "media", label: "Video / photo", group: "Content", tip: "A clip or photo as part of the effect stack." },
 ];
 export const makeEffect = (id: EffectId, color = "#f5b04c", extra: Partial<Effect> = {}): Effect =>
   ({ id, color, speed: 1, intensity: id === "wash" ? 0.6 : 1, text: id === "text" ? "VERTIGO" : undefined, react: id === "bars", blend: id === "media" ? "normal" : undefined, ...extra });

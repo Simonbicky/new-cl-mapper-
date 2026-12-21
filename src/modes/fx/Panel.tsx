@@ -26,7 +26,7 @@ export function TapButton({ session, update }: ModeProps) {
   );
 }
 
-function EffectRow({ e, i, n, advanced, toast, onChange, onRemove, onMove }: {
+export function EffectRow({ e, i, n, advanced, toast, onChange, onRemove, onMove }: {
   e: Effect; i: number; n: number; advanced: boolean; toast: (m: string) => void; onChange: (p: Partial<Effect>) => void; onRemove: () => void; onMove: (d: number) => void;
 }) {
   return (

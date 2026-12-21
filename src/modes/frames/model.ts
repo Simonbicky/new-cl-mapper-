@@ -1,4 +1,6 @@
 import { uid, type FramesState, type Quad, type Surface, type SurfaceKind } from "../../store/session";
+import { applyLayout, LAYOUTS } from "./layouts";
+import { shapeLabel } from "./shapes";
 
 const rect = (x: number, y: number, w: number, h: number): Quad => [
   { x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h },
@@ -19,11 +21,22 @@ export function threeFrames(): FramesState {
   };
 }
 
-const NAMES: Record<SurfaceKind, string> = { frame: "Frame", rect: "Rectangle", circle: "Circle", triangle: "Triangle" };
-
-export function addSurface(s: FramesState, kind: SurfaceKind): FramesState {
+/** Adds a shape, optionally already split into windows. */
+export function addSurface(s: FramesState, kind: SurfaceKind, layout?: string): FramesState {
   const n = s.surfaces.length;
   const off = (n % 5) * 0.03;
-  const corners = kind === "frame" ? rect(0.36 + off, 0.25 + off, 0.24, 0.36) : rect(0.33 + off, 0.3 + off, 0.3, 0.3);
-  return { ...s, surfaces: [...s.surfaces, makeSurface(kind, corners, `${NAMES[kind]} ${n + 1}`)] };
+  const corners = layout ? rect(0.25 + off, 0.25 + off, 0.46, 0.4) : kind === "frame" ? rect(0.36 + off, 0.25 + off, 0.24, 0.36) : rect(0.33 + off, 0.3 + off, 0.3, 0.3);
+  let surf = makeSurface(kind, corners, `${layout ? LAYOUTS.find((l) => l.id === layout)?.label ?? "Frame" : shapeLabel(kind)} ${n + 1}`);
+  if (layout) surf = applyLayout(surf, layout);
+  return { ...s, surfaces: [...s.surfaces, surf] };
+}
+
+/** A copy of a shape with everything it shows, nudged so it doesn't sit exactly on top. */
+export function duplicate(sel: Surface): Surface {
+  const clone: Surface = JSON.parse(JSON.stringify(sel));
+  return {
+    ...clone, id: uid(), name: sel.name + " copy", locked: false,
+    corners: sel.corners.map((c) => ({ x: c.x + 0.03, y: c.y + 0.03 })) as Quad,
+    cells: clone.cells?.map((c) => ({ ...c, id: uid() })), masks: clone.masks?.map((m) => ({ ...m, id: uid() })),
+  };
 }
