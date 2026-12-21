@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { addMedia, deleteMedia, listMedia, mediaUrl, MediaTooBig, type MediaInfo } from "../store/db";
 import { LIVE_ID, live, onLive, setLiveSettings } from "./live";
 import { LiveView } from "./LiveView";
+import { makePhotoGhost } from "./photoGhost";
 import { Row, Seg, Toggle } from "../shell/ui";
 import { useReducer } from "react";
 
@@ -26,7 +27,23 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", toast }
 }) {
   const { items, refresh } = useLibrary();
   const input = useRef<HTMLInputElement>(null);
+  const photo = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [making, setMaking] = useState<{ f: number; label: string } | null>(null);
+
+  const photoGhost = async (file?: File) => {
+    if (!file) return;
+    setMaking({ f: 0, label: "Starting…" });
+    try {
+      const clip = await makePhotoGhost(file, live.settings.look, (f, label) => setMaking({ f, label }));
+      const m = await addMedia(clip);
+      await refresh();
+      onPick(m.id);
+      toast("Ghost saved to your library");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't make the ghost — try another photo.");
+    } finally { setMaking(null); }
+  };
 
   const upload = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -52,6 +69,11 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", toast }
           <span>{busy ? "Saving…" : "＋ Upload"}</span>
         </button>
         {accept.includes("video") && (
+          <button className="thumb live" onClick={() => photo.current?.click()} disabled={!!making}>
+            <span>📸 Photo<br />→ ghost</span>
+          </button>
+        )}
+        {accept.includes("video") && (
           <button className={`thumb live ${value === LIVE_ID ? "on" : ""}`} onClick={() => onPick(LIVE_ID)}>
             <span><span className="live-dot" />Live<br />camera</span>
           </button>
@@ -67,6 +89,16 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", toast }
         ))}
       </div>
       {value === LIVE_ID && <LiveSettingsPanel />}
+      <input ref={photo} type="file" accept="image/*" hidden onChange={(e) => { photoGhost(e.target.files?.[0]); e.target.value = ""; }} />
+      {making && (
+        <div className="making" role="status">
+          <div className="making-card">
+            <b>{making.label}</b>
+            <div className="bar"><span style={{ width: `${Math.round(making.f * 100)}%` }} /></div>
+            <small>Keep the app open — it records an 8-second ghost clip on the phone.</small>
+          </div>
+        </div>
+      )}
       <input ref={input} type="file" accept={accept} multiple hidden onChange={(e) => { upload(e.target.files); e.target.value = ""; }} />
     </div>
   );

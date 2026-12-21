@@ -48,7 +48,7 @@ export function GhostPanel({ session, update, advanced, toast }: ModeProps) {
         {tooSmall && <p className="warn">The projected image is {(img.w * 100).toFixed(0)} cm wide — wider than the pane, so the edges of the ghost will be cut off.</p>}
       </Group>
 
-      <Group title="Ghost video" tip="The clip that becomes the ghost. Videos on pure black work best — black turns invisible.">
+      <Group title="Ghost video" tip="The clip that becomes the ghost. Videos on pure black work best — black turns invisible. Photo → ghost turns any photo of a person into an 8-second ghost clip.">
         <MediaPicker value={g.mediaId} onPick={(id) => set({ mediaId: id })} accept="video/*,image/*" toast={toast} />
         <Slider label="Size" tip="How big the ghost plays on the source screen, so its feet land where you want." value={g.fig.scale} min={0.2} max={2} onChange={(v) => set({ fig: { ...g.fig, scale: v } })} format={(v) => `${Math.round(v * 100)}%`} />
         <Toggle tip="The pane mirrors the picture. Flip it so the ghost appears the right way up." label="Flip for reflection" value={g.fig.flip} onChange={(v) => set({ fig: { ...g.fig, flip: v } })} />

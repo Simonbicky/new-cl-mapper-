@@ -31,12 +31,12 @@ let crop: Box | null = null;
 let steady: Float32Array | null = null; // running average of the mask
 let lastSeen = 0;
 
-async function loadSegmenter(): Promise<ImageSegmenter> {
+export async function loadSegmenter(mode: "VIDEO" | "IMAGE" = "VIDEO"): Promise<ImageSegmenter> {
   const { FilesetResolver, ImageSegmenter } = await import("@mediapipe/tasks-vision");
   const files = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm");
   const opts = (delegate: "GPU" | "CPU") => ({
     baseOptions: { modelAssetPath: `${import.meta.env.BASE_URL}models/selfie_segmenter.tflite`, delegate },
-    runningMode: "VIDEO" as const, outputConfidenceMasks: true, outputCategoryMask: false,
+    runningMode: mode, outputConfidenceMasks: true, outputCategoryMask: false,
   });
   try { return await ImageSegmenter.createFromOptions(files, opts("GPU")); }
   catch { return ImageSegmenter.createFromOptions(files, opts("CPU")); } // older phones without WebGL2 compute
