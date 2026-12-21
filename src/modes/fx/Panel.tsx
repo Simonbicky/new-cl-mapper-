@@ -1,9 +1,22 @@
 import { MediaPicker } from "../../media/MediaPicker";
-import { Btn, Group, NumberIn, Row, Seg, Slider } from "../../shell/ui";
+import { useState } from "react";
+import { Btn, Group, NumberIn, Row, Seg, Slider, Toggle } from "../../shell/ui";
 import { uid, type Effect, type EffectId, type FxShape, type FxState } from "../../store/session";
 import type { ModeProps } from "../types";
-import { EFFECTS, livebandPreset, makeEffect } from "./effects";
+import { EFFECTS, LOOKS, livebandPreset, makeEffect } from "./effects";
+import { micOn, startMic } from "./audio";
 import { tap } from "./tempo";
+
+export function MicButton({ toast }: { toast: (m: string) => void }) {
+  const [on, setOn] = useState(micOn());
+  return (
+    <button className={`tap-btn ${on ? "on" : ""}`} onClick={async () => {
+      if (on) return;
+      const ok = await startMic(); setOn(ok);
+      toast(ok ? "Listening — effects set to “Reacts to sound” now follow the band" : "Mic blocked — allow it in Settings › Safari › Microphone");
+    }}>{on ? "🎤 Listening" : "🎤 Listen"}</button>
+  );
+}
 
 export function TapButton({ session, update }: ModeProps) {
   return (
@@ -13,21 +26,26 @@ export function TapButton({ session, update }: ModeProps) {
   );
 }
 
-function EffectRow({ e, i, n, advanced, onChange, onRemove, onMove }: {
-  e: Effect; i: number; n: number; advanced: boolean; onChange: (p: Partial<Effect>) => void; onRemove: () => void; onMove: (d: number) => void;
+function EffectRow({ e, i, n, advanced, toast, onChange, onRemove, onMove }: {
+  e: Effect; i: number; n: number; advanced: boolean; toast: (m: string) => void; onChange: (p: Partial<Effect>) => void; onRemove: () => void; onMove: (d: number) => void;
 }) {
   return (
     <div className="fx-effect">
       <div className="fx-effect-head">
         <label className="swatch" style={{ background: e.color }} aria-label="Colour"><input type="color" value={e.color} onChange={(ev) => onChange({ color: ev.target.value })} /></label>
         <select className="sel" value={e.id} onChange={(ev) => onChange({ id: ev.target.value as EffectId, text: ev.target.value === "text" ? e.text ?? "VERTIGO" : e.text })}>
-          {EFFECTS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+          {[...new Set(EFFECTS.map((x) => x.group))].map((g) => (
+            <optgroup key={g} label={g}>{EFFECTS.filter((x) => x.group === g).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>
+          ))}
         </select>
         {advanced && <><button className="icon-btn" disabled={i === 0} onClick={() => onMove(-1)} aria-label="Move up">↑</button><button className="icon-btn" disabled={i === n - 1} onClick={() => onMove(1)} aria-label="Move down">↓</button></>}
         <button className="icon-btn" onClick={onRemove} aria-label="Remove effect">✕</button>
       </div>
+      {e.id === "media" && <MediaPicker value={e.mediaId} onPick={(id) => onChange({ mediaId: id })} toast={toast} />}
       {e.id === "text" && <Row label="Text"><input className="name-in" value={e.text ?? ""} onChange={(ev) => onChange({ text: ev.target.value })} /></Row>}
       <Slider label="Strength" value={e.intensity} min={0} max={1} onChange={(v) => onChange({ intensity: v })} format={(v) => `${Math.round(v * 100)}%`} />
+      <Toggle label="Reacts to sound" value={!!e.react} onChange={(v) => onChange({ react: v })} />
+      {advanced && <Row label="Mix"><Seg value={e.blend ?? "screen"} onChange={(v) => onChange({ blend: v })} options={[{ id: "screen", label: "Screen" }, { id: "add", label: "Add" }, { id: "multiply", label: "Multiply" }, { id: "normal", label: "Normal" }]} /></Row>}
       {advanced && <Slider label="Speed" value={e.speed} min={0.25} max={4} step={0.25} onChange={(v) => onChange({ speed: v })} format={(v) => `×${v}`} />}
     </div>
   );
@@ -50,10 +68,16 @@ export function FxPanel(props: ModeProps) {
         {fx.tool === "draw" && (fx.draft?.length ?? 0) >= 3 && <Btn kind="primary" onClick={() => set({ shapes: [...fx.shapes, { id: uid(), points: fx.draft!, effects: [makeEffect("wash")] }], draft: undefined, tool: "select" })}>Finish shape</Btn>}
       </Group>
 
-      {sel ? (
+      {sel ? (<>
+        <Group title={`Shape ${fx.shapes.indexOf(sel) + 1} · looks`}>
+          <div className="chip-grid">
+            {LOOKS.map((l) => <button key={l.name} className="chip" onClick={() => patchShape({ effects: l.effects() })}>{l.name}</button>)}
+          </div>
+          <p className="note">A look replaces this shape's effects with a ready-made stack. Tweak it below.</p>
+        </Group>
         <Group title={`Shape ${fx.shapes.indexOf(sel) + 1} · effects`}>
           {sel.effects.map((e, i) => (
-            <EffectRow key={i} e={e} i={i} n={sel.effects.length} advanced={advanced} onChange={(p) => patchFx(i, p)}
+            <EffectRow key={i} e={e} i={i} n={sel.effects.length} advanced={advanced} toast={toast} onChange={(p) => patchFx(i, p)}
               onRemove={() => patchShape({ effects: sel.effects.filter((_, j) => j !== i) })}
               onMove={(d) => { const l = [...sel.effects]; [l[i], l[i + d]] = [l[i + d], l[i]]; patchShape({ effects: l }); }} />
           ))}
@@ -63,14 +87,14 @@ export function FxPanel(props: ModeProps) {
             <Btn kind="danger" onClick={() => set({ shapes: fx.shapes.filter((s) => s.id !== sel.id), sel: undefined })}>Delete shape</Btn>
           </div>
         </Group>
-      ) : (
+      </>) : (
         <p className="note">{fx.shapes.length ? "Tap a shape on the stage to change its effects." : "Draw a shape, or load the Live band preset."}</p>
       )}
 
       <Group title="Tempo">
-        <div className="btns"><TapButton {...props} /></div>
+        <div className="btns"><TapButton {...props} /><MicButton toast={toast} /></div>
         {advanced && <NumberIn label="BPM" value={fx.bpm} unit="BPM" onChange={(v) => set({ bpm: Math.min(240, Math.max(30, Math.round(v))) })} />}
-        <p className="note">Tap along with the drummer — the effects lock to the beat.</p>
+        <p className="note">Tap along with the drummer — the effects lock to the beat. Listen uses the phone's mic so effects marked “Reacts to sound” follow the band's volume.</p>
       </Group>
 
       <Group title="Stage photo">

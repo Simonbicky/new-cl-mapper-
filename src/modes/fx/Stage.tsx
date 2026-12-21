@@ -3,7 +3,10 @@ import { MediaView } from "../../media/MediaPicker";
 import type { Effect, FxShape, FxState, Pt } from "../../store/session";
 import { uid } from "../../store/session";
 import type { ModeProps } from "../types";
-import { effectAlpha } from "./effects";
+import { compositeFor, effectAlpha } from "./effects";
+import { micBands, micLevel, micOn } from "./audio";
+import { mediaUrl, getMedia } from "../../store/db";
+import { offscreenVideos } from "../../media/play";
 import { beatAt } from "./tempo";
 
 const SNAP_PX = 18;
@@ -21,16 +24,74 @@ const bbox = (pts: Pt[], W: number, H: number) => {
 // cheap repeatable noise for sparkle positions
 const rnd = (n: number) => { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); };
 
-function paint(ctx: CanvasRenderingContext2D, s: FxShape, e: Effect, beat: number, index: number, W: number, H: number) {
-  const a = effectAlpha(e, beat, index);
+// media inside shapes: one element per library item, kept playing
+const mediaEls = new Map<string, HTMLVideoElement | HTMLImageElement | null>();
+function mediaEl(id: string) {
+  if (mediaEls.has(id)) return mediaEls.get(id);
+  mediaEls.set(id, null);
+  Promise.all([mediaUrl(id), getMedia(id)]).then(([url, m]) => {
+    if (!url || !m) return;
+    if (m.kind === "video") {
+      const v = Object.assign(document.createElement("video"), { src: url, muted: true, loop: true, playsInline: true, autoplay: true });
+      v.setAttribute("playsinline", ""); v.play().catch(() => {}); offscreenVideos.add(v); mediaEls.set(id, v);
+    } else { const im = new Image(); im.src = url; mediaEls.set(id, im); }
+  });
+  return null;
+}
+
+function paint(ctx: CanvasRenderingContext2D, s: FxShape, e: Effect, beat: number, index: number, W: number, H: number, level: number, bands: number[]) {
+  const a = effectAlpha(e, beat, index, level);
   if (a <= 0) return;
   const b = bbox(s.points, W, H);
   ctx.save();
   path(ctx, s.points, W, H);
   ctx.clip();
   ctx.globalAlpha = a;
+  ctx.globalCompositeOperation = compositeFor(e.blend);
   ctx.fillStyle = e.color;
-  if (e.id === "sweep") {
+  const t = beat * e.speed;
+  if (e.id === "rainbow") {
+    const g = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h), h0 = (t * 60 + index * 45) % 360;
+    for (let k = 0; k <= 6; k++) g.addColorStop(k / 6, `hsl(${(h0 + k * 60) % 360} 95% 55%)`);
+    ctx.fillStyle = g; ctx.fillRect(b.x, b.y, b.w, b.h);
+  } else if (e.id === "scanner") {
+    // two moving-head beams fanning from the bottom of the shape
+    for (const side of [-1, 1]) {
+      const ang = side * (0.25 + 0.45 * Math.sin(t * Math.PI * 0.5 + (side > 0 ? 1.4 : 0)));
+      const ox = b.x + b.w * (side < 0 ? 0.3 : 0.7), oy = b.y + b.h, L = Math.hypot(b.w, b.h) * 1.2, sp = 0.09;
+      const g = ctx.createLinearGradient(ox, oy, ox + Math.sin(ang) * L, oy - Math.cos(ang) * L);
+      g.addColorStop(0, e.color); g.addColorStop(1, "transparent");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(ox, oy);
+      ctx.lineTo(ox + Math.sin(ang - sp) * L, oy - Math.cos(ang - sp) * L); ctx.lineTo(ox + Math.sin(ang + sp) * L, oy - Math.cos(ang + sp) * L); ctx.fill();
+    }
+  } else if (e.id === "fire") {
+    const cols = 26, cw = b.w / cols;
+    for (let i = 0; i < cols; i++) {
+      const fl = 0.45 + 0.35 * Math.sin(t * 5 + i * 1.7) * Math.sin(t * 3.1 + i * 0.6) + 0.2 * rnd(Math.floor(t * 10) + i);
+      const h = b.h * Math.max(0.15, Math.min(1, fl * (e.react ? 0.4 + level : 1)));
+      const g = ctx.createLinearGradient(0, b.y + b.h, 0, b.y + b.h - h);
+      g.addColorStop(0, "#fff2b0"); g.addColorStop(0.25, "#ffb02e"); g.addColorStop(0.6, e.color); g.addColorStop(1, "transparent");
+      ctx.fillStyle = g; ctx.fillRect(b.x + i * cw - cw * 0.2, b.y + b.h - h, cw * 1.4, h);
+    }
+  } else if (e.id === "glitch") {
+    const step = Math.floor(t * 8);
+    for (let i = 0; i < 9; i++) {
+      if (rnd(step * 13 + i) < 0.45) continue;
+      const y = b.y + rnd(step * 7 + i * 3) * b.h, hh = b.h * (0.02 + rnd(step + i * 11) * 0.08);
+      ctx.fillStyle = i % 3 === 0 ? "#00e5ff" : i % 3 === 1 ? "#ff2bd6" : e.color;
+      ctx.fillRect(b.x + (rnd(step * 5 + i) - 0.5) * b.w * 0.3, y, b.w * (0.4 + rnd(i + step) * 0.8), hh);
+    }
+  } else if (e.id === "bars") {
+    const n = 16, bw = b.w / n, lv = bands.length ? bands : Array.from({ length: n }, (_, i) => 0.35 + 0.3 * Math.sin(t * 4 + i * 0.8) * Math.sin(t * 1.3 + i)); // no mic: a gentle stand-in
+    for (let i = 0; i < n; i++) {
+      const h = b.h * Math.max(0.03, Math.min(1, lv[i % lv.length] * 1.4));
+      ctx.fillRect(b.x + i * bw + bw * 0.12, b.y + b.h - h, bw * 0.76, h);
+    }
+  } else if (e.id === "media") {
+    const el = e.mediaId ? mediaEl(e.mediaId) : null;
+    const iw = el ? ("videoWidth" in el ? el.videoWidth : el.naturalWidth) : 0, ih = el ? ("videoHeight" in el ? el.videoHeight : el.naturalHeight) : 0;
+    if (el && iw && ih) { const sc = Math.max(b.w / iw, b.h / ih); ctx.drawImage(el, b.x + (b.w - iw * sc) / 2, b.y + (b.h - ih * sc) / 2, iw * sc, ih * sc); }
+  } else if (e.id === "sweep") {
     const t = (beat * e.speed * 0.5) % 1, cx = b.x - b.w * 0.3 + t * b.w * 1.6, bw = b.w * 0.3;
     const g = ctx.createLinearGradient(cx - bw, 0, cx + bw, 0);
     g.addColorStop(0, "transparent"); g.addColorStop(0.5, e.color); g.addColorStop(1, "transparent");
@@ -81,14 +142,14 @@ export function FxStage({ session, update, perform, setFocusRight }: ModeProps) 
       const c = canvas.current, w = wrap.current;
       if (!c || !w) return;
       const dpr = Math.min(2, devicePixelRatio || 1), W = w.clientWidth, H = w.clientHeight;
-      if (c.width !== Math.round(W * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+      if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
       const ctx = c.getContext("2d")!;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
       const { fx: f, perform: p } = live.current;
       const beat = beatAt(performance.now(), f.bpm);
-      ctx.globalCompositeOperation = "screen";
-      f.shapes.forEach((s, i) => s.effects.forEach((e) => paint(ctx, s, e, beat, i, W, H)));
+      const level = micLevel(), bands = micOn() ? micBands(16) : [];
+      f.shapes.forEach((s, i) => s.effects.forEach((e) => paint(ctx, s, e, beat, i, W, H, level, bands)));
       ctx.globalCompositeOperation = "source-over";
       if (p) return;
       for (const s of f.shapes) {

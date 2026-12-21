@@ -22,8 +22,9 @@ export type AssetKind = "stage" | "truss" | "speaker" | "amp" | "drums" | "mic" 
 export type SceneItem = { id: string; kind: AssetKind; x: number; y?: number; z: number; rot: number; scale: number; mediaId?: string };
 export type SceneState = { preset: string; items: SceneItem[]; sel?: string; add?: AssetKind; cam?: { view: "front" | "top" | "side" | "audience"; n: number } };
 
-export type EffectId = "wash" | "strobe" | "pulse" | "chase" | "sweep" | "sparkle" | "text";
-export type Effect = { id: EffectId; color: string; speed: number; intensity: number; text?: string };
+export type EffectId = "wash" | "strobe" | "pulse" | "chase" | "sweep" | "sparkle" | "text" | "rainbow" | "scanner" | "fire" | "glitch" | "bars" | "media";
+export type Blend = "screen" | "add" | "multiply" | "normal";
+export type Effect = { id: EffectId; color: string; speed: number; intensity: number; text?: string; blend?: Blend; react?: boolean; mediaId?: string };
 export type FxShape = { id: string; points: Pt[]; effects: Effect[] };
 export type FxState = { backdropId?: string; bpm: number; shapes: FxShape[]; sel?: string; tool?: "select" | "draw" | "rect"; draft?: Pt[] };
 
