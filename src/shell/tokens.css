@@ -40,14 +40,14 @@ input, select, textarea { font: inherit; color: inherit; }
 /* sheet */
 .sheet {
   position: fixed; left: 0; right: 0; top: 0; z-index: 30;
-  height: 70vh; background: var(--panel); border-radius: 20px 20px 0 0;
+  background: var(--panel); border-radius: 20px 20px 0 0;
   border-top: 1px solid var(--line); box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5);
   transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
   display: flex; flex-direction: column; max-width: 720px; margin: 0 auto;
 }
 .sheet-grab { padding: 8px 14px 6px; touch-action: none; cursor: grab; }
 .grabber { display: block; width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 8px; }
-.sheet-body { overflow-y: auto; padding: 4px 14px calc(24px + var(--safe-b)); touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+.sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 14px 20px; margin-bottom: calc(76px + max(12px, var(--safe-b))); touch-action: pan-y; -webkit-overflow-scrolling: touch; }
 
 .sheet-head { display: flex; align-items: center; gap: 8px; }
 .tabs { display: flex; gap: 4px; flex: 1; overflow-x: auto; scrollbar-width: none; }
@@ -419,3 +419,31 @@ details.more[open] { padding-bottom: 8px; }
 .one-line .row-label { flex-basis: 22%; }
 .one-line .seg { flex-wrap: nowrap; }
 .one-line .seg button { padding: 0 6px; }
+
+/* slim toolbar: changes with what's selected, fades while a finger is dragging on the stage */
+.toolbar { position: fixed; z-index: 32; left: 10px; right: 10px; bottom: max(12px, var(--safe-b)); margin: 0 auto; max-width: 520px; display: flex; gap: 4px; padding: 5px; background: var(--panel); border: 1px solid #3d434f; border-radius: 20px; transition: opacity 0.15s; }
+.toolbar button { flex: 1; min-width: 44px; height: 52px; padding: 0; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; touch-action: none; -webkit-touch-callout: none; }
+.toolbar button:active, .toolbar button.on { background: var(--line); }
+.toolbar button.on { color: var(--accent); }
+.toolbar button.main { background: var(--accent); color: var(--accent-ink); }
+.toolbar button:disabled { opacity: 0.35; }
+.topbar { position: fixed; z-index: 20; top: calc(10px + var(--safe-t)); left: 12px; right: 12px; display: flex; justify-content: space-between; pointer-events: none; transition: opacity 0.15s; }
+.mode-btn { pointer-events: auto; height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid #3d434f; border-radius: 14px; font-size: 14px; font-weight: 600; }
+.toolbar.busy, .topbar.busy, .topbar.busy .mode-btn { opacity: 0; pointer-events: none; }
+.toolbar.busy button { pointer-events: none; }
+.sheet-head h2 { flex: 1; margin: 0; font-size: 17px; font-weight: 700; }
+.sheet-head .adv-btn, .sheet-head .icon-btn { height: 44px; }
+.view-tag { top: calc(64px + var(--safe-t) + var(--lift, 0px)); }
+.frames-stage { transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.mode-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 6px 0; }
+.mode-list button { min-height: 56px; padding: 8px 14px; text-align: left; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; }
+.mode-list button.on { border-color: var(--accent); }
+.mode-list b, .mode-list small { display: block; }
+.mode-list small { color: var(--muted); font-size: 13px; }
+.stage-loupe { position: absolute; z-index: 9; top: calc(12px + var(--safe-t) + var(--lift, 0px)); width: 120px; height: 120px; border-radius: 50%; border: 2px solid #fff; overflow: hidden; pointer-events: none; background: #000; }
+.stage-loupe.left { left: 12px; } .stage-loupe.right { right: 12px; }
+.stage-loupe canvas { width: 100%; height: 100%; display: block; }
+.stage-loupe::before, .stage-loupe::after { content: ""; position: absolute; background: rgba(255, 255, 255, 0.7); }
+.stage-loupe::before { left: 50%; top: 0; bottom: 0; width: 1px; } .stage-loupe::after { top: 50%; left: 0; right: 0; height: 1px; }
+@media (max-height: 500px) { .toolbar.open { display: none; } .sheet-body { margin-bottom: 0; } .mode-list { grid-template-columns: repeat(3, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .sheet, .frames-stage, .toolbar, .topbar { transition: none; } }

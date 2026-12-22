@@ -167,7 +167,7 @@ export function SceneStage({ session, update, perform, setFocusRight, toast }: M
         const surface = hit && hit.object.parent?.userData.kind === "stage" ? hit.point.y : 0; // sit on top of a stage
         const item: SceneItem = { id: uid(), kind: sc.add, x: p.x, y: surface, z: p.z, rot: 0, scale: 1 };
         set({ items: [...sc.items, item], sel: item.id, add: undefined });
-        live.current.toast?.("Added ✓ — drag it to move, or tap the panel to edit");
+        live.current.toast?.("Added ✓ — drag it to move, or tap Controls to edit");
         return;
       }
       const hit = ray.intersectObjects(items.children, true).find((h) => h.object.userData.itemId);

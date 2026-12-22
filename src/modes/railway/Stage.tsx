@@ -58,7 +58,7 @@ export function RailwayStage({ session, update, perform, setFocusRight }: ModePr
       ))}
     </div>
       {!perform && !r.passengers.length && (
-        <div className="empty-hint">Ghosts of the Railway Walk<small>Open the panel and become a 1920s passenger</small></div>
+        <div className="empty-hint">Ghosts of the Railway Walk<small>Tap Controls and become a 1920s passenger</small></div>
       )}
       {!perform && boxOutput && <div className="view-tag">Ghosts only — for the phone under the pane</div>}
     </div>

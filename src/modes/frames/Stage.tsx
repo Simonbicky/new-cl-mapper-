@@ -14,6 +14,8 @@ import { live, LIVE_ID, onLive, startLive } from "../../media/live";
 import { meshCorners } from "./mesh";
 import { mapSurface, surfaceMap, surfaceOutline } from "./warp";
 import { drawnSurface, duplicate } from "./model";
+import { liftFor } from "../../shell/snap";
+import { Loupe } from "./Loupe";
 import { MediaView } from "../../media/MediaPicker";
 
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -52,7 +54,7 @@ function EditLabels({ s, W, H }: { s: Surface; W: number; H: number }) {
   const items = s.cells ? s.cells.map((c, i) => ({ c: c.content, p: at(c.x + c.w / 2, c.y + c.h / 2), room: span(c.x, c.x + c.w, c.y + c.h / 2), name: `Window ${i + 1}`, short: `${i + 1}` })) : [{ c: surfaceContent(s), p: at(0.5, 0.5), room: span(0, 1, 0.5), name: s.name, short: s.name.match(/\d+$/)?.[0] ?? "" }];
   return <>{items.map(({ c, p, name, short, room }, i) => {
     const cam = c.kind === "media" && c.mediaId === LIVE_ID;
-    const hint = cam ? (live.status === "on" ? null : live.message || "Tap to start the live ghost") : c.kind === "media" && !c.mediaId ? "Add media in the panel" : c.kind === "effects" && !c.effects?.length ? "Pick an effect in the panel" : null;
+    const hint = cam ? (live.status === "on" ? null : live.message || "Tap to start the live ghost") : c.kind === "media" && !c.mediaId ? "Tap Media below" : c.kind === "effects" && !c.effects?.length ? "Tap Media to pick an effect" : null;
     return hint && <text key={i} className="surface-label" x={p.x * W} y={p.y * H}><tspan x={p.x * W} dy={room > 160 ? "-0.2em" : 0}>{room > name.length * 9 ? name : short}</tspan>{room > 160 && <tspan className="small" x={p.x * W} dy="1.5em">{hint}</tspan>}</text>;
   })}</>;
 }
@@ -102,6 +104,8 @@ export function FramesStage(props: ModeProps) {
   const f = session.frames;
   const set = (p: Partial<FramesState>) => update({ frames: { ...session.frames, ...p } });
   const drag = useRef<Drag | null>(null);
+  /** The corner or grid point under the finger, shown magnified. */
+  const [zoom, setZoom] = useState<{ kind: "corner" | "mesh"; i: number } | null>(null);
   const [guides, setGuides] = useState<Guides | null>(null);
   const snapOn = session.snap !== false;
   const editing = !perform;
@@ -115,6 +119,14 @@ export function FramesStage(props: ModeProps) {
     setFocusRight(sel.corners.reduce((a, c) => a + c.x, 0) / 4 > 0.6);
   }, [sel?.corners, sel?.id]);
 
+  // With a panel open, slide the stage up so the shape stays in view. Worked out when the panel or shape changes, not mid-drag.
+  const [lift, setLift] = useState(0);
+  useEffect(() => {
+    if (!sel || props.sheetTop === undefined) return setLift(0);
+    const ys = surfaceOutline(sel).map((p) => p.y * H);
+    setLift(liftFor(Math.min(...ys), Math.max(...ys), props.sheetTop));
+  }, [sel?.id, props.sheetTop, H]);
+
   const toFrac = (e: React.PointerEvent): Pt => {
     const r = ref.current!.getBoundingClientRect();
     return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
@@ -123,7 +135,7 @@ export function FramesStage(props: ModeProps) {
   const patchMask = (m: Mask) => sel && set({ surfaces: f.surfaces.map((s) => (s.id === sel.id ? { ...s, masks: s.masks?.map((k) => (k.id === m.id ? m : k)) } : s)) });
 
   const begin = (e: React.PointerEvent, s: Surface, corner: number | null) => {
-    if (!editing || drafting) return;
+    if (!editing || drafting || f.shapeDraft) return; // while drawing, taps on a shape still place a corner
     e.stopPropagation();
     if (f.picking) { // choosing shapes to line up
       const p = f.pick ?? [];
@@ -131,6 +143,8 @@ export function FramesStage(props: ModeProps) {
     }
     ref.current!.setPointerCapture(e.pointerId);
     drag.current = { kind: "surface", id: s.id, corner, start: toFrac(e), orig: s.corners };
+    props.setBusy?.(true);
+    if (corner !== null) setZoom({ kind: "corner", i: corner });
     // which window was tapped?
     let selCell = f.selCell;
     if (corner === null && s.cells) {
@@ -141,13 +155,14 @@ export function FramesStage(props: ModeProps) {
         selCell = hit?.id ?? (f.sel === s.id ? f.selCell : undefined);
       }
     } else if (f.sel !== s.id) selCell = undefined;
-    if (f.sel !== s.id || selCell !== f.selCell || (corner !== null && f.selCorner !== corner))
-      set({ sel: s.id, selCell, selMask: f.sel === s.id ? f.selMask : undefined, selCorner: corner ?? f.selCorner });
+    if (f.sel !== s.id || selCell !== f.selCell || f.selCorner !== (corner ?? undefined))
+      set({ sel: s.id, selCell, selMask: f.sel === s.id ? f.selMask : undefined, selCorner: corner ?? undefined });
   };
   const beginMask = (e: React.PointerEvent, d: Drag) => {
     e.stopPropagation();
     ref.current!.setPointerCapture(e.pointerId);
     drag.current = d;
+    props.setBusy?.(true);
   };
 
   const move = (e: React.PointerEvent) => {
@@ -196,7 +211,7 @@ export function FramesStage(props: ModeProps) {
       patchMask({ ...m, x: m.x + m.w / 2 - w / 2, y: m.y + m.h / 2 - h / 2, w, h });
     }
   };
-  const end = () => { drag.current = null; setGuides(null); };
+  const end = () => { drag.current = null; setGuides(null); setZoom(null); props.setBusy?.(false); };
 
   const stageDown = (e: React.PointerEvent) => {
     if (!editing || f.picking) return;
@@ -205,7 +220,7 @@ export function FramesStage(props: ModeProps) {
       const p = toFrac(e), d = f.shapeDraft;
       if (d.length >= 3 && Math.hypot((d[0].x - p.x) * W, (d[0].y - p.y) * H) < 24) {
         const surf = drawnSurface(d, f.surfaces.length + 1);
-        return set({ shapeDraft: undefined, surfaces: [...f.surfaces, surf], sel: surf.id, selCell: undefined, selMask: undefined });
+        return set({ shapeDraft: undefined, surfaces: [...f.surfaces, surf], sel: surf.id, selCorner: undefined, selCell: undefined, selMask: undefined });
       }
       return set({ shapeDraft: [...d, p] });
     }
@@ -219,14 +234,14 @@ export function FramesStage(props: ModeProps) {
       return set({ maskDraft: [...d, u] });
     }
     if (f.selMask) return set({ selMask: undefined });
-    if (f.sel) set({ sel: undefined, selCell: undefined });
+    if (f.sel) set({ sel: undefined, selCorner: undefined, selCell: undefined });
   };
 
   const showCorners = sel && !f.picking && !sel.mesh && !f.blackout && !selMask && !drafting;
   const showMesh = sel?.mesh && !f.picking && !f.blackout && !selMask && !drafting ? sel : null;
 
   return (
-    <div ref={ref} className="stage frames-stage" onPointerMove={move} onPointerUp={end} onPointerCancel={end} onPointerDown={stageDown}>
+    <div ref={ref} className="stage frames-stage" style={lift ? { transform: `translateY(${-lift}px)`, "--lift": `${lift}px` } as React.CSSProperties : undefined} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onPointerDown={stageDown}>
       {f.bg && f.bg.kind !== "none" && (editing || f.bg.inPerform) && (
         f.bg.kind === "photo" ? f.bg.photoId && <div className="map-bg"><MediaView id={f.bg.photoId} fit={f.bg.fit ?? "fill"} /></div> : <SceneBackdrop props={props} />
       )}
@@ -259,7 +274,7 @@ export function FramesStage(props: ModeProps) {
             {Array.from({ length: m.rows + 1 }, (_, r) => <polyline key={`r${r}`} className="mesh-line" points={Array.from({ length: m.cols + 1 }, (_, c) => `${at(r, c).x * W},${at(r, c).y * H}`).join(" ")} />)}
             {Array.from({ length: m.cols + 1 }, (_, c) => <polyline key={`c${c}`} className="mesh-line" points={Array.from({ length: m.rows + 1 }, (_, r) => `${at(r, c).x * W},${at(r, c).y * H}`).join(" ")} />)}
             {m.pts.map((p, i) => (
-              <g key={i} onPointerDown={(e) => { e.stopPropagation(); ref.current!.setPointerCapture(e.pointerId); drag.current = { kind: "mesh-pt", id: showMesh.id, i, start: toFrac(e), orig: p }; }}>
+              <g key={i} onPointerDown={(e) => { e.stopPropagation(); ref.current!.setPointerCapture(e.pointerId); drag.current = { kind: "mesh-pt", id: showMesh.id, i, start: toFrac(e), orig: p }; setZoom({ kind: "mesh", i }); props.setBusy?.(true); }}>
                 <circle cx={p.x * W} cy={p.y * H} r={18} className="hit" />
                 <circle cx={p.x * W} cy={p.y * H} r={7} className="dot" />
               </g>
@@ -306,21 +321,25 @@ export function FramesStage(props: ModeProps) {
           {f.shapeDraft.map((p, i) => <circle key={i} cx={p.x * W} cy={p.y * H} r={i === 0 ? 11 : 6} className={i === 0 ? "dot first" : "dot"} />)}
         </svg>
       )}
-      {sel && !f.picking && !f.blackout && !drafting && !f.shapeDraft && (() => {
+      {sel && !f.picking && !f.blackout && !drafting && !f.shapeDraft && f.selCorner === undefined && (() => {
         const p = selToolsPos(surfaceOutline(sel), W, H);
         return (
           <div className="sel-tools" style={{ left: p.x, top: p.y }} onPointerDown={(e) => e.stopPropagation()}>
-            <button aria-label="Duplicate shape" onClick={() => { const d = duplicate(sel); set({ surfaces: [...f.surfaces, d], sel: d.id, selCell: d.cells?.[0]?.id, selMask: undefined }); }}>⧉</button>
-            <button aria-label="Delete shape" className="danger" onClick={() => set({ surfaces: f.surfaces.filter((s) => s.id !== sel.id), sel: undefined, selCell: undefined, selMask: undefined })}>🗑</button>
+            <button aria-label="Duplicate shape" onClick={() => { const d = duplicate(sel); set({ surfaces: [...f.surfaces, d], sel: d.id, selCorner: undefined, selCell: d.cells?.[0]?.id, selMask: undefined }); }}>⧉</button>
+            <button aria-label="Delete shape" className="danger" onClick={() => set({ surfaces: f.surfaces.filter((s) => s.id !== sel.id), sel: undefined, selCorner: undefined, selCell: undefined, selMask: undefined })}>🗑</button>
           </div>
         );
+      })()}
+      {zoom && sel && (() => {
+        const at = zoom.kind === "corner" ? sel.corners[zoom.i] : sel.mesh?.pts[zoom.i];
+        return at && <Loupe at={at} outlines={f.surfaces.map(surfaceOutline)} W={W} H={H} />;
       })()}
       {f.picking && editing && <button className="view-tag tap" onPointerDown={(e) => e.stopPropagation()} onClick={() => { set({ picking: undefined }); props.openSheet(); }}>Tap the shapes to line up · <b>Done ({f.pick?.length ?? 0})</b></button>}
       {f.shapeDraft && editing && <div className="view-tag">Tap each corner of your shape · tap the first dot to finish</div>}
       {drafting && <div className="view-tag">Tap round the area to mask · tap the first dot to finish</div>}
       {selMask && !drafting && <div className="view-tag">{selMask.shape === "free" ? "Drag ✛ to move · drag a dot to reshape" : "Drag ✛ to move · drag the outer dot to resize"}</div>}
       {editing && f.surfaces.length === 0 && (
-        <div className="empty-hint">Blank map<small>Open the controls to add shapes, frames and windows</small></div>
+        <div className="empty-hint">Blank map<small>Tap Add for shapes, frames and windows</small></div>
       )}
     </div>
   );

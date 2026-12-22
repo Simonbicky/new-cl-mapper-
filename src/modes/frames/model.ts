@@ -1,5 +1,6 @@
 import { uid, type FramesState, type Quad, type Surface, type SurfaceKind } from "../../store/session";
 import { applyLayout, LAYOUTS } from "./layouts";
+import { setCorners } from "./warp";
 import { shapeLabel } from "./shapes";
 
 export const rect = (x: number, y: number, w: number, h: number): Quad => [
@@ -36,6 +37,12 @@ export function drawnSurface(pts: { x: number; y: number }[], n: number): Surfac
   const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
   const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(0.02, Math.max(...xs) - x0), h = Math.max(0.02, Math.max(...ys) - y0);
   return { ...makeSurface("rect", rect(x0, y0, w, h), `My shape ${n}`), outline: pts.map((p) => ({ x: (p.x - x0) / w, y: (p.y - y0) / h })) };
+}
+
+/** Move one corner (or the whole shape) by tiny steps: about a pixel each on a 1024-wide projector. */
+export function nudgeShape(s: Surface, corner: number | undefined, dx: number, dy: number): Surface {
+  if (s.locked) return s;
+  return setCorners(s, s.corners.map((c, i) => (corner === undefined || corner === i ? { x: c.x + dx / 1000, y: c.y + dy / 1000 } : c)) as Quad);
 }
 
 /** A copy of a shape with everything it shows, nudged so it doesn't sit exactly on top. */

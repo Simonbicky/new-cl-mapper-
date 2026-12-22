@@ -17,7 +17,9 @@ Phone-first projection mapping app for Simon Byrne's Minor Project (DkIT, MA Cre
 
 ## Using it
 
-- The stage fills the screen. Tap the round button for controls; drag the panel up for more or down to hide it.
+- The stage fills the screen, with one slim toolbar that changes with what you tap: nothing selected (Add, Backdrop, Undo, Redo, More, Perform), a shape (Media, Warp, Mask, Look, More, Undo), or a corner (nudge arrows and Done). Each tool opens its own short panel, and the shape slides up to stay in view.
+- Dragging a corner shows it magnified. Hold a nudge arrow to keep moving.
+- The button at the top left goes to Map, Railway Walk, Scene, Ghost, Live and Shows. **Hide tools** clears the stage.
 - **Simple / Advanced** switches between the basics and every setting.
 - **Perform** hides everything and keeps the screen awake. **Double-tap**, press **Esc** or tap **✕ Exit** to leave.
 - Shows and media save on the device. **Shows** tab: new blank, duplicate, open saved shows.
