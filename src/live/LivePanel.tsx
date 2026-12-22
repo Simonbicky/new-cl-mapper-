@@ -80,22 +80,7 @@ export function LivePanel({ session, update, live, advanced, toast }: { session:
         <p className="note">Works on a laptop or desktop browser. On an iPhone, use Perform with the phone plugged into the projector instead.</p>
       </Group>
 
-      <Group title="Phone remote" tip="Control this show from another phone: Go, Back, jump to any cue, blackout and brightness. Both phones need internet. Only small control messages are sent, never your media.">
-        <Toggle label="Allow a remote" value={live.remote.on} onChange={live.remote.setOn} />
-        {live.remote.on && <>
-          <div className="code-big">{live.remote.code}</div>
-          <p className="note">On the other phone, open <b>{remoteLink(live.remote.code).replace(/^https?:\/\//, "")}</b> — or open the app there, go to Live › Use as a remote and type the code.</p>
-          <div className="btns">
-            <Btn onClick={() => { navigator.clipboard?.writeText(remoteLink(live.remote.code)).then(() => toast("Link copied — send it to the other phone"), () => toast(remoteLink(live.remote.code))); }}>Copy link</Btn>
-            {navigator.share && <Btn onClick={() => navigator.share({ title: "Tree Frames remote", url: remoteLink(live.remote.code) }).catch(() => {})}>Share link</Btn>}
-            <Btn onClick={live.remote.newCode}>New code</Btn>
-          </div>
-          <p className={live.remote.status.state === "error" ? "warn" : "note"}>
-            {live.remote.status.state === "starting" ? "Connecting…" : live.remote.status.state === "error" ? live.remote.status.message : live.remote.status.remotes ? `✓ ${live.remote.status.remotes} remote connected` : "Ready — waiting for a remote."}
-          </p>
-        </>}
-        <div className="btns"><Btn onClick={() => { const c = prompt("Code shown on the show phone:"); if (c) location.hash = `remote=${c.trim().toUpperCase()}`; }}>Use this phone as a remote</Btn></div>
-      </Group>
+      <RemoteGroup live={live} toast={toast} />
 
       <Group title="MIDI">
         <div className="soon">
@@ -117,5 +102,27 @@ function Countdown({ auto }: { auto: { endsAt: number; total: number } }) {
       <span>Next cue in {Math.ceil(left / 1000)}s</span>
       <div className="bar"><span style={{ width: `${(left / auto.total) * 100}%`, transition: "none" }} /></div>
     </div>
+  );
+}
+
+/** Let another phone run the show: Go, Back, Stop, cues, blackout. Used in Live and Map. */
+export function RemoteGroup({ live, toast }: { live: Live; toast: (m: string) => void }) {
+  return (
+    <Group title="Phone remote" tip="Control this show from another phone: Go, Back, Stop, jump to any cue, blackout and brightness. The show can run on a laptop or on another phone (e.g. the one plugged into the projector). Both need internet. Only small control messages are sent, never your media.">
+        <Toggle label="Allow a remote" value={live.remote.on} onChange={live.remote.setOn} />
+        {live.remote.on && <>
+          <div className="code-big">{live.remote.code}</div>
+          <p className="note">On the other phone, open <b>{remoteLink(live.remote.code).replace(/^https?:\/\//, "")}</b> — or open the app there, go to Live › Use as a remote and type the code.</p>
+          <div className="btns">
+            <Btn onClick={() => { navigator.clipboard?.writeText(remoteLink(live.remote.code)).then(() => toast("Link copied — send it to the other phone"), () => toast(remoteLink(live.remote.code))); }}>Copy link</Btn>
+            {navigator.share && <Btn onClick={() => navigator.share({ title: "Tree Frames remote", url: remoteLink(live.remote.code) }).catch(() => {})}>Share link</Btn>}
+            <Btn onClick={live.remote.newCode}>New code</Btn>
+          </div>
+          <p className={live.remote.status.state === "error" ? "warn" : "note"}>
+            {live.remote.status.state === "starting" ? "Connecting…" : live.remote.status.state === "error" ? live.remote.status.message : live.remote.status.remotes ? `✓ ${live.remote.status.remotes} remote connected` : "Ready — waiting for a remote."}
+          </p>
+        </>}
+        <div className="btns"><Btn onClick={() => { const c = prompt("Code shown on the show phone:"); if (c) location.hash = `remote=${c.trim().toUpperCase()}`; }}>Use this phone as a remote</Btn></div>
+      </Group>
   );
 }

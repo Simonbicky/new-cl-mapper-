@@ -5,6 +5,7 @@ import type { ModeProps } from "../types";
 import { ContentEditor, LayoutGrid, LayoutIcon, MaskEditor, ShapeGrid, ShapeIcon, Swatches } from "./Editors";
 import { applyLayout, LAYOUTS, surfaceContent } from "./layouts";
 import { BackgroundGroup } from "./BackgroundGroup";
+import { RemoteGroup } from "../../live/LivePanel";
 import { addSurface, blank, duplicate } from "./model";
 import { shapeLabel } from "./shapes";
 import { makeMesh, meshCorners } from "./mesh";
@@ -172,6 +173,8 @@ export function FramesPanel(props: ModeProps) {
       )}
 
       <BackgroundGroup {...props} />
+
+      {props.live && <RemoteGroup live={props.live} toast={toast} />}
 
       <Group title="Show">
         <Toggle label="Blackout" tip="Turns the whole output black instantly — handy between pieces." value={f.blackout} onChange={(v) => set({ blackout: v })} />

@@ -10,6 +10,8 @@ export type ModeProps = {
   /** Tell the shell the thing being edited is on the right, so the button moves left. */
   setFocusRight: (right: boolean) => void;
   openSheet: () => void;
+  /** Live show controls (cues, phone remote), when the shell has them. */
+  live?: import("../live/useLive").Live;
   /** Hide the controls, e.g. so the person can tap on the stage. */
   closeSheet?: () => void;
 };
