@@ -1,1 +1,5 @@
-[]
+[
+  { "file": "bench-lady.mp4", "name": "Bench lady" },
+  { "file": "porter-suitcases.mp4", "name": "Porter" },
+  { "file": "porter-cart.mp4", "name": "Cart man" }
+]
