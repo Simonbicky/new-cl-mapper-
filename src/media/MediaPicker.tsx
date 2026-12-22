@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { addMedia, deleteMedia, listMedia, mediaInfo, mediaUrl, MediaTooBig, type MediaInfo } from "../store/db";
+import { addMedia, deleteMedia, listMedia, mediaInfo, mediaUrl, MediaTooBig, setGhost, type MediaInfo } from "../store/db";
+import { builtIns, isBuiltIn } from "./library";
+import { trackVideo } from "./loop";
+import { LoopToggle } from "./useLoops";
 import { LIVE_ID, live, onLive, setLiveSettings } from "./live";
 import { LiveView } from "./LiveView";
 import { makePhotoGhost } from "./photoGhost";
@@ -10,7 +13,7 @@ import { useReducer } from "react";
 
 export function useLibrary() {
   const [items, setItems] = useState<MediaInfo[]>([]);
-  const refresh = () => listMedia().then(setItems);
+  const refresh = () => Promise.all([builtIns(), listMedia()]).then(([a, b]) => setItems([...a, ...b]));
   useEffect(() => { refresh(); }, []);
   return { items, refresh };
 }
@@ -38,10 +41,10 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", toast }
     setMaking({ f: 0, label: "Starting…" });
     try {
       const clip = await makePhotoGhost(file, live.settings.look, (f, label) => setMaking({ f, label }));
-      const m = await addMedia(clip);
+      const m = await addMedia(clip, true);
       await refresh();
       onPick(m.id);
-      toast("Ghost saved to your library");
+      toast("Saved to your Ghosts");
     } catch (e) {
       toast(e instanceof Error ? e.message : "Couldn't make the ghost — try another photo.");
     } finally { setMaking(null); }
@@ -64,12 +67,12 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", toast }
   };
   const selected = items.find((m) => m.id === value);
 
-  const upload = async (files: FileList | null) => {
+  const upload = async (files: FileList | null, ghost = false) => {
     if (!files?.length) return;
     setBusy(true);
     let last: string | undefined;
     for (const f of Array.from(files)) {
-      try { last = (await addMedia(f)).id; }
+      try { last = (await addMedia(f, ghost)).id; }
       catch (e) {
         toast(e instanceof MediaTooBig ? `${f.name} is too big (max 100 MB). Try a shorter or lower-quality clip.`
           : `Couldn't save ${f.name} — the phone may be out of storage.`);
@@ -81,8 +84,27 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", toast }
   };
 
   const shown = items.filter((m) => accept.includes(m.kind));
+  const ghosts = shown.filter((m) => m.ghost || isBuiltIn(m.id)), own = shown.filter((m) => !ghosts.includes(m));
+  const ghostIn = useRef<HTMLInputElement>(null);
+  const tile = (m: MediaInfo) => (
+    <div key={m.id} className={`thumb ${m.id === value ? "on" : ""}`} onClick={() => onPick(m.id)}>
+      <Thumb m={m} />
+      <span className="thumb-name">{m.kind === "video" ? "▶ " : ""}{m.name}</span>
+      {!isBuiltIn(m.id) && <button className="thumb-del" aria-label={`Delete ${m.name}`}
+        onClick={async (e) => { e.stopPropagation(); if (confirm(`Delete ${m.name} from the library?`)) { await deleteMedia(m.id); if (m.id === value) onPick(undefined); refresh(); } }}>×</button>}
+    </div>
+  );
   return (
     <div className="media">
+      {accept.includes("video") && <>
+        <div className="grid-label">Ghosts</div>
+        <div className="media-grid">
+          {ghosts.map(tile)}
+          <button className="thumb add" onClick={() => ghostIn.current?.click()} disabled={busy}><span>＋ Add<br />ghosts</span></button>
+        </div>
+        {!ghosts.length && <p className="note">Your ready-to-use ghosts live here. Add your clips once (pick several together) and they're in every show on this device.</p>}
+        <div className="grid-label">Your media</div>
+      </>}
       <div className="media-grid">
         <button className="thumb add" onClick={() => input.current?.click()} disabled={busy}>
           <span>{busy ? "Saving…" : "＋ Upload"}</span>
@@ -98,17 +120,12 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", toast }
           </button>
         )}
         {value && <button className="thumb none" onClick={() => onPick(undefined)}><span>None</span></button>}
-        {shown.map((m) => (
-          <div key={m.id} className={`thumb ${m.id === value ? "on" : ""}`} onClick={() => onPick(m.id)}>
-            <Thumb m={m} />
-            <span className="thumb-name">{m.kind === "video" ? "▶ " : ""}{m.name}</span>
-            <button className="thumb-del" aria-label={`Delete ${m.name}`}
-              onClick={async (e) => { e.stopPropagation(); if (confirm(`Delete ${m.name} from the library?`)) { await deleteMedia(m.id); if (m.id === value) onPick(undefined); refresh(); } }}>×</button>
-          </div>
-        ))}
+        {own.map(tile)}
       </div>
       {value === LIVE_ID && <LiveSettingsPanel />}
-      {selected && !bg && <div className="btns"><button className="btn" onClick={() => setBg({ method: "person", strength: 0.4, transparent: false })}>⬛ Black background / cut out</button></div>}
+      {selected?.kind === "video" && <LoopToggle id={selected.id} />}
+      {selected && !isBuiltIn(selected.id) && accept.includes("video") && <Toggle label="Keep in Ghosts" tip="Puts this clip on the Ghosts shelf, ready in every show on this device." value={!!selected.ghost} onChange={async (v) => { await setGhost(selected.id, v); refresh(); }} />}
+      {selected && !isBuiltIn(selected.id) && !bg && <div className="btns"><button className="btn" onClick={() => setBg({ method: "person", strength: 0.4, transparent: false })}>⬛ Black background / cut out</button></div>}
       {selected && bg && (
         <div className="bg-tool">
           <b>Black background for "{selected.name}"</b>
@@ -132,6 +149,7 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", toast }
           </div>
         </div>
       )}
+      <input ref={ghostIn} type="file" accept="video/*,image/*" multiple hidden onChange={(e) => { upload(e.target.files, true); e.target.value = ""; }} />
       <input ref={input} type="file" accept={accept} multiple hidden onChange={(e) => { upload(e.target.files); e.target.value = ""; }} />
     </div>
   );
@@ -150,11 +168,13 @@ function FileView({ id, fit = "fit", style, className }: { id?: string; fit?: "f
     if (id) mediaInfo(id).then((x) => on && setM(x)); // kind and link together: no flash of a video as a picture
     return () => { on = false; };
   }, [id]);
+  const vid = useRef<HTMLVideoElement>(null);
+  useEffect(() => (vid.current && id ? trackVideo(vid.current, id) : undefined), [m, id]);
   if (!m) return null;
   const objectFit = fit === "fit" ? "contain" : fit === "fill" ? "cover" : "fill";
   const s = { width: "100%", height: "100%", objectFit, display: "block", ...style } as React.CSSProperties;
   return m.kind === "video"
-    ? <video className={className} src={m.url} style={s} muted playsInline loop autoPlay />
+    ? <video ref={vid} className={className} src={m.url} style={s} muted playsInline autoPlay />
     : <img className={className} src={m.url} style={s} alt="" draggable={false} />;
 }
 

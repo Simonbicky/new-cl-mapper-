@@ -57,6 +57,9 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
     return () => window.removeEventListener("keydown", onKey);
   }, [go, back, blackout, stop]);
 
+  // Perform starts the show: play-once videos begin again, here and in the output window
+  useEffect(() => { if (perform.on) send({ type: "restart" }); }, [perform.on]);
+
   // output window on the same device
   useEffect(() => { if (session) post({ type: "session", session }); }, [session]);
   useEffect(() => listen((m) => { if (m.type === "hello" && cur.current) post({ type: "session", session: cur.current }); }), []);

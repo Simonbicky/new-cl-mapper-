@@ -19,8 +19,16 @@ Phone-first projection mapping app for Simon Byrne's Minor Project (DkIT, MA Cre
 
 - The stage fills the screen. Tap the round button for controls; drag the panel up for more or down to hide it.
 - **Simple / Advanced** switches between the basics and every setting.
-- **Perform** hides everything and keeps the screen awake. **Triple-tap** to exit.
+- **Perform** hides everything and keeps the screen awake. **Double-tap**, press **Esc** or tap **✕ Exit** to leave.
 - Shows and media save on the device. **Shows** tab: new blank, duplicate, open saved shows.
+
+- **Camera Snap** (Map → Add): photograph a real frame and a shape is fitted to its corners. **Real frame size** makes 6×4 in and other sizes at true proportions.
+- **Line up shapes**: align, space evenly, make the same size.
+- **Loop**: per video, plus **Loop all videos** (Map → Show, or Live → Output). With loop off a video holds its last frame.
+
+## Built-in ghosts
+
+Clips in `public/library/`, listed in `public/library/library.json` (`[{ "file": "name.mp4", "name": "Label" }]`), appear on everyone's Ghosts shelf. This repo and site are public, so anything there can be seen and downloaded by anyone. Clips added inside the app stay on that device.
 
 ## Build
 

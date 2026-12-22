@@ -33,9 +33,3 @@ export function apply(h: number[], p: Pt): Pt {
   const w = h[6] * p.x + h[7] * p.y + h[8];
   return { x: (h[0] * p.x + h[1] * p.y + h[2]) / w, y: (h[3] * p.x + h[4] * p.y + h[5]) / w };
 }
-
-/** CSS transform for an element whose own box is the src quad (top-left origin). */
-export function matrix3d(h: number[]): string {
-  const [a, b, c, d, e, f, g, i, j] = h;
-  return `matrix3d(${[a, d, 0, g, b, e, 0, i, 0, 0, 1, 0, c, f, 0, j].join(",")})`;
-}

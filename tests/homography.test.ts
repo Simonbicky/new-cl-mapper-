@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apply, homography, matrix3d } from "../src/modes/frames/homography";
+import { apply, homography } from "../src/modes/frames/homography";
 import type { Quad } from "../src/store/session";
 
 const unit: Quad = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
@@ -21,12 +21,5 @@ describe("homography", () => {
   it("degenerate quad returns null", () => {
     const flat: Quad = [{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 2, y: 2 }, { x: 0, y: 1 }];
     expect(homography(unit, flat)).toBeNull();
-  });
-  it("matrix3d is a finite 16-value CSS matrix", () => {
-    const css = matrix3d(homography(unit, skew)!);
-    const nums = css.slice(9, -1).split(",").map(Number);
-    expect(css.startsWith("matrix3d(")).toBe(true);
-    expect(nums).toHaveLength(16);
-    expect(nums.every(Number.isFinite)).toBe(true);
   });
 });

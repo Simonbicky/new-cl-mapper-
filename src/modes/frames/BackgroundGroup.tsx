@@ -14,6 +14,7 @@ export function BackgroundGroup({ session, update, toast }: ModeProps) {
     <Group title="Background" tip="What sits behind your shapes. None keeps it black for projecting. Photo or 3D scene lets you design over a picture of the place, or one of your Scene-tab stages and rooms.">
       <Seg value={bg.kind} onChange={(kind) => set({ kind, scene: bg.scene ?? "mine" })} options={[{ id: "none", label: "None" }, { id: "photo", label: "Photo" }, { id: "scene", label: "3D scene" }]} />
       {bg.kind === "photo" && <MediaPicker value={bg.photoId} onPick={(photoId) => set({ photoId })} accept="image/*,video/*" toast={toast} />}
+      {bg.kind === "photo" && bg.photoId && <Row label="Fit" tip="Fill covers the stage and trims the edges. Fit shows the whole picture (Camera Snap uses this, so its shapes sit exactly on the photo)."><Seg value={bg.fit ?? "fill"} onChange={(fit) => set({ fit })} options={[{ id: "fit", label: "Fit" }, { id: "fill", label: "Fill" }]} /></Row>}
       {bg.kind === "scene" && <>
         <Row label="Scene" tip="My scene is whatever you've built in the Scene tab (under More). The others are ready-made rooms and stages.">
           <select className="sel" value={bg.scene ?? "mine"} onChange={(e) => set({ scene: e.target.value })}>

@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { mediaInfo } from "../../store/db";
-import { offscreenVideos } from "../../media/play";
+import { drawnVideo } from "../../media/play";
 import type { GhostAuto } from "../../store/session";
 import { rig, spaceOf, type V3 } from "./auto";
 
@@ -15,8 +15,7 @@ function loadTex(id: string) {
     const m = await mediaInfo(id);
     if (!m) return null;
     if (m.kind === "video") {
-      const v = Object.assign(document.createElement("video"), { src: m.url, muted: true, loop: true, playsInline: true, autoplay: true });
-      v.setAttribute("playsinline", ""); v.play().catch(() => {}); offscreenVideos.add(v);
+      const v = drawnVideo(m.url, id);
       await new Promise((ok) => { if (v.readyState >= 1) ok(null); else v.onloadedmetadata = () => ok(null); setTimeout(ok, 3000); });
       const tex = new THREE.VideoTexture(v); tex.colorSpace = THREE.SRGBColorSpace;
       return { tex, aspect: (v.videoWidth || 9) / (v.videoHeight || 16) };

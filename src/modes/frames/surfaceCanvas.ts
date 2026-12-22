@@ -1,14 +1,15 @@
 // Draws a whole surface (shape, windows, colours, media, effects, masks) into a flat 2D canvas.
-// Used for mesh-warped shapes, whose picture is then bent by WebGL.
+// WarpSurface then bends it onto the shape's outline.
 import type { Content, ShapeId, Surface } from "../../store/session";
 import { mediaEl, paint } from "../fx/paint";
 import { defaultColour } from "./Content";
 import { surfaceContent } from "./layouts";
 import { maskImage } from "./masks";
-import { outerPolys, polys } from "./shapes";
+import { polys } from "./shapes";
 import type { Pt } from "../../store/session";
 
 type Ctx = CanvasRenderingContext2D;
+const layer = document.createElement("canvas");
 
 function shapePath(ctx: Ctx, shape: string, w: number, h: number, outline?: Pt[]) {
   ctx.beginPath();
@@ -28,13 +29,20 @@ function colourFill(ctx: Ctx, c: NonNullable<Content["colour"]>, w: number, h: n
   g.addColorStop(0, c.a); g.addColorStop(1, c.b); return g;
 }
 
-function drawContent(ctx: Ctx, c: Content, shape: ShapeId | "frame", x: number, y: number, w: number, h: number, beat: number, index: number, level: number, bands: number[], outline?: Pt[]) {
+function drawContent(ctx: Ctx, c: Content, shape: ShapeId | "frame", x: number, y: number, w: number, h: number, beat: number, index: number, level: number, bands: number[], editing: boolean, outline?: Pt[]) {
   ctx.save();
   ctx.translate(x, y);
   shapePath(ctx, shape, w, h, outline);
   ctx.clip("evenodd");
   if (c.kind === "colour") { ctx.fillStyle = colourFill(ctx, c.colour ?? defaultColour(), w, h); ctx.fillRect(0, 0, w, h); }
-  else if (c.kind === "effects") { for (const e of c.effects ?? []) paint(ctx, { points: outline ?? polys(shape)[0] }, e, beat, index, w, h, level, bands); ctx.globalCompositeOperation = "source-over"; }
+  else if (c.kind === "effects" && c.effects?.length) {
+    // effects mix with each other on their own layer, not with the mount colour behind the window
+    const { a: kx, d: ky } = ctx.getTransform(), lw = Math.max(1, Math.round(w * kx)), lh = Math.max(1, Math.round(h * ky)), l = layer.getContext("2d")!;
+    if (layer.width !== lw || layer.height !== lh) { layer.width = lw; layer.height = lh; } else { l.setTransform(1, 0, 0, 1, 0, 0); l.clearRect(0, 0, lw, lh); }
+    l.setTransform(lw / w, 0, 0, lh / h, 0, 0);
+    for (const e of c.effects) paint(l, { points: outline ?? polys(shape)[0] }, e, beat, index, w, h, level, bands);
+    ctx.drawImage(layer, 0, 0, w, h);
+  }
   else if (c.kind === "media" && c.mediaId) {
     const el = mediaEl(c.mediaId);
     const iw = !el ? 0 : "videoWidth" in el ? el.videoWidth : "naturalWidth" in el ? el.naturalWidth : el.width;
@@ -45,7 +53,7 @@ function drawContent(ctx: Ctx, c: Content, shape: ShapeId | "frame", x: number, 
       if (fit === "stretch") ctx.drawImage(el, 0, 0, w, h);
       else { const k = fit === "fill" ? Math.max(w / iw, h / ih) : Math.min(w / iw, h / ih); ctx.drawImage(el, (w - iw * k) / 2, (h - ih * k) / 2, iw * k, ih * k); }
     }
-  } else if (c.kind === "media") { ctx.fillStyle = "#14161c"; ctx.fillRect(0, 0, w, h); }
+  } else if (c.kind === "media" && editing) { ctx.fillStyle = "#14161c"; ctx.fillRect(0, 0, w, h); }
   ctx.restore();
 }
 
@@ -57,7 +65,20 @@ function maskImg(url: string): HTMLImageElement | null {
   return im.complete && im.naturalWidth ? im : null;
 }
 
-export function paintSurface(ctx: Ctx, s: Surface, w: number, h: number, beat: number, level: number, bands: number[], test: boolean) {
+// The mask picture loads in the background. While a new one loads (e.g. mid-drag) the last one stays, so nothing masked flashes up.
+const lastMask = new Map<string, HTMLImageElement>();
+const waiting = new Set<string>();
+function maskFor(s: Surface, w: number, h: number): HTMLImageElement | null {
+  const r = (v: number) => Math.max(8, Math.round(v / 8) * 8); // stretched to fit, so near sizes can share
+  const url = maskImage(s, r(w), r(h));
+  if (!url) { lastMask.delete(s.id); waiting.delete(s.id); return null; }
+  const im = maskImg(url);
+  if (im) { lastMask.set(s.id, im); waiting.delete(s.id); } else waiting.add(s.id);
+  return im ?? lastMask.get(s.id) ?? null;
+}
+export const maskReady = (s: Surface) => !waiting.has(s.id);
+
+export function paintSurface(ctx: Ctx, s: Surface, w: number, h: number, beat: number, level: number, bands: number[], test: boolean, editing: boolean) {
   ctx.clearRect(0, 0, w, h);
   if (test) {
     ctx.fillStyle = "#111"; ctx.fillRect(0, 0, w, h);
@@ -66,13 +87,17 @@ export function paintSurface(ctx: Ctx, s: Surface, w: number, h: number, beat: n
     ctx.fillStyle = "#fff"; ctx.font = `700 ${Math.max(14, h / 10)}px system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(s.name, w / 2, h / 2);
   } else if (s.cells) {
     if (s.mat !== "none") { ctx.save(); shapePath(ctx, s.kind, w, h, s.outline); ctx.clip("evenodd"); ctx.fillStyle = s.mat ?? "#111"; ctx.fillRect(0, 0, w, h); ctx.restore(); }
-    s.cells.forEach((c, i) => drawContent(ctx, c.content, c.shape, c.x * w, c.y * h, c.w * w, c.h * h, beat, i, level, bands));
+    s.cells.forEach((c, i) => drawContent(ctx, c.content, c.shape, c.x * w, c.y * h, c.w * w, c.h * h, beat, i, level, bands, editing));
   } else if (s.kind === "frame") {
     const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, "#3b2f25"); g.addColorStop(1, "#1c1611");
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-    drawContent(ctx, surfaceContent(s), "rect", w * 0.06, h * 0.06, w * 0.88, h * 0.88, beat, 0, level, bands);
-  } else drawContent(ctx, surfaceContent(s), s.kind, 0, 0, w, h, beat, 0, level, bands, s.outline);
-  void outerPolys;
-  const m = maskImage(s, w, h);
-  if (m) { const im = maskImg(m); if (im) { ctx.globalCompositeOperation = "destination-in"; ctx.drawImage(im, 0, 0, w, h); ctx.globalCompositeOperation = "source-over"; } }
+    drawContent(ctx, surfaceContent(s), "rect", w * 0.06, h * 0.06, w * 0.88, h * 0.88, beat, 0, level, bands, editing);
+    ctx.globalCompositeOperation = "destination-over"; ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h); ctx.globalCompositeOperation = "source-over";
+  } else {
+    drawContent(ctx, surfaceContent(s), s.kind, 0, 0, w, h, beat, 0, level, bands, editing, s.outline);
+    // solid black behind the content, inside the shape only
+    ctx.save(); shapePath(ctx, s.kind, w, h, s.outline); ctx.globalCompositeOperation = "destination-over"; ctx.fillStyle = "#000"; ctx.fill("evenodd"); ctx.restore();
+  }
+  const im = maskFor(s, w, h);
+  if (im) { ctx.globalCompositeOperation = "destination-in"; ctx.drawImage(im, 0, 0, w, h); ctx.globalCompositeOperation = "source-over"; }
 }

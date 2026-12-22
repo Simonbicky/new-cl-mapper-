@@ -1,7 +1,8 @@
 import type { Session } from "./session";
 import { uid } from "./session";
+import { libUrl } from "../media/library";
 
-export type Media = { id: string; name: string; kind: "video" | "image"; size: number; blob: Blob };
+export type Media = { id: string; name: string; kind: "video" | "image"; size: number; blob: Blob; /** Kept on the Ghosts shelf. */ ghost?: boolean };
 export type MediaInfo = Omit<Media, "blob">;
 export const MAX_MEDIA_BYTES = 100 * 1024 * 1024;
 export class MediaTooBig extends Error {}
@@ -30,11 +31,11 @@ async function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectS
   });
 }
 
-export async function addMedia(file: File): Promise<Media> {
+export async function addMedia(file: File, ghost = false): Promise<Media> {
   if (file.size > MAX_MEDIA_BYTES) throw new MediaTooBig(`${file.name} is over ${MAX_MEDIA_BYTES / 1048576} MB`);
   const m: Media = {
     id: uid(), name: file.name.replace(/\.[^.]+$/, ""), size: file.size,
-    kind: file.type.startsWith("video") ? "video" : "image", blob: file,
+    kind: file.type.startsWith("video") ? "video" : "image", blob: file, ...(ghost ? { ghost } : {}),
   };
   await tx("media", "readwrite", (s) => s.put(m)); // quota errors reject here and reach the caller
   return m;
@@ -49,12 +50,14 @@ export async function listMedia(): Promise<MediaInfo[]> {
 const urls = new Map<string, Promise<{ url: string; kind: Media["kind"] } | null>>();
 export function mediaInfo(id: string) {
   if (!urls.has(id)) {
-    urls.set(id, tx<Media | undefined>("media", "readonly", (s) => s.get(id)).then((m) => (m ? { url: URL.createObjectURL(m.blob), kind: m.kind } : null)));
+    const own = libUrl(id);
+    urls.set(id, own ? Promise.resolve(own) : tx<Media | undefined>("media", "readonly", (s) => s.get(id)).then((m) => (m ? { url: URL.createObjectURL(m.blob), kind: m.kind } : null)));
   }
   return urls.get(id)!;
 }
 export const mediaUrl = async (id: string) => (await mediaInfo(id))?.url ?? null;
 export async function getMedia(id: string) { return tx<Media | undefined>("media", "readonly", (s) => s.get(id)); }
+export async function setGhost(id: string, ghost: boolean) { const m = await getMedia(id); if (m) await putMedia({ ...m, ghost }); }
 export async function putMedia(m: Media) { await tx("media", "readwrite", (s) => s.put(m)); }
 export async function deleteMedia(id: string) {
   await tx("media", "readwrite", (s) => s.delete(id));

@@ -2,7 +2,7 @@
 // projector as a second screen), plus a local signal for cue fades.
 import type { Session } from "../store/session";
 
-export type BusMsg = { type: "session"; session: Session } | { type: "fade"; ms: number } | { type: "hello" };
+export type BusMsg = { type: "session"; session: Session } | { type: "fade"; ms: number } | { type: "hello" } | { type: "restart" };
 const ch: BroadcastChannel | null = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("tree-frames") : null;
 const local = new Set<(m: BusMsg) => void>();
 

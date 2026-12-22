@@ -4,6 +4,8 @@ import type { Cue, OutputSettings, Session } from "../store/session";
 import { captureCue, combineCues } from "./cues";
 import { remoteLink } from "./remote";
 import { outputOf, type Live } from "./useLive";
+import { LoopAllToggle } from "../media/useLoops";
+import { ExitFadeToggle } from "../shell/ExitPerform";
 
 const MODE_NAME: Record<string, string> = { frames: "Map", ghost: "Ghost", scene: "Scene", fx: "FX", railway: "Railway" };
 
@@ -72,6 +74,8 @@ export function LivePanel({ session, update, live, advanced, toast }: { session:
         <Toggle label="Flip upside down" tip="For a projector hanging from the ceiling." value={o.flipV} onChange={(v) => setO({ flipV: v })} />
         <Row label="Rotate" tip="For a projector on its side, or a portrait screen."><Seg value={String(o.rotate) as "0" | "90" | "180" | "270"} onChange={(v) => setO({ rotate: +v as OutputSettings["rotate"] })} options={[{ id: "0", label: "0°" }, { id: "90", label: "90°" }, { id: "180", label: "180°" }, { id: "270", label: "270°" }]} /></Row>
         <Slider label="Master brightness" tip="Dims or boosts everything at once." value={o.brightness} min={0} max={1.5} onChange={(v) => setO({ brightness: v })} format={(v) => `${Math.round(v * 100)}%`} />
+        <LoopAllToggle />
+        <ExitFadeToggle />
         <Toggle label="Blackout" tip="Everything black, instantly. Keyboard: B." value={session.frames.blackout} onChange={live.blackout} />
       </Group>
 

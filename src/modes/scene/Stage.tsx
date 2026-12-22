@@ -6,7 +6,7 @@ import { mediaInfo } from "../../store/db";
 import { uid, type SceneItem, type SceneState } from "../../store/session";
 import type { ModeProps } from "../types";
 import { buildMesh } from "./assets";
-import { offscreenVideos, playEverything } from "../../media/play";
+import { drawnVideo, playEverything } from "../../media/play";
 import { acquireLive, live as liveFeed, LIVE_ID, releaseLive, startLive } from "../../media/live";
 
 const VIEWS = {
@@ -19,6 +19,7 @@ const VIEWS = {
 const textures = new Map<string, THREE.Texture>();
 const liveTex = new THREE.CanvasTexture(liveFeed.canvas);
 liveTex.colorSpace = THREE.SRGBColorSpace;
+const sceneVideos = new Set<HTMLVideoElement>();
 async function textureFor(id: string): Promise<THREE.Texture | null> {
   if (id === LIVE_ID) { acquireLive(); if (liveFeed.status === "off") startLive(); return liveTex; }
   if (textures.has(id)) return textures.get(id)!;
@@ -27,10 +28,8 @@ async function textureFor(id: string): Promise<THREE.Texture | null> {
   const { url, kind } = info;
   let tex: THREE.Texture;
   if (kind === "video") {
-    const v = Object.assign(document.createElement("video"), { src: url, muted: true, loop: true, playsInline: true, autoplay: true, crossOrigin: "anonymous" });
-    v.setAttribute("playsinline", "");
-    v.play().catch(() => {});
-    offscreenVideos.add(v);
+    const v = drawnVideo(url, id);
+    sceneVideos.add(v);
     tex = new THREE.VideoTexture(v);
   } else tex = await new THREE.TextureLoader().loadAsync(url);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -217,7 +216,7 @@ export function SceneStage({ session, update, perform, setFocusRight, toast }: M
     loop();
     return () => {
       cancelAnimationFrame(raf);
-      offscreenVideos.forEach((v) => v.pause()); // stop decoding off-screen video after leaving Scene
+      sceneVideos.forEach((v) => v.pause()); // stop decoding off-screen video after leaving Scene
       if (liveFeed.status !== "off") releaseLive();
       window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp);
       renderer.domElement.removeEventListener("pointerdown", rec); renderer.domElement.removeEventListener("pointerdown", onDown);

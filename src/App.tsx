@@ -12,6 +12,8 @@ import { playEverything } from "./media/play";
 import { useLive, outputOf } from "./live/useLive";
 import { OutputWrap } from "./live/OutputWrap";
 import { LivePanel } from "./live/LivePanel";
+import { ExitPerform } from "./shell/ExitPerform";
+import { LoopContext, useLoops } from "./media/useLoops";
 
 export const seed = (m: ModeId): Session => Object.assign(newSession(m), ...MODES.map((d) => d.seed?.() ?? {}));
 
@@ -26,6 +28,7 @@ export function App() {
   const [more, setMore] = useState(false);
   const perform = usePerform();
   const live = useLive(session, update, perform);
+  useLoops(session);
 
   useEffect(() => { if (session) setTab((t) => (t === "show" || t === "live" ? t : session.mode)); }, [session?.mode]);
   useEffect(() => { localStorage.setItem("tf-advanced", advanced ? "1" : "0"); }, [advanced]);
@@ -42,11 +45,13 @@ export function App() {
   };
 
   return (
+    <LoopContext value={{ session, update }}>
     <div className={perform.on ? "perform" : ""}>
       <OutputWrap o={outputOf(session)} active={perform.on} blackout={session.frames.blackout}>
         <ErrorBoundary resetKey={session.mode}><def.Stage {...props} /></ErrorBoundary>
       </OutputWrap>
-      {perform.on && <div className="perform-hint">Triple-tap (or double-click, or Esc) to exit</div>}
+      {perform.on && <ExitPerform awake={perform.awake} onExit={perform.exit} />}
+      {perform.on && <div className="perform-hint">Double-tap, Esc or ✕ to exit</div>}
       {snap === "hidden" && <Fab onClick={() => setSnap("peek")} left={focusRight} />}
       <Sheet snap={snap} onSnap={setSnap} header={
         <>
@@ -78,5 +83,6 @@ export function App() {
       </Sheet>
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
     </div>
+    </LoopContext>
   );
 }

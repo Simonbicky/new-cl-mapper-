@@ -2,7 +2,7 @@
 import type { Effect, Pt } from "../../store/session";
 import { compositeFor, effectAlpha } from "./effects";
 import { mediaInfo } from "../../store/db";
-import { offscreenVideos } from "../../media/play";
+import { drawnVideo } from "../../media/play";
 import { acquireLive, live, LIVE_ID, startLive } from "../../media/live";
 
 export function path(ctx: CanvasRenderingContext2D, pts: Pt[], W: number, H: number) {
@@ -28,8 +28,7 @@ export function mediaEl(id: string): HTMLVideoElement | HTMLImageElement | HTMLC
     if (!m) return;
     const url = m.url;
     if (m.kind === "video") {
-      const v = Object.assign(document.createElement("video"), { src: url, muted: true, loop: true, playsInline: true, autoplay: true });
-      v.setAttribute("playsinline", ""); v.play().catch(() => {}); offscreenVideos.add(v); mediaEls.set(id, v);
+      mediaEls.set(id, drawnVideo(url, id));
     } else { const im = new Image(); im.src = url; mediaEls.set(id, im); }
   });
   return null;

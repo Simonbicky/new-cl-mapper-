@@ -36,6 +36,8 @@ export type Surface = {
   outline?: Pt[];
   /** Mesh warp: a grid of points on the stage (0–1), row by row, for bending onto curved things. */
   mesh?: { cols: number; rows: number; pts: Pt[] };
+  /** The real frame's size in cm, when the shape was made from one. */
+  real?: { w: number; h: number };
 };
 export type FramesState = {
   surfaces: Surface[]; test: boolean; blackout: boolean; sel?: string; selCorner?: number;
@@ -43,7 +45,9 @@ export type FramesState = {
   /** Drawing a new shape by tapping its corners on the stage (0–1 of the stage). */
   shapeDraft?: Pt[];
   /** What shows behind the shapes: black (for projecting), a photo, or a 3D scene from the Scene tab. */
-  bg?: { kind: "none" | "photo" | "scene"; photoId?: string; scene?: string; view?: "audience" | "front" | "side" | "top"; inPerform?: boolean };
+  /** Shapes picked for Line up, and whether taps on the stage pick them. */
+  pick?: string[]; picking?: boolean;
+  bg?: { kind: "none" | "photo" | "scene"; photoId?: string; fit?: "fit" | "fill"; scene?: string; view?: "audience" | "front" | "side" | "top"; inPerform?: boolean };
 };
 
 export type GhostState = {
@@ -101,6 +105,8 @@ export type Session = {
   id: string; name: string; mode: ModeId; updated: number;
   frames: FramesState; ghost: GhostState; scene: SceneState; fx: FxState; railway: RailwayState;
   cues?: Cue[]; cueIdx?: number; cueLoop?: boolean; output?: OutputSettings; snap?: boolean;
+  /** Looping: the setting for every video, and videos that differ from it (by library id). */
+  loopAll?: boolean; loops?: Record<string, boolean>;
 };
 
 export const uid = () => Math.random().toString(36).slice(2, 10);

@@ -7,6 +7,7 @@ import { withDefaults } from "../store/useSession";
 import { listen, post } from "./bus";
 import { OutputWrap } from "./OutputWrap";
 import { outputOf } from "./useLive";
+import { useLoops } from "../media/useLoops";
 
 export function OutputApp() {
   const [s, setS] = useState<Session | null>(null);
@@ -18,6 +19,7 @@ export function OutputApp() {
     const t = setTimeout(() => setHint(false), 6000);
     return () => { off(); clearTimeout(t); };
   }, []);
+  useLoops(s);
   if (!s) return <div className="stage" />;
   const def = MODES.find((m) => m.id === s.mode)!;
   const noop = () => {};
