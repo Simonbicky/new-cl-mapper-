@@ -22,6 +22,7 @@ export function RemoteApp({ code }: { code: string }) {
       </div>
       <div className="go-row">
         <button className="back-btn" disabled={!ok || !st?.cues.length} onClick={() => send({ cmd: "back" })}>◀ Back</button>
+        <button className="stop-btn" disabled={!ok} onClick={() => send({ cmd: "stop" })}>■ Stop</button>
         <button className="go-btn" disabled={!ok || !st?.cues.length} onClick={() => send({ cmd: "go" })}>GO ▶</button>
       </div>
       {st && st.cues.length > 0 && <p className="cue-next">Next: {((st.idx + 1) % st.cues.length) + 1}. {st.cues[(st.idx + 1) % st.cues.length]}</p>}

@@ -89,6 +89,10 @@ export type Cue = {
   frames: { surfaces: SurfaceLook[]; blackout: boolean };
   fx: { id: string; effects: Effect[] }[];
   ghostMediaId?: string;
+  /** Seconds to play before moving on by itself; empty or 0 waits for GO. */
+  hold?: number;
+  /** A combined cue: these steps play in turn, each with its own fade and time. */
+  steps?: Cue[];
 };
 /** Applies to the whole picture when performing or in the output window. */
 export type OutputSettings = { flipH: boolean; flipV: boolean; rotate: 0 | 90 | 180 | 270; brightness: number };
@@ -96,7 +100,7 @@ export type OutputSettings = { flipH: boolean; flipV: boolean; rotate: 0 | 90 | 
 export type Session = {
   id: string; name: string; mode: ModeId; updated: number;
   frames: FramesState; ghost: GhostState; scene: SceneState; fx: FxState; railway: RailwayState;
-  cues?: Cue[]; cueIdx?: number; output?: OutputSettings; snap?: boolean;
+  cues?: Cue[]; cueIdx?: number; cueLoop?: boolean; output?: OutputSettings; snap?: boolean;
 };
 
 export const uid = () => Math.random().toString(36).slice(2, 10);

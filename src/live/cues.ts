@@ -51,3 +51,21 @@ export function stepIdx(idx: number | undefined, n: number, dir: 1 | -1): number
   const i = idx ?? -1;
   return dir > 0 ? (i + 1) % n : Math.max(0, i - 1);
 }
+
+/** The look a cue shows at a step (a plain cue is its own only step). */
+export const stepOf = (c: Cue, step: number): Cue => c.steps?.[step] ?? c;
+
+/** Where a timed cue goes when its time is up, or null if it waits for GO (or the list has ended). */
+export function autoNext(cues: Cue[], idx: number, step: number, loop: boolean): { idx: number; step: number } | null {
+  const c = cues[idx];
+  if (!c || !(stepOf(c, step).hold! > 0)) return null;
+  if (c.steps && step + 1 < c.steps.length) return { idx, step: step + 1 };
+  if (idx + 1 < cues.length) return { idx: idx + 1, step: 0 };
+  return loop && cues.length ? { idx: 0, step: 0 } : null;
+}
+
+/** Many cues → one cue that plays them all in order. It shows the first look when applied, and ends like its last step. */
+export function combineCues(cues: Cue[], name: string): Cue {
+  const steps = clone(cues.flatMap((c) => c.steps ?? [c])).map(({ steps: _s, ...c }) => c as Cue);
+  return { ...clone(steps[0]), id: uid(), name, steps, hold: steps.at(-1)?.hold };
+}

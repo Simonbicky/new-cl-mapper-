@@ -378,3 +378,10 @@ details.more[open] { padding-bottom: 8px; }
 .sel-head b { flex: 1; font-size: 16px; }
 .icon-btn.danger { color: var(--danger); }
 .perform .sel-tools { display: none; }
+.go-row { grid-template-columns: 1fr 1fr 2fr; }
+.stop-btn { height: 64px; border-radius: 16px; background: var(--panel-2); border: 1px solid var(--danger); color: var(--danger); font-size: 16px; font-weight: 700; }
+.stop-btn:disabled { opacity: 0.35; border-color: var(--line); color: var(--muted); }
+.countdown { display: flex; flex-direction: column; gap: 6px; margin: -2px 0 10px; font-size: 14px; font-weight: 600; color: var(--accent); }
+.cue-hold .row-label { flex-basis: 22%; }
+.cue-hold .seg { flex-wrap: nowrap; }
+.cue-hold .seg button { padding: 0 4px; }

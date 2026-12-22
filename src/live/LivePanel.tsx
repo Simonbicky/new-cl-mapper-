@@ -1,11 +1,11 @@
-import { useState } from "react";
-import { Btn, Group, Row, Seg, Slider, Toggle } from "../shell/ui";
+import { useEffect, useState } from "react";
+import { Btn, Group, NumberIn, Row, Seg, Slider, Toggle } from "../shell/ui";
 import type { Cue, OutputSettings, Session } from "../store/session";
-import { captureCue } from "./cues";
+import { captureCue, combineCues } from "./cues";
 import { remoteLink } from "./remote";
 import { outputOf, type Live } from "./useLive";
 
-const MODE_NAME: Record<string, string> = { frames: "Frames", ghost: "Ghost", scene: "Scene", fx: "FX", railway: "Railway" };
+const MODE_NAME: Record<string, string> = { frames: "Map", ghost: "Ghost", scene: "Scene", fx: "FX", railway: "Railway" };
 
 export function LivePanel({ session, update, live, advanced, toast }: { session: Session; update: (p: Partial<Session>) => void; live: Live; advanced: boolean; toast: (m: string) => void }) {
   const cues = session.cues ?? [];
@@ -22,8 +22,10 @@ export function LivePanel({ session, update, live, advanced, toast }: { session:
       <Group title="Cues" tip="A cue is a saved look: what every shape shows, the FX effects, the ghost clip and which tab is on screen. Go steps to the next one. Positions aren't saved in cues, so lining up shapes later never gets undone.">
         <div className="go-row">
           <button className="back-btn" disabled={!cues.length} onClick={live.back}>◀ Back</button>
+          <button className="stop-btn" disabled={!live.auto} onClick={live.stop} aria-label="Stop the timed cues">■ Stop</button>
           <button className="go-btn" disabled={!cues.length} onClick={live.go}>GO ▶</button>
         </div>
+        {live.auto && <Countdown auto={live.auto} />}
         {next && <p className="cue-next">Next: {((idx + 1) % cues.length) + 1}. {next.name}</p>}
         <div className="cue-list">
           {cues.map((c, i) => (
@@ -31,13 +33,21 @@ export function LivePanel({ session, update, live, advanced, toast }: { session:
               <span className="cue-num">{i + 1}</span>
               {editing === i
                 ? <input className="name-in" autoFocus value={c.name} onChange={(e) => patchCue(i, { name: e.target.value })} onBlur={() => setEditing(null)} onKeyDown={(e) => e.key === "Enter" && setEditing(null)} />
-                : <span className="cue-name" onClick={() => live.goto(i)}>{c.name}<small>{MODE_NAME[c.mode]} · {c.fade ? `${c.fade}s fade` : "cut"}</small></span>}
+                : <span className="cue-name" onClick={() => live.goto(i)}>{c.name}<small>{c.steps ? `${c.steps.length} steps · ${c.steps.reduce((a, x) => a + (x.hold ?? 0), 0)}s` : MODE_NAME[c.mode]} · {c.fade ? `${c.fade}s fade` : "cut"} · {c.hold ? `${c.hold}s then next` : "waits for GO"}</small></span>}
               <button className="icon-btn" aria-label="Rename" onClick={() => setEditing(i)}>✎</button>
               <button className="icon-btn" aria-label="Save the current look into this cue" title="Update" onClick={() => { patchCue(i, { ...captureCue(session, c.name, c.fade), id: c.id }); toast(`Cue ${i + 1} updated to the current look`); }}>⟳</button>
               <button className="icon-btn" aria-label="Delete cue" onClick={() => { if (confirm(`Delete "${c.name}"?`)) setCues(cues.filter((_, j) => j !== i), { cueIdx: idx >= i ? idx - 1 : idx }); }}>✕</button>
             </div>
           ))}
         </div>
+        {idx >= 0 && cues[idx] && !cues[idx].steps && <>
+          <div className="cue-hold"><Row label="Play for" tip="How long this cue stays on before the next one starts by itself. 'GO' waits for you to press GO (or the remote / pedal).">
+            <Seg value={String(cues[idx].hold ?? 0)} onChange={(v) => patchCue(idx, { hold: +v || undefined })}
+              options={[{ id: "0", label: "GO" }, { id: "5", label: "5s" }, { id: "10", label: "10s" }, { id: "30", label: "30s" }, { id: "60", label: "60s" }]} />
+          </Row></div>
+          {advanced && <NumberIn label="Exact time" value={cues[idx].hold ?? 0} step={0.5} unit="s" onChange={(v) => patchCue(idx, { hold: v > 0 ? v : undefined })} />}
+        </>}
+        {cues.some((c) => c.hold) && <Toggle label="Loop the list" tip="After the last timed cue, start again from cue 1 — for an installation that runs on its own." value={!!session.cueLoop} onChange={(v) => update({ cueLoop: v })} />}
         {advanced && idx >= 0 && cues[idx] && <>
           <Slider label="Fade" tip="How long this cue takes to dip through black. 0 cuts straight to it." value={cues[idx].fade} min={0} max={5} step={0.25} unit="s" onChange={(v) => patchCue(idx, { fade: v })} />
           <div className="btns">
@@ -48,7 +58,13 @@ export function LivePanel({ session, update, live, advanced, toast }: { session:
         <div className="btns">
           <Btn kind="primary" onClick={() => { const c = captureCue(session, `Cue ${cues.length + 1}`); setCues([...cues, c], { cueIdx: cues.length }); toast("Saved the current look as a cue"); }}>＋ Save current look as a cue</Btn>
         </div>
-        <p className="note">Set up a look in any tab, then save it here. Tap a cue's name to jump to it, ⟳ to update it, ✎ to rename. Keyboard: Space or → is Go, ← is Back, B is blackout. Bluetooth page-turner pedals and presentation clickers work too.</p>
+        {cues.length > 1 && <div className="btns"><Btn onClick={() => {
+          const name = prompt("Name for the combined cue", "Sequence"); if (!name) return;
+          const one = combineCues(cues, name);
+          setCues([...cues, one], { cueIdx: cues.length });
+          toast(`“${name}” plays all ${one.steps!.length} looks with their times. Delete the separate cues if you don't need them.`);
+        }}>Save the whole list as one cue</Btn></div>}
+        <p className="note">Set up a look in any tab, then save it here. Tap a cue's name to jump to it, ⟳ to update it, ✎ to rename. Keyboard: Space or → is Go, ← is Back, B is blackout, S is stop. Bluetooth page-turner pedals and presentation clickers work too.</p>
       </Group>
 
       <Group title="Output" tip="Changes the whole picture, for a projector that's on the ceiling, behind a screen, or too bright. Only applies in Perform and the output window, so editing stays the right way round.">
@@ -88,5 +104,18 @@ export function LivePanel({ session, update, live, advanced, toast }: { session:
         </div>
       </Group>
     </>
+  );
+}
+
+/** "Next cue in 7s" with a bar that runs down. */
+function Countdown({ auto }: { auto: { endsAt: number; total: number } }) {
+  const [now, setNow] = useState(performance.now());
+  useEffect(() => { let r = 0; const tick = () => { setNow(performance.now()); r = requestAnimationFrame(tick); }; tick(); return () => cancelAnimationFrame(r); }, []);
+  const left = Math.max(0, auto.endsAt - now);
+  return (
+    <div className="countdown">
+      <span>Next cue in {Math.ceil(left / 1000)}s</span>
+      <div className="bar"><span style={{ width: `${(left / auto.total) * 100}%`, transition: "none" }} /></div>
+    </div>
   );
 }

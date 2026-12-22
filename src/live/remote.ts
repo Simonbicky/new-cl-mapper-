@@ -10,7 +10,7 @@ export const remoteLink = (code: string) => `${location.origin}${location.pathna
 
 export type RemoteState = { name: string; cues: string[]; idx: number; blackout: boolean; brightness: number; performing: boolean };
 export type RemoteCmd =
-  | { cmd: "go" } | { cmd: "back" } | { cmd: "cue"; idx: number }
+  | { cmd: "go" } | { cmd: "back" } | { cmd: "stop" } | { cmd: "cue"; idx: number }
   | { cmd: "blackout"; on: boolean } | { cmd: "bright"; v: number } | { cmd: "perform"; on: boolean };
 export type HostStatus = { state: "starting" | "ready" | "error"; remotes: number; message?: string };
 
