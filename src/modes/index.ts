@@ -1,10 +1,11 @@
 import { mode as frames } from "./frames";
 import { mode as ghost } from "./ghost";
 import { mode as scene } from "./scene";
-import { mode as fx } from "./fx";
 import { mode as railway } from "./railway";
 import type { ModeDef } from "./types";
+import { MAIN_TABS, MORE_TABS } from "./order";
 
-export const MODES: ModeDef[] = [frames, railway, ghost, scene, fx];
-/** Tabs always shown; the rest sit behind "More". */
-export const MAIN_TABS = ["frames", "railway", "ghost"];
+export { MAIN_TABS };
+const ALL = [frames, railway, scene, ghost];
+/** Main tabs first, then the "More" ones in their set order (FX now lives inside Map). */
+export const MODES: ModeDef[] = [...MAIN_TABS, ...MORE_TABS].map((id) => ALL.find((m) => m.id === id)!);

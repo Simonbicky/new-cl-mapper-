@@ -42,6 +42,8 @@ export type FramesState = {
   selCell?: string; selMask?: string; maskDraft?: Pt[];
   /** Drawing a new shape by tapping its corners on the stage (0–1 of the stage). */
   shapeDraft?: Pt[];
+  /** What shows behind the shapes: black (for projecting), a photo, or a 3D scene from the Scene tab. */
+  bg?: { kind: "none" | "photo" | "scene"; photoId?: string; scene?: string; view?: "audience" | "front" | "side" | "top"; inPerform?: boolean };
 };
 
 export type GhostState = {

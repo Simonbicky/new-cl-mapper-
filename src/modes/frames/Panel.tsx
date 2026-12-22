@@ -4,12 +4,11 @@ import type { Cell, Content, FramesState, Quad, Surface, SurfaceKind } from "../
 import type { ModeProps } from "../types";
 import { ContentEditor, LayoutGrid, LayoutIcon, MaskEditor, ShapeGrid, ShapeIcon, Swatches } from "./Editors";
 import { applyLayout, LAYOUTS, surfaceContent } from "./layouts";
-import { addSurface, blank, duplicate, threeFrames } from "./model";
-import { makeSurface, rect } from "./model";
+import { BackgroundGroup } from "./BackgroundGroup";
+import { addSurface, blank, duplicate } from "./model";
 import { shapeLabel } from "./shapes";
 import { makeMesh, meshCorners } from "./mesh";
 
-const QUICK: SurfaceKind[] = ["frame", "rect", "circle", "triangle", "arch", "star", "heart", "hexagon"];
 const CORNER = ["Top left", "Top right", "Bottom right", "Bottom left"];
 
 export function FramesPanel(props: ModeProps) {
@@ -46,51 +45,40 @@ export function FramesPanel(props: ModeProps) {
     : sel.cells ? (cell ? { label: `Window ${cellIdx + 1}`, content: cell.content, set: (content) => patchCell({ content }) } : null)
     : { label: "Whole shape", content: surfaceContent(sel), set: (content) => patch({ content, mediaId: content.mediaId, fit: content.fit ?? sel.fit }) };
 
+  const drawOwn = () => { if (f.shapeDraft) return set({ shapeDraft: undefined }); set({ shapeDraft: [], sel: undefined, selCell: undefined, selMask: undefined }); props.closeSheet?.(); toast("Tap each corner of your shape on the stage, then tap the first dot to finish"); };
   const addBlock = (
-      <Group title="Add" tip="Adds a shape to the stage. Drag its amber corner dots onto a real frame or object so the picture fits it exactly.">
+      <>
+      <Group title="Add · Shapes" tip="Adds a shape to the map. Drag its amber corner dots onto a real object so the picture fits it exactly.">
         <div className="chip-grid small">
-          {QUICK.map((k) => <button key={k} className="chip" onClick={() => addOne(k)}><ShapeIcon id={k} />{shapeLabel(k)}</button>)}
-          <button className={`chip ${f.shapeDraft ? "on" : ""}`} onClick={() => { if (f.shapeDraft) return set({ shapeDraft: undefined }); set({ shapeDraft: [], sel: undefined, selCell: undefined, selMask: undefined }); props.closeSheet?.(); toast("Tap each corner of your shape on the stage, then tap the first dot to finish"); }}>
+          <button className={`chip ${f.shapeDraft ? "on" : ""}`} onClick={drawOwn}>
             <svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 18l4-12 9 3 3 9z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="3 2" /></svg>{f.shapeDraft ? "Stop drawing" : "Draw your own"}
           </button>
         </div>
-        <details className="more">
-          <summary>All shapes</summary>
-          <ShapeGrid onPick={(k) => addOne(k)} />
-        </details>
-        <details className="more">
-          <summary>Frames with several windows</summary>
-          <p className="note">One frame you map once, with a separate picture in each window. Good for multi-aperture photo frames.</p>
-          <div className="chip-grid small">
-            {LAYOUTS.filter((l) => l.id !== "single").map((l) => (
-              <button key={l.id} className="chip" onClick={() => addOne("rect", l.id)}><LayoutIcon id={l.id} />{l.label}</button>
-            ))}
-          </div>
-        </details>
+        <ShapeGrid onPick={(k) => addOne(k)} />
       </Group>
+      <Group title="Add · Frames & windows" tip="A picture frame, or one frame with several windows you map once — a separate picture, colour or effect in each window.">
+        <div className="chip-grid small">
+          <button className="chip" onClick={() => addOne("frame")}><ShapeIcon id="frame" />Picture frame</button>
+          {LAYOUTS.filter((l) => l.id !== "single").map((l) => (
+            <button key={l.id} className="chip" onClick={() => addOne("rect", l.id)}><LayoutIcon id={l.id} />{l.label}</button>
+          ))}
+        </div>
+      </Group>
+      </>
   );
-
-  const template = (surfaces: Surface[]) => set({ ...blank(), surfaces, sel: undefined, selCell: undefined, selMask: undefined });
-  const fromLayout = (layout: string, name: string) => { const s = applyLayout(makeSurface("rect", rect(0.2, 0.2, 0.6, 0.55), name), layout); return [s]; };
 
   return (
     <>
-      {!f.surfaces.length && (
-        <Group title="Start" tip="Start from a blank stage and add shapes, or pick a ready-made starting point.">
-          <div className="chip-grid small">
-            <button className="chip feature" onClick={() => update({ mode: "railway" })}><svg viewBox="0 0 24 24"><path d="M6 21l3-18M18 21l-3-18M7 16h10M8 10h8M9 5h6" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>Railway Walk</button>
-            <button className="chip" onClick={() => template(threeFrames().surfaces)}><LayoutIcon id="3-across" />3 frames</button>
-            <button className="chip" onClick={() => template(fromLayout("collage", "Collage frame"))}><LayoutIcon id="collage" />Collage frame</button>
-            <button className="chip" onClick={() => template(fromLayout("church-3", "Church windows"))}><LayoutIcon id="church-3" />Church windows</button>
-          </div>
-          <p className="note">Or add your own shapes below.</p>
-        </Group>
-      )}
       {sel ? <details className="more add-more"><summary>＋ Add another shape</summary>{addBlock}</details> : addBlock}
 
       {sel ? (
         <>
-          <Group title={sel.name}>
+          <div className="sel-head">
+            <b>{sel.name}</b>
+            <button className="icon-btn" aria-label="Duplicate shape" onClick={() => { const d = duplicate(sel); set({ surfaces: [...f.surfaces, d], sel: d.id, selCell: d.cells?.[0]?.id, selMask: undefined }); }}>⧉</button>
+            <button className="icon-btn danger" aria-label="Delete shape" onClick={() => set({ surfaces: f.surfaces.filter((s) => s.id !== sel.id), sel: undefined, selCell: undefined, selMask: undefined })}>🗑</button>
+          </div>
+          <Group>
             <p className="note">Drag the amber dots to fit the shape to your frame. Drag the middle to move it.{sel.cells ? " Tap a window to choose what it shows." : ""}</p>
             <details className="more">
               <summary><ShapeIcon id={sel.outline ? "chevron" : sel.kind} size={18} /> Shape: {sel.outline ? "Your own" : shapeLabel(sel.kind)}</summary>
@@ -183,12 +171,13 @@ export function FramesPanel(props: ModeProps) {
         <p className="note">{f.surfaces.length ? "Tap a shape on the stage to edit it." : "Add a shape, then upload a video or photo onto it."}</p>
       )}
 
+      <BackgroundGroup {...props} />
+
       <Group title="Show">
         <Toggle label="Blackout" tip="Turns the whole output black instantly — handy between pieces." value={f.blackout} onChange={(v) => set({ blackout: v })} />
         <Toggle label="Snap & guides" tip="Corners click onto other shapes' corners, the stage edges and the centre lines, with a guide line to show it. Turn off for free placement." value={session.snap !== false} onChange={(v) => update({ snap: v })} />
         {advanced && <Toggle label="Test pattern" tip="Shows a grid with each shape's name, so you can line the corners up with the projector." value={f.test} onChange={(v) => set({ test: v })} />}
         <div className="btns">
-          <Btn onClick={() => { if (!f.surfaces.length || confirm("Replace with three frames?")) set({ ...threeFrames(), sel: undefined, selCell: undefined, selMask: undefined }); }}>Start with 3 frames</Btn>
           <Btn onClick={() => { if (!f.surfaces.length || confirm("Clear every shape?")) set({ ...blank() }); }}>Clear stage</Btn>
         </div>
       </Group>

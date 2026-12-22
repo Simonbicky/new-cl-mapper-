@@ -6,8 +6,9 @@ import { newSession, type ModeId, type Session } from "./session";
 
 /** Fill in fields added to the app since a show was saved. */
 export function withDefaults(s: Session): Session {
-  const d = newSession(s.mode);
-  return { ...d, ...s, frames: { ...d.frames, ...s.frames }, ghost: { ...d.ghost, ...s.ghost, fig: { ...d.ghost.fig, ...s.ghost?.fig } }, scene: { ...d.scene, ...s.scene }, fx: { ...d.fx, ...s.fx }, railway: { ...d.railway, ...s.railway } };
+  const mode = (s.mode as string) === "fx" ? "frames" : s.mode; // FX tab merged into Map
+  const d = newSession(mode);
+  return { ...d, ...s, mode, frames: { ...d.frames, ...s.frames }, ghost: { ...d.ghost, ...s.ghost, fig: { ...d.ghost.fig, ...s.ghost?.fig } }, scene: { ...d.scene, ...s.scene }, fx: { ...d.fx, ...s.fx }, railway: { ...d.railway, ...s.railway } };
 }
 
 export function useSession(seed: (mode: ModeId) => Session, toast: (m: string) => void) {

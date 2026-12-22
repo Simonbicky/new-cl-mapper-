@@ -57,7 +57,7 @@ export function App() {
               ))}
               <button ref={(el) => { if (el && tab === "live") el.scrollIntoView({ inline: "nearest", block: "nearest" }); }} className={`tab ${tab === "live" ? "on" : ""}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => pickTab("live")}>Live</button>
               <button className={`tab ${tab === "show" ? "on" : ""}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => pickTab("show")}>Shows</button>
-              {(more || !MAIN_TABS.includes(tab) && tab !== "live" && tab !== "show") && MODES.filter((m) => !MAIN_TABS.includes(m.id)).map((m) => (
+              {(more || tab !== "live" && tab !== "show" && !MAIN_TABS.includes(tab)) && MODES.filter((m) => !MAIN_TABS.includes(m.id)).map((m) => (
                 <button key={m.id} ref={(el) => { if (el && tab === m.id) el.scrollIntoView({ inline: "nearest", block: "nearest" }); }} className={`tab ${tab === m.id ? "on" : ""}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => pickTab(m.id)}>{m.name}</button>
               ))}
               <button className="tab more" aria-expanded={more} onPointerDown={(e) => e.stopPropagation()} onClick={() => setMore(!more)}>{more ? "Less" : "More…"}</button>

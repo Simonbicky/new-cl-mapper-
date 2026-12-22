@@ -1,3 +1,6 @@
+import { mode as sceneMode } from "../scene";
+import { loadSavedScenes, resolveBgScene } from "./background";
+import { selToolsPos } from "./selTools";
 import { useEffect, useRef, useState } from "react";
 import type { FramesState, Mask, Pt, Quad, Surface } from "../../store/session";
 import type { ModeProps } from "../types";
@@ -9,7 +12,8 @@ import { clipCss, clipFor, insideShape } from "./shapes";
 import { snapMove, snapPoint, type Guides } from "./snapping";
 import { MeshSurface } from "./MeshSurface";
 import { meshCorners, meshOutline } from "./mesh";
-import { drawnSurface } from "./model";
+import { drawnSurface, duplicate } from "./model";
+import { MediaView } from "../../media/MediaPicker";
 
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp01 = (v: number) => Math.min(1.2, Math.max(-0.2, v)); // a little past the edge is allowed for overscan
@@ -95,7 +99,18 @@ type Drag =
   | { kind: "mask-pt"; id: string; i: number; orig: Mask }
   | { kind: "mesh-pt"; id: string; i: number; start: Pt; orig: Pt };
 
-export function FramesStage({ session, update, perform, setFocusRight }: ModeProps) {
+const VIEW_N = { audience: 1, front: 2, top: 3, side: 4 } as const;
+/** The Scene tab's 3D renderer, drawn behind the shapes with a fixed camera and no touch. */
+function SceneBackdrop({ props }: { props: ModeProps }) {
+  const bg = props.session.frames.bg!;
+  const view = bg.view ?? "audience";
+  const scene = { ...resolveBgScene(bg.scene ?? "mine", props.session, loadSavedScenes()), sel: undefined, add: undefined, cam: { view, n: VIEW_N[view] } };
+  const noop = () => {};
+  return <div className="map-bg">{<sceneMode.Stage {...props} session={{ ...props.session, scene }} update={noop} perform setFocusRight={noop} />}</div>;
+}
+
+export function FramesStage(props: ModeProps) {
+  const { session, update, perform, setFocusRight } = props;
   const ref = useRef<HTMLDivElement>(null);
   const { w: W, h: H } = useStageSize(ref);
   const f = session.frames;
@@ -219,6 +234,9 @@ export function FramesStage({ session, update, perform, setFocusRight }: ModePro
 
   return (
     <div ref={ref} className="stage frames-stage" onPointerMove={move} onPointerUp={end} onPointerCancel={end} onPointerDown={stageDown}>
+      {f.bg && f.bg.kind !== "none" && (editing || f.bg.inPerform) && (
+        f.bg.kind === "photo" ? f.bg.photoId && <div className="map-bg"><MediaView id={f.bg.photoId} fit="fill" /></div> : <SceneBackdrop props={props} />
+      )}
       {f.surfaces.map((s) => (
         <SurfaceView key={s.id} s={s} W={W} H={H} test={f.test} editing={editing} selected={s.id === sel?.id} selCell={f.selCell} bpm={session.fx.bpm} onDown={(e) => begin(e, s, null)} />
       ))}
@@ -295,11 +313,20 @@ export function FramesStage({ session, update, perform, setFocusRight }: ModePro
           {f.shapeDraft.map((p, i) => <circle key={i} cx={p.x * W} cy={p.y * H} r={i === 0 ? 11 : 6} className={i === 0 ? "dot first" : "dot"} />)}
         </svg>
       )}
+      {sel && !f.blackout && !drafting && !f.shapeDraft && (() => {
+        const p = selToolsPos(sel.mesh ? meshOutline(sel.mesh) : sel.corners, W, H);
+        return (
+          <div className="sel-tools" style={{ left: p.x, top: p.y }} onPointerDown={(e) => e.stopPropagation()}>
+            <button aria-label="Duplicate shape" onClick={() => { const d = duplicate(sel); set({ surfaces: [...f.surfaces, d], sel: d.id, selCell: d.cells?.[0]?.id, selMask: undefined }); }}>⧉</button>
+            <button aria-label="Delete shape" className="danger" onClick={() => set({ surfaces: f.surfaces.filter((s) => s.id !== sel.id), sel: undefined, selCell: undefined, selMask: undefined })}>🗑</button>
+          </div>
+        );
+      })()}
       {f.shapeDraft && editing && <div className="view-tag">Tap each corner of your shape · tap the first dot to finish</div>}
       {drafting && <div className="view-tag">Tap round the area to mask · tap the first dot to finish</div>}
       {selMask && !drafting && <div className="view-tag">{selMask.shape === "free" ? "Drag ✛ to move · drag a dot to reshape" : "Drag ✛ to move · drag the outer dot to resize"}</div>}
       {editing && f.surfaces.length === 0 && (
-        <div className="empty-hint">Blank stage<small>Open the controls to add shapes, or start from a template</small></div>
+        <div className="empty-hint">Blank map<small>Open the controls to add shapes, frames and windows</small></div>
       )}
     </div>
   );

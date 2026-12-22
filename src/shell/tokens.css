@@ -367,3 +367,14 @@ details.more[open] { padding-bottom: 8px; }
 .choice small { color: var(--muted); font-size: 13px; line-height: 1.4; }
 .bg-tool { border: 1px solid var(--accent); border-radius: 12px; padding: 10px 12px; margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
 .bg-tool b { font-size: 14px; }
+
+/* map: background and quick delete */
+.map-bg { position: absolute; inset: 0; pointer-events: none; }
+.map-bg .stage { position: absolute; }
+.sel-tools { position: absolute; z-index: 8; transform: translate(-50%, -50%); display: flex; gap: 6px; }
+.sel-tools button { width: 40px; height: 40px; border-radius: 50%; background: rgba(20, 22, 27, 0.85); border: 1px solid var(--line); font-size: 17px; display: grid; place-items: center; box-shadow: 0 4px 14px rgba(0,0,0,0.5); }
+.sel-tools button.danger { border-color: rgba(239, 107, 91, 0.6); }
+.sel-head { display: flex; align-items: center; gap: 6px; padding: 10px 0 2px; }
+.sel-head b { flex: 1; font-size: 16px; }
+.icon-btn.danger { color: var(--danger); }
+.perform .sel-tools { display: none; }
