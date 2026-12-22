@@ -385,3 +385,7 @@ details.more[open] { padding-bottom: 8px; }
 .cue-hold .row-label { flex-basis: 22%; }
 .cue-hold .seg { flex-wrap: nowrap; }
 .cue-hold .seg button { padding: 0 4px; }
+/* agent-test fixes: More opens a second row instead of scrolling tabs out of sight; the panel never scrolls sideways */
+.tabs { min-width: 0; }
+.tabs.wrap { flex-wrap: wrap; overflow: visible; }
+.sheet-body { overflow-x: hidden; }

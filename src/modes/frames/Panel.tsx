@@ -25,7 +25,7 @@ export function FramesPanel(props: ModeProps) {
   const cellIdx = sel?.cells?.findIndex((c) => c.id === f.selCell) ?? -1;
   const cell = sel?.cells?.[cellIdx];
   const patchCell = (p: Partial<Cell>) => sel?.cells && cell && patch({ cells: sel.cells.map((c) => (c.id === cell.id ? { ...c, ...p } : c)) });
-  const addOne = (kind: SurfaceKind, layout?: string) => { const next = addSurface(f, kind, layout); set({ ...next, sel: next.surfaces.at(-1)!.id, selCell: next.surfaces.at(-1)!.cells?.[0]?.id, selMask: undefined }); };
+  const addOne = (kind: SurfaceKind, layout?: string) => { const next = addSurface(f, kind, layout); set({ ...next, sel: next.surfaces.at(-1)!.id, selCell: next.surfaces.at(-1)!.cells?.[0]?.id, selMask: undefined }); props.peekSheet?.(); };
 
   const reorder = (to: number) => {
     if (!sel || to < 0 || to >= f.surfaces.length) return;

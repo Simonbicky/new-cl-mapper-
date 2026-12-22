@@ -37,7 +37,8 @@ export function GhostWizard({ session, update, toast }: ModeProps) {
       </div>}
 
       {st.step === 1 && <div className="choices">
-        {SPACES.map((s) => choice(st.space === s.id, s.label, s.id === "box" && st.device === "projector" ? "Too small for the projector." : s.id !== "box" && st.device === "phone" ? `${s.blurb.split(".")[0]}. With a phone the ghost is tiny here — the projector suits rooms better.` : s.blurb.replace(/ (Phone inside|Projector)\.$/, ""),
+        {st.device === "phone" && <p className="note">With a phone the ghost is small — rooms and stages suit the projector better.</p>}
+        {SPACES.map((s) => choice(st.space === s.id, s.label, s.id === "box" && st.device === "projector" ? "Too small for the projector." : s.blurb.replace(/ (Phone inside|Projector)\.$/, ""),
           () => to({ space: s.id, step: 2 }), s.id === "box" ? "📦" : s.id === "room" ? "🛋" : "🎤", s.id === "box" && st.device === "projector"))}
       </div>}
 

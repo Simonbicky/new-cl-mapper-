@@ -23,14 +23,16 @@ export function usePerform() {
       taps.current = [...taps.current.filter((t) => now - t < 600), now];
       if (taps.current.length >= 3) { taps.current = []; exit(); }
     };
+    const onDbl = () => exit(); // mouse: a double-click also leaves (triple-clicks can be swallowed as text selection)
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && exit();
     const onVis = async () => { // iOS drops the wake lock when the app is hidden
       if (document.visibilityState === "visible") try { lock.current = await navigator.wakeLock?.request("screen"); } catch { /* ignore */ }
     };
     document.addEventListener("visibilitychange", onVis);
-    window.addEventListener("pointerdown", onTap);
+    window.addEventListener("pointerdown", onTap, true); // capture: shapes stop propagation
     window.addEventListener("keydown", onKey);
-    return () => { window.removeEventListener("pointerdown", onTap); window.removeEventListener("keydown", onKey); document.removeEventListener("visibilitychange", onVis); };
+    window.addEventListener("dblclick", onDbl);
+    return () => { window.removeEventListener("dblclick", onDbl); window.removeEventListener("pointerdown", onTap, true); window.removeEventListener("keydown", onKey); document.removeEventListener("visibilitychange", onVis); };
   }, [on, exit]);
 
   return { on, enter, exit };

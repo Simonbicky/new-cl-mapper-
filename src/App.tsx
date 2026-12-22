@@ -33,7 +33,7 @@ export function App() {
 
   if (!session) return <div className="stage" />;
   const def = MODES.find((m) => m.id === session.mode)!;
-  const props = { session, update, live, advanced, perform: perform.on, toast, setFocusRight, openSheet: () => setSnap("full"), closeSheet: () => setSnap("hidden") };
+  const props = { session, update, live, advanced, perform: perform.on, toast, setFocusRight, openSheet: () => setSnap("full"), peekSheet: () => setSnap("peek"), closeSheet: () => setSnap("hidden") };
   const panelDef = tab === "show" || tab === "live" ? null : MODES.find((m) => m.id === tab)!;
 
   const pickTab = (t: ModeId | "show" | "live") => {
@@ -46,12 +46,12 @@ export function App() {
       <OutputWrap o={outputOf(session)} active={perform.on} blackout={session.frames.blackout}>
         <ErrorBoundary resetKey={session.mode}><def.Stage {...props} /></ErrorBoundary>
       </OutputWrap>
-      {perform.on && <div className="perform-hint">Triple-tap to exit</div>}
+      {perform.on && <div className="perform-hint">Triple-tap (or double-click, or Esc) to exit</div>}
       {snap === "hidden" && <Fab onClick={() => setSnap("peek")} left={focusRight} />}
       <Sheet snap={snap} onSnap={setSnap} header={
         <>
           <div className="sheet-head">
-            <nav className="tabs">
+            <nav className={`tabs ${more ? "wrap" : ""}`}>
               {MODES.filter((m) => MAIN_TABS.includes(m.id)).map((m) => (
                 <button key={m.id} ref={(el) => { if (el && tab === m.id) el.scrollIntoView({ inline: "nearest", block: "nearest" }); }} className={`tab ${tab === m.id ? "on" : ""} ${m.id === "railway" ? "feature" : ""}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => pickTab(m.id)}>{m.name}</button>
               ))}
