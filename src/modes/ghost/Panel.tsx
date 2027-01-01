@@ -2,9 +2,10 @@ import { MediaPicker } from "../../media/MediaPicker";
 import { Btn, Group, NumberIn, Row, Seg, Slider, Toggle } from "../../shell/ui";
 import type { GhostAuto, GhostState } from "../../store/session";
 import type { ModeProps } from "../types";
-import { bestSide, biggestThatFits, brightness, cm, ghostForSpace, rig, SPACES } from "./auto";
+import { bestSide, biggestThatFits, brightness, cm, ghostContrast, ghostForSpace, liftBox, rig, seatMap, SPACES } from "./auto";
 import { doubleImageMm, MATERIALS, NEC } from "./optics";
 import { autoOf, needsSetup } from "./Stage";
+import { roomApi } from "./roomApi";
 import { GhostWizard } from "./Wizard";
 
 const ICON: Record<string, string> = {
@@ -28,6 +29,7 @@ function GhostSetup({ session, update, advanced, toast }: ModeProps) {
   };
   const mat = MATERIALS.find((m) => m.id === g.pane.material) ?? MATERIALS[0];
   const nits = brightness(a, mat.id, r);
+  const lux = a.lux ?? 5, strong = ghostContrast(nits, lux);
   const dbl = doubleImageMm(mat.id, g.pane.thicknessMm);
 
   return (
@@ -63,7 +65,18 @@ function GhostSetup({ session, update, advanced, toast }: ModeProps) {
       <Group title="4 · Place it" tip="Plan: drag the viewer, the ghost spot and the projector. 3D: look around the set-up. Viewer's view: what the audience sees. Output: what to play on the phone or projector.">
         <Seg value={a.view} onChange={(view) => set({ auto: { ...a, view } })} options={[{ id: "plan", label: "Plan" }, { id: "3d", label: "3D" }, { id: "eye", label: "Viewer's view" }, { id: "output", label: "Output" }]} />
         <p className="note">{a.view === "plan" ? (a.space === "box" ? "Drag the viewer. The box sets everything else." : a.device === "projector" ? "Drag the viewer and the ghost. Drag the projector to choose the side — further away makes a bigger ghost." : "Drag the viewer and where the ghost should appear.")
-          : a.view === "3d" ? "Drag to look around. The ghost glows where the audience will see it." : a.view === "eye" ? "Exactly what the viewer sees from where they sit." : "Press Perform to show this full screen on the phone or projector."}</p>
+          : a.view === "3d" ? "Drag to look around. Like the real thing, the ghost only shows through the glass. Look past the pane and it fades to a hint." : a.view === "eye" ? "What the viewer sees from where they are, in the light you set below." : "Press Perform to show this full screen on the phone or projector."}</p>
+        {a.view === "3d" && <>
+          <div className="btns"><Btn onClick={() => roomApi.look?.("round")}>Whole room</Btn><Btn onClick={() => roomApi.look?.("above")}>From above</Btn><Btn onClick={() => roomApi.look?.("kit")}>Backstage</Btn></div>
+          <Toggle label="Name everything" tip="Labels each part with its size, so you can build from the picture." value={a.names !== false} onChange={(names) => setA({ names })} />
+          {a.space !== "box" && <Toggle label="Where people can stand" tip="Colours the floor. Green: they see the whole ghost. Amber: part of it. Red: they can see the hidden screen or projector. No colour: no ghost from there." value={!!a.seats} onChange={(seats) => setA({ seats })} />}
+          {a.seats && a.space !== "box" && <p className="note">The whole ghost shows from {Math.round(seatMap(a).good * 100)}% of the audience floor (green), at {a.seated ? "sitting" : "standing"} eye height.</p>}
+        </>}
+        {a.view === "eye" && <>
+          <Slider label="Room light" tip="About 1 lux is blackout, 5 a dark theatre, 50 a dim pub, 300 a lit room." value={Math.log10(lux)} min={0} max={2.5} step={0.05} onChange={(v) => setA({ lux: Math.round(10 ** v) })} format={() => `${lux} lux`} />
+          <p className={strong >= 3 ? "ok-line" : "warn"}>{strong >= 12 ? "Strong ghost" : strong >= 3 ? "Ghost shows, a bit faint" : "Too bright in here: the ghost is washed out"}</p>
+        </>}
+        {(a.view === "3d" || a.view === "eye") && <div className="btns"><Btn onClick={async () => { if (await roomApi.save?.()) toast("Picture saved"); }}>Save a picture</Btn></div>}
         <Row label="Viewer" tip="Eye height changes what they can see past the pane."><Seg value={a.seated ? "s" : "t"} onChange={(v) => setA({ seated: v === "s" })} options={[{ id: "s", label: "Sitting" }, { id: "t", label: "Standing" }]} /></Row>
       </Group>
 
@@ -73,6 +86,7 @@ function GhostSetup({ session, update, advanced, toast }: ModeProps) {
 
       <Group title="Build list" tip="Worked out from the space, the device and where you dragged things.">
         {r.warnings.map((w) => <p key={w} className="warn">⚠ {w}</p>)}
+        {liftBox(a) > 0.01 && <p className="warn">⚠ From here the viewer looks down on the box and the top of the ghost is cut off. Lift the box about {cm(liftBox(a))}, on some books say.</p>}
         {!r.warnings.length && <p className="ok-line">✓ It fits. The ghost appears {cm(r.ghost.h)} tall, {cm(r.dist)} from the viewer.</p>}
         <div className="build-list">
           <div><b>Pane</b><span>{cm(r.pane.w)} wide × {cm(r.pane.h)} {r.kind === "side" ? "tall, standing upright, turned 45° across the viewer's line of sight" : "long, leaning towards the viewer at 45°"}.</span></div>

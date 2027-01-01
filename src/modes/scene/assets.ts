@@ -1,10 +1,14 @@
 import * as THREE from "three";
+import { ghostPerson, person } from "../../three/people";
+import { projectorModel, rounded, surface } from "../../three/look";
 import type { AssetKind } from "../../store/session";
 
 export { ASSETS } from "./library";
 
 const std = (color: number, roughness = 0.6, metalness = 0, extra: THREE.MeshStandardMaterialParameters = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+/** Textures need a page to draw on, so they are made the first time an item is built. */
+const tex = (kind: Parameters<typeof surface>[0], w: number, h: number, tile: number, o?: THREE.MeshStandardMaterialParameters) => (typeof document === "undefined" ? std(0x777777) : surface(kind, w, h, tile, o));
 const M = {
   black: std(0x0e0e10, 0.85),
   satin: std(0x18181b, 0.45, 0.1),
@@ -19,11 +23,12 @@ const M = {
   wood: std(0x5a3b22, 0.55),
   deck: std(0x16171b, 0.6, 0.05),
   white: std(0xf2f2f0, 0.35),
+  card: std(0xf4f3ef, 0.95),
   lens: std(0x223344, 0.05, 0.6),
 };
 
 function box(w: number, h: number, d: number, m: THREE.Material, x = 0, y = h / 2, z = 0) {
-  const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o;
+  const o = new THREE.Mesh(rounded(w, h, d), m); o.position.set(x, y, z); return o;
 }
 function cyl(rt: number, rb: number, h: number, m: THREE.Material, x = 0, y = h / 2, z = 0, seg = 32) {
   const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); o.position.set(x, y, z); return o;
@@ -34,9 +39,9 @@ function rod(a: THREE.Vector3, b: THREE.Vector3, r: number, m: THREE.Material) {
   o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
   return o;
 }
-/** A plane named "media" that the stage paints the item's video or photo onto. */
+/** A plane named "media" that the stage puts the item's video or photo on. Blank, it is white card for a projector to hit. */
 function mediaPlane(w: number, h: number, y: number, z: number) {
-  const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: 0x111318, toneMapped: false }));
+  const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), M.card);
   o.name = "media"; o.position.set(0, y, z); return o;
 }
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -88,23 +93,14 @@ function cymbal(r: number, x: number, h: number, z: number) {
   return g;
 }
 
-function person(mat: THREE.Material) {
-  const g = new THREE.Group(), cap = (r: number, l: number) => new THREE.CapsuleGeometry(r, l, 6, 14);
-  const part = (geo: THREE.BufferGeometry, x: number, y: number, z = 0, rz = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.z = rz; g.add(o); };
-  part(cap(0.075, 0.68), -0.1, 0.45); part(cap(0.075, 0.68), 0.1, 0.45); // legs
-  part(cap(0.17, 0.42), 0, 1.15); // torso
-  part(cap(0.05, 0.5), -0.24, 1.12, 0, 0.12); part(cap(0.05, 0.5), 0.24, 1.12, 0, -0.12); // arms
-  part(new THREE.SphereGeometry(0.105, 24, 18), 0, 1.6); // head
-  return g;
-}
-
 /** Recognisable stand-ins in metres. The group's origin sits on the floor. */
-export function buildMesh(kind: AssetKind): THREE.Group {
+export function buildMesh(kind: AssetKind, seed = 0): THREE.Group {
   const g = new THREE.Group();
   const add = (...o: THREE.Object3D[]) => g.add(...o);
   switch (kind) {
     case "stage":
-      add(box(6, 0.4, 3.5, M.black), box(6, 0.025, 3.5, M.deck, 0, 0.4125));
+      add(box(6, 0.4, 3.5, M.black), box(6, 0.025, 3.5, tex("deck", 6, 3.5, 1.2, { roughness: 0.5 }), 0, 0.4125));
+      for (let i = -2; i <= 2; i++) add(box(0.006, 0.36, 0.01, M.alu, i * 1.2, 0.2, 1.752)); // skirt joins
       add(box(6.02, 0.04, 0.04, M.alu, 0, 0.42, 1.75)); // nosing
       break;
     case "truss": {
@@ -145,7 +141,7 @@ export function buildMesh(kind: AssetKind): THREE.Group {
       add(box(2.18, 1.4, 0.05, M.black, 0, 1.92), mediaPlane(2.06, 1.26, 1.92, 0.027));
       break;
     case "frame":
-      add(box(0.36, 0.46, 0.03, M.wood, 0, 1.4), box(0.32, 0.42, 0.031, std(0xd8ccb0, 0.9), 0, 1.4), mediaPlane(0.26, 0.36, 1.4, 0.018));
+      add(box(0.36, 0.46, 0.03, tex("wood", 1, 1, 1, { roughness: 0.4 }), 0, 1.4), box(0.32, 0.42, 0.031, std(0xd8ccb0, 0.9), 0, 1.4), mediaPlane(0.26, 0.36, 1.4, 0.018));
       add(rod(v(0, 1.18, -0.02), v(0, 0, -0.25), 0.012, M.black), rod(v(-0.15, 1.18, -0.02), v(-0.15, 0, 0.1), 0.01, M.black), rod(v(0.15, 1.18, -0.02), v(0.15, 0, 0.1), 0.01, M.black));
       break;
     case "pane": {
@@ -155,13 +151,20 @@ export function buildMesh(kind: AssetKind): THREE.Group {
       add(rod(v(-0.62, 0.03, 0.42), v(-0.62, 0.87, -0.42), 0.015, M.alu), rod(v(0.62, 0.03, 0.42), v(0.62, 0.87, -0.42), 0.015, M.alu));
       break;
     }
-    case "projector": // NEC NP-M260XS-ish proportions
-      add(box(0.4, 0.14, 0.31, std(0xe9e9eb, 0.45)), box(0.4, 0.02, 0.31, std(0x9aa0a8, 0.4, 0.3), 0, 0.15));
-      add(cyl(0.045, 0.05, 0.03, M.lens, 0.11, 0.08, 0.165).rotateX(Math.PI / 2));
+    case "projector": add(projectorModel()); break;
+    case "person": add(person(seed)); break;
+    case "ghost": add(ghostPerson("lady")); break;
+    case "seated": {
+      const wood = std(0x3a2a1e, 0.5);
+      add(person(seed, "sit"), box(0.42, 0.03, 0.42, wood, 0, 0.43, -0.06));
+      for (const x of [-0.19, 0.19]) add(box(0.03, 0.42, 0.03, wood, x, 0.21, 0.13), box(0.03, 0.9, 0.03, wood, x, 0.45, -0.25));
+      add(box(0.38, 0.14, 0.02, wood, 0, 0.8, -0.255));
       break;
-    case "person": {
-      const ghost = new THREE.MeshStandardMaterial({ color: 0xdfe8ff, roughness: 0.6, transparent: true, opacity: 0.55, emissive: 0x6d86c8, emissiveIntensity: 0.6, depthWrite: false });
-      add(person(ghost));
+    }
+    case "plinth": add(box(0.5, 1, 0.5, std(0xf1f0ec, 0.9))); break;
+    case "table": {
+      const top = tex("wood", 2, 1, 1, { roughness: 0.45 });
+      add(box(1.2, 0.035, 0.7, top, 0, 0.732)); for (const x of [-0.55, 0.55]) for (const z of [-0.3, 0.3]) add(box(0.05, 0.715, 0.05, M.wood, x, 0.357, z));
       break;
     }
   }

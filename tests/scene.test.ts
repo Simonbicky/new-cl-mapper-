@@ -3,7 +3,7 @@ import { ASSETS, buildMesh } from "../src/modes/scene/assets";
 import { PRESETS } from "../src/modes/scene/presets";
 import type { AssetKind } from "../src/store/session";
 
-const kinds: AssetKind[] = ["stage", "truss", "speaker", "amp", "drums", "mic", "keyboard", "screen", "frame", "pane", "projector", "person"];
+const kinds: AssetKind[] = ["stage", "truss", "speaker", "amp", "drums", "mic", "keyboard", "screen", "frame", "pane", "projector", "person", "seated", "ghost", "plinth", "table"];
 
 describe("scene", () => {
   it("each preset has at least 3 items", () => {

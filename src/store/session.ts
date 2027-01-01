@@ -70,11 +70,17 @@ export type GhostAuto = {
   /** Ghost height in metres (projector set-ups). */
   size: number; side: 1 | -1;
   photoId?: string; view: "plan" | "3d" | "eye" | "output";
+  /** Light in the room (lux) for the viewer's view; names on the 3D view; where people can stand. */
+  lux?: number; names?: boolean; seats?: boolean;
 };
 
-export type AssetKind = "stage" | "truss" | "speaker" | "amp" | "drums" | "mic" | "keyboard" | "screen" | "frame" | "pane" | "projector" | "person";
-export type SceneItem = { id: string; kind: AssetKind; x: number; y?: number; z: number; rot: number; scale: number; mediaId?: string };
-export type SceneState = { preset: string; items: SceneItem[]; sel?: string; add?: AssetKind; cam?: { view: "front" | "top" | "side" | "audience"; n: number } };
+export type AssetKind = "stage" | "truss" | "speaker" | "amp" | "drums" | "mic" | "keyboard" | "screen" | "frame" | "pane" | "projector" | "person" | "seated" | "ghost" | "plinth" | "table";
+export type SceneItem = { id: string; kind: AssetKind; x: number; y?: number; z: number; rot: number; scale: number; mediaId?: string;
+  /** Projectors: what they throw when no media is picked, degrees of tilt, lamp off, and the model's figures. */
+  shows?: "map" | "grid"; tilt?: number; off?: boolean; lumens?: number; throwRatio?: number };
+export type ScenePlace = "drape" | "white" | "brick" | "station";
+export type SceneState = { preset: string; items: SceneItem[]; sel?: string; add?: AssetKind; cam?: { view: "front" | "top" | "side" | "audience" | "projector" | "person"; n: number };
+  place?: ScenePlace; lights?: "dark" | "dim" | "bright"; noHaze?: boolean; sizes?: boolean };
 
 export type EffectId = "wash" | "strobe" | "pulse" | "chase" | "sweep" | "sparkle" | "text" | "rainbow" | "scanner" | "fire" | "glitch" | "bars" | "media"
   | "plasma" | "tunnel" | "spiral" | "stripes" | "checker" | "starfield" | "snow" | "rain" | "smoke" | "bubbles"

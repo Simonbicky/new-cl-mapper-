@@ -2,6 +2,7 @@ import type { FC } from "react";
 import type { ModeId, Session } from "../store/session";
 
 export type ModeProps = {
+  /** The 3D scene only: drawn behind the Map, so it must not throw the Map too. */ backdrop?: boolean;
   session: Session;
   update: (p: Partial<Session>) => void;
   advanced: boolean;

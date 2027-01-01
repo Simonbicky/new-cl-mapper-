@@ -1,7 +1,7 @@
 import { MediaView } from "../../media/MediaPicker";
 import type { GhostAuto, GhostState } from "../../store/session";
 import type { ModeProps } from "../types";
-import { autoFor } from "./auto";
+import { autoFor, brightness, rig } from "./auto";
 import { Plan2D } from "./Plan2D";
 import { Room3D } from "./Room3D";
 
@@ -46,7 +46,7 @@ export function GhostStage({ session, update, perform, openSheet }: ModeProps) {
     <>
       {view === "output" ? <Output g={g} />
         : view === "plan" ? <div className="stage ghost-plan"><Plan2D a={a} onChange={set} editing={!perform} /></div>
-        : <Room3D a={a} mediaId={g.mediaId} mode={view} />}
+        : <Room3D a={a} mediaId={g.mediaId} mode={view} nits={brightness(a, g.pane.material, rig(a))} />}
       {!perform && <div className="view-tag">{tag}</div>}
     </>
   );

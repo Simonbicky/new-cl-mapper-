@@ -103,7 +103,7 @@ function SceneBackdrop({ props }: { props: ModeProps }) {
   const view = bg.view ?? "audience";
   const scene = { ...resolveBgScene(bg.scene ?? "mine", props.session, loadSavedScenes()), sel: undefined, add: undefined, cam: { view, n: VIEW_N[view] } };
   const noop = () => {};
-  return <div className="map-bg">{<sceneMode.Stage {...props} session={{ ...props.session, scene }} update={noop} perform setFocusRight={noop} />}</div>;
+  return <div className="map-bg">{<sceneMode.Stage {...props} session={{ ...props.session, scene }} update={noop} perform backdrop setFocusRight={noop} />}</div>;
 }
 
 export function FramesStage(props: ModeProps) {

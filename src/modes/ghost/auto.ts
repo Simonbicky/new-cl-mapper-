@@ -100,6 +100,9 @@ export function rig(a: GhostAuto): Rig {
     const corners = (y0: number, y1: number, z0: V2, z1: V2) => [at(add(z0, p, -half), y0), at(add(z0, p, half), y0), at(add(z1, p, half), y1), at(add(z1, p, -half), y1)];
     const srcFar = add(base, d, -bottom), srcNear = add(base, d, -top);
     const dist = len({ x: base.x - eye.x, z: base.z - eye.z });
+    // a lip across the front, just high enough to hide the phone from this viewer
+    const toFront = Math.max(0.01, front.z - eye.z), need = eye.y * (1 - toFront / Math.max(toFront + 0.01, srcFar.z - eye.z)) + 0.006, lip = Math.min(b.h * 0.6, Math.max(b.h * 0.12, need));
+    if (need > b.h * 0.6) warnings.push("The viewer looks down into the box, so they'll see the phone itself. Raise the box nearer their eye height, or sit them down.");
     if (a.device === "projector") warnings.push("The projector is too big for a tabletop box. Use the phone, or pick a room.");
     if (eye.z > b.z0 - 0.05) warnings.push("The viewer is inside the box area. Move them in front of the table.");
     if (Math.abs(eye.x - b.x) > dist * 0.7) warnings.push("The viewer is far off to the side, so they'll see the pane's edge rather than the ghost. Move them towards the front of the box.");
@@ -108,7 +111,7 @@ export function rig(a: GhostAuto): Rig {
       ghost: { corners: [at(add(base, p, -W / 2), bottom), at(add(base, p, W / 2), bottom), at(add(base, p, W / 2), top), at(add(base, p, -W / 2), top)], h: L, w: W, bottom, base },
       pane: { corners: corners(0, run, base, front), w: b.w, h: slope, tilt: 45 },
       source: { corners: [at(add(srcNear, p, -W / 2), 0), at(add(srcNear, p, W / 2), 0), at(add(srcFar, p, W / 2), 0), at(add(srcFar, p, -W / 2), 0)], w: W, h: L, label: "Phone, screen up" },
-      blocker: { corners: [at(add(front, p, -half), 0), at(add(front, p, half), 0), at(add(front, p, half), b.h * 0.12), at(add(front, p, -half), b.h * 0.12)], w: b.w, h: b.h * 0.12 },
+      blocker: { corners: [at(add(front, p, -half), 0), at(add(front, p, half), 0), at(add(front, p, half), lip), at(add(front, p, -half), lip)], w: b.w, h: lip },
     };
   }
 
@@ -148,12 +151,18 @@ export function rig(a: GhostAuto): Rig {
   };
   const sA = cross(-W / 2), sB = cross(W / 2);
   const s0 = Math.min(sA, sB) - 0.05, s1 = Math.max(sA, sB) + 0.05;
-  const paneTop = base + H + 0.1;
+  // someone looking down from above sees the ghost's head higher up the glass, so the pane grows to match
+  const nearPane = Math.max(0.1, dist - gap + s0 * Math.SQRT1_2), headAt = eye.y + (base + H - eye.y) * (nearPane / dist);
+  const paneTop = Math.max(base + H + 0.1, headAt + 0.04);
   const throwM = W * NEC.throwRatio;
   const R = add(S, p, throwM + 0.2); // lens to screen, plus half the projector body
   const flatD = -(W / 2 + 0.12);
-  const k0 = add(add(P, d, flatD), p, gap - 0.1), k1 = add(add(P, d, flatD), p, gap + throwM + 0.4);
-  const blockH = base + H + 0.25;
+  // the flat reaches in to just short of the viewer's line to the ghost, so the screen can't be seen past its edge
+  const ahead = dist - gap + flatD, reach = ahead > 0.1 ? Math.min(gap - 0.1, (W / 2) * (ahead / dist) + 0.03) : gap - 0.1;
+  const k0 = add(add(P, d, flatD), p, reach), k1 = add(add(P, d, flatD), p, gap + throwM + 0.4);
+  // tall enough that a standing viewer can't see over it either
+  const over = ahead > 0.1 ? eye.y + (base + H + 0.05 - eye.y) * (ahead / (dist - gap + W / 2)) + 0.05 : 0;
+  const blockH = Math.min(s.room.h, Math.max(base + H + 0.25, over));
   const scr = (t: number, y: number) => at(add(S, d, t), y);
   const r: Rig = {
     kind: "side", eye, d, p, dist,
@@ -220,3 +229,50 @@ export function brightness(a: GhostAuto, material: string, r: Rig): number {
 }
 
 export const cm = (m: number) => (m >= 1 ? `${m.toFixed(2)} m` : `${Math.round(m * 100)} cm`);
+
+// ---- where people can stand
+type Quad = V3[];
+const sub = (a: V3, b: V3): V3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+const crossV = (a: V3, b: V3): V3 => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
+const dot = (a: V3, b: V3) => a.x * b.x + a.y * b.y + a.z * b.z;
+/** Does the straight line from a to b pass through this four-cornered sheet? */
+function passes(a: V3, b: V3, q: Quad): boolean {
+  const dir = sub(b, a), n = crossV(sub(q[1], q[0]), sub(q[3], q[0])), k = dot(n, dir);
+  if (Math.abs(k) < 1e-9) return false;
+  const t = dot(n, sub(q[0], a)) / k;
+  if (t <= 0 || t >= 1) return false;
+  const p: V3 = { x: a.x + dir.x * t, y: a.y + dir.y * t, z: a.z + dir.z * t };
+  const signs = q.map((c, i) => Math.sign(dot(n, crossV(sub(q[(i + 1) % 4], c), sub(p, c)))));
+  return signs.every((s) => s >= 0) || signs.every((s) => s <= 0);
+}
+const spread = (q: Quad, nu: number, nv: number): V3[] => {
+  const mix = (a: V3, b: V3, t: number): V3 => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t }), out: V3[] = [];
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) out.push(mix(mix(q[0], q[1], (i + 0.5) / nu), mix(q[3], q[2], (i + 0.5) / nu), (j + 0.5) / nv));
+  return out;
+};
+export type Seat = "good" | "part" | "kit" | "none";
+/** What someone with their eyes here would see: the whole ghost, some of it, the hidden screen or projector (which gives the trick away), or nothing. */
+export function seatAt(r: Rig, eye: V3): Seat {
+  const pts = spread(r.ghost.corners, 5, 3), seen = pts.filter((p) => passes(eye, p, r.pane.corners)).length / pts.length;
+  if (r.kind === "side" && r.blocker) {
+    const kit = [...spread(r.source.corners, 3, 3), ...(r.projector ? [r.projector.pos] : [])];
+    if (kit.some((k) => !passes(eye, k, r.blocker!.corners))) return "kit";
+  }
+  return seen > 0.97 ? "good" : seen > 0.3 ? "part" : "none";
+}
+/** Every spot on the audience's floor, `step` metres apart. */
+export function seatMap(a: GhostAuto, step = 0.15) {
+  const s = spaceOf(a.space), r = rig(a), depth = s.stage?.z0 ?? Math.min(...r.pane.corners.map((c) => c.z), r.blocker?.corners[0].z ?? 99), eyeH = a.seated ? s.eye.seated : s.eye.standing;
+  const nx = Math.max(1, Math.round(s.room.w / step)), nz = Math.max(1, Math.round(Math.max(step, depth) / step)), cells: Seat[] = [];
+  for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) cells.push(seatAt(r, { x: ((x + 0.5) * s.room.w) / nx, y: eyeH, z: ((z + 0.5) * depth) / nz }));
+  return { nx, nz, depth, cells, good: cells.filter((c) => c === "good").length / cells.length };
+}
+/** What the ghost looks like against the light in the room: 1 is as bright as the wall behind it. */
+export const ghostContrast = (nits: number, lux: number) => nits / Math.max(0.05, (lux * 0.35) / Math.PI);
+/** How far to lift a tabletop box (m) so this viewer sees the whole ghost; 0 if they already do. */
+export function liftBox(a: GhostAuto): number {
+  if (a.space !== "box") return 0;
+  const r = rig(a);
+  for (let up = 0; up <= 1; up += 0.01) if (seatAt(r, { ...r.eye, y: r.eye.y - up }) === "good") return up;
+  return 0;
+}
