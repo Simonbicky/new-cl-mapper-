@@ -11,9 +11,11 @@ export type ShapeId =
 export type SurfaceKind = "frame" | ShapeId;
 export type Fit = "fit" | "fill" | "stretch";
 
+/** Part of a video (seconds), its speed, and how late it runs (seconds). */
+export type ClipSet = { in?: number; out?: number; speed?: number; late?: number };
 /** What a shape (or one window of it) shows. */
 export type ColourFill = { style: "solid" | "linear" | "radial"; a: string; b: string; angle: number };
-export type Content = { kind: "media" | "colour" | "effects" | "none"; mediaId?: string; fit?: Fit; colour?: ColourFill; effects?: Effect[] };
+export type Content = { kind: "media" | "colour" | "effects" | "none"; mediaId?: string; fit?: Fit; clip?: ClipSet; colour?: ColourFill; effects?: Effect[] };
 /** A window inside a multi-window frame, in 0–1 of the shape's own box. */
 export type Cell = { id: string; x: number; y: number; w: number; h: number; shape: ShapeId; content: Content };
 /** A mask in 0–1 of the shape's own box. "free" masks use points; the rest fill their box. */

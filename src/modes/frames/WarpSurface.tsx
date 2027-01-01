@@ -4,7 +4,7 @@ import type { Surface } from "../../store/session";
 import { acquireLive, live as liveCam, LIVE_ID, releaseLive, startLive } from "../../media/live";
 import { micBands, micLevel, micOn } from "../fx/audio";
 import { isAway } from "../../store/db";
-import { mediaEl } from "../fx/paint";
+import { clipEl } from "../fx/paint";
 import { beatAt } from "../fx/tempo";
 import { surfaceContent } from "./layouts";
 import { drawWarped } from "./glWarp";
@@ -23,10 +23,10 @@ export const showsLive = (s: Surface) => contentsOf(s).some((c) => c.kind === "m
 
 /** Is anything in this shape still moving or loading? Still pictures and colours aren't redrawn every frame. */
 function moving(s: Surface): boolean {
-  return contentsOf(s).some((c) => {
+  return contentsOf(s).some((c, i) => {
     if (c.kind === "effects") return !!c.effects?.length;
     if (c.kind !== "media" || !c.mediaId) return false;
-    const el = mediaEl(c.mediaId);
+    const el = clipEl(s.cells ? s.cells[i].id : s.id, c.mediaId, c.clip);
     if (!el || el instanceof HTMLCanvasElement) return true;
     return el instanceof HTMLVideoElement ? !el.paused || el.seeking || el.readyState < 2 : !el.complete;
   });

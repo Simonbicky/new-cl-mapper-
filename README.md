@@ -35,6 +35,7 @@ Phone-first projection mapping app for Simon Byrne's Minor Project (DkIT, MA Cre
 - **Stop** (Live, keyboard S, phone remote) fades to black and goes back to the start of the cues; **Hold** (H) pauses a timed cue and keeps its look. A timed cue can also end in a stop by itself.
 - **3D scene**: projectors throw your live Map (or media, or a test grid) onto whatever they point at, with the NEC's picture size and brightness. Choose the place, the room light and haze, show real sizes, stand in the crowd, and save a picture.
 - **Ghost in 3D**: the ghost only shows through the glass, labels give each part's size, and the floor shows where people can stand. The viewer's view has a room light control.
+- **Clip** (Map → Media, for a video): where it starts and ends, its speed, and how late it runs, for each shape. **Spread them out** staggers every shape showing the same video.
 - **No internet needed**: the app saves itself on the device the first time it opens (Shows shows when it is done), with the built-in clips. The live camera cut-out is a separate 14 MB download there. On an iPhone, open it once from the Home Screen icon while online. The phone remote still needs internet.
 - **MIDI** (Live, in Chrome or Edge on a computer): program 1 plays cue 1, and so on. Or teach any note, program or control to do GO, Back, Stop, Hold, Blackout, a cue or a scene.
 - **Scenes** (Live): save the cue list as a scene, kept apart from the cues you are working on. Play a scene from there or from the phone remote, or open it to change it.

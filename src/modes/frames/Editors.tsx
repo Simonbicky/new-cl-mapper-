@@ -1,5 +1,6 @@
 // Pickers and editors used by the Frames panel: shapes, window layouts, what a shape shows, and masks.
 import { useState } from "react";
+import { ClipEditor } from "../../media/ClipEditor";
 import { MediaPicker } from "../../media/MediaPicker";
 import { Btn, Row, Seg, Slider, Toggle } from "../../shell/ui";
 import type { ColourFill, Content, Effect, EffectId, Mask, ShapeId } from "../../store/session";
@@ -142,10 +143,11 @@ export function ContentEditor({ content, onChange, advanced, props }: { content:
       <Seg value={content.kind} onChange={(kind) => set({ kind, colour: content.colour ?? defaultColour(), effects: content.effects ?? [] })}
         options={[{ id: "media", label: "Media" }, { id: "colour", label: "Colour" }, { id: "effects", label: "Effects" }, { id: "none", label: "Off" }]} />
       {content.kind === "media" && <>
-        <MediaPicker value={content.mediaId} onPick={(id) => set({ mediaId: id })} toast={props.toast} />
+        <MediaPicker value={content.mediaId} onPick={(id) => set({ mediaId: id, clip: id === content.mediaId ? content.clip : undefined })} toast={props.toast} />
         <Row label="Fit" tip="Fit shows the whole picture (may leave black bars). Fill covers the shape and trims the edges. Stretch squashes it to the shape.">
           <Seg value={content.fit ?? "fill"} onChange={(v) => set({ fit: v })} options={[{ id: "fit", label: "Fit" }, { id: "fill", label: "Fill" }, { id: "stretch", label: "Stretch" }]} />
         </Row>
+        {content.mediaId && <ClipEditor id={content.mediaId} clip={content.clip} onChange={(clip) => set({ clip })} />}
       </>}
       {content.kind === "colour" && <ColourEditor c={content.colour ?? defaultColour()} onChange={(colour) => set({ colour })} advanced={advanced} />}
       {content.kind === "effects" && <EffectsEditor effects={content.effects ?? []} onChange={(effects) => set({ effects })} advanced={advanced} props={props} />}

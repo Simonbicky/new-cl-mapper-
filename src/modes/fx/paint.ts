@@ -1,3 +1,5 @@
+import { clipOf, clipVideo } from "../../media/clip";
+import type { ClipSet } from "../../store/session";
 import { MORE, type MoreId } from "./moreFx";
 import { paintText } from "./textFx";
 // Draws one effect inside a shape. Shared by the FX tab and the Frames tab.
@@ -41,6 +43,17 @@ export function mediaEl(id: string): HTMLVideoElement | HTMLImageElement | HTMLC
     } else { const im = new Image(); im.onerror = () => trouble(id, "unreadable"); im.src = url; mediaEls.set(id, im); }
   });
   return null;
+}
+
+/** The same, for a shape with clip settings of its own. owner: the shape's or window's id. */
+const clipUrls = new Map<string, string | null>();
+export function clipEl(owner: string, id: string, clip?: ClipSet) {
+  const c = clipOf(clip);
+  if (!c || id === LIVE_ID || isAway()) return mediaEl(id);
+  const url = clipUrls.get(id);
+  if (url) return clipVideo(owner, id, url, c, (i) => { const v = mediaEls.get(i); return v instanceof HTMLVideoElement ? v : null; }, () => trouble(id, "unreadable"));
+  if (url === undefined) { clipUrls.set(id, null); mediaInfo(id).then((m) => { if (!m) trouble(id, "missing"); else clipUrls.set(id, m.kind === "video" ? m.url : ""); }); }
+  return url === "" ? mediaEl(id) : null; // "" is a photo: nothing to trim
 }
 
 type Box = { x: number; y: number; w: number; h: number };

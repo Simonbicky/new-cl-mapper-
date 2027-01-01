@@ -1,3 +1,4 @@
+import { SpreadButton } from "./SpreadButton";
 import { useEffect, useState } from "react";
 import { Btn, Group, NumberIn, Row, Seg, Slider, Toggle } from "../../shell/ui";
 import type { Cell, Content, FramesState, Quad, Surface, SurfaceKind } from "../../store/session";
@@ -104,6 +105,7 @@ export function FramesPanel(props: ModeProps) {
             {target ? <ContentEditor content={target.content} onChange={target.set} advanced={advanced} props={props} />
               : <p className="note">Tap a window on the stage, or pick one above, to choose what it shows.</p>}
             {target?.content.kind === "media" && target.content.mediaId && <Toggle label="See through the black" tip="Hides the black around a ghost, so it stands on whatever is behind it: a backdrop or another shape. Leave it off when projecting onto a real frame." value={sel.blend === "screen"} onChange={(v) => patch({ blend: v ? "screen" : "normal" })} />}
+            {target?.content.kind === "media" && target.content.mediaId && <SpreadButton f={f} content={target.content} onChange={(surfaces) => { set({ surfaces }); toast("Spread out. Each shape now runs behind the one to its left."); }} />}
             {target && f.surfaces.length > 1 && (
               <div className="btns"><Btn onClick={() => {
                 const c = JSON.parse(JSON.stringify(target.content)) as Content;

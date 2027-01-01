@@ -1,7 +1,7 @@
 // Draws a whole surface (shape, windows, colours, media, effects, masks) into a flat 2D canvas.
 // WarpSurface then bends it onto the shape's outline.
 import type { Content, ShapeId, Surface } from "../../store/session";
-import { mediaEl, paint } from "../fx/paint";
+import { clipEl, paint } from "../fx/paint";
 import { defaultColour } from "./Content";
 import { surfaceContent } from "./layouts";
 import { maskImage } from "./masks";
@@ -29,7 +29,7 @@ function colourFill(ctx: Ctx, c: NonNullable<Content["colour"]>, w: number, h: n
   g.addColorStop(0, c.a); g.addColorStop(1, c.b); return g;
 }
 
-function drawContent(ctx: Ctx, c: Content, shape: ShapeId | "frame", x: number, y: number, w: number, h: number, beat: number, index: number, level: number, bands: number[], editing: boolean, outline?: Pt[]) {
+function drawContent(ctx: Ctx, owner: string, c: Content, shape: ShapeId | "frame", x: number, y: number, w: number, h: number, beat: number, index: number, level: number, bands: number[], editing: boolean, outline?: Pt[]) {
   ctx.save();
   ctx.translate(x, y);
   shapePath(ctx, shape, w, h, outline);
@@ -44,7 +44,7 @@ function drawContent(ctx: Ctx, c: Content, shape: ShapeId | "frame", x: number, 
     ctx.drawImage(layer, 0, 0, w, h);
   }
   else if (c.kind === "media" && c.mediaId) {
-    const el = mediaEl(c.mediaId);
+    const el = clipEl(owner, c.mediaId, c.clip);
     const iw = !el ? 0 : "videoWidth" in el ? el.videoWidth : "naturalWidth" in el ? el.naturalWidth : el.width;
     const ih = !el ? 0 : "videoHeight" in el ? el.videoHeight : "naturalHeight" in el ? el.naturalHeight : el.height;
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h);
@@ -87,14 +87,14 @@ export function paintSurface(ctx: Ctx, s: Surface, w: number, h: number, beat: n
     ctx.fillStyle = "#fff"; ctx.font = `700 ${Math.max(14, h / 10)}px system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(s.name, w / 2, h / 2);
   } else if (s.cells) {
     if (s.mat !== "none") { ctx.save(); shapePath(ctx, s.kind, w, h, s.outline); ctx.clip("evenodd"); ctx.fillStyle = s.mat ?? "#111"; ctx.fillRect(0, 0, w, h); ctx.restore(); }
-    s.cells.forEach((c, i) => drawContent(ctx, c.content, c.shape, c.x * w, c.y * h, c.w * w, c.h * h, beat, i, level, bands, editing));
+    s.cells.forEach((c, i) => drawContent(ctx, c.id, c.content, c.shape, c.x * w, c.y * h, c.w * w, c.h * h, beat, i, level, bands, editing));
   } else if (s.kind === "frame") {
     const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, "#3b2f25"); g.addColorStop(1, "#1c1611");
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-    drawContent(ctx, surfaceContent(s), "rect", w * 0.06, h * 0.06, w * 0.88, h * 0.88, beat, 0, level, bands, editing);
+    drawContent(ctx, s.id, surfaceContent(s), "rect", w * 0.06, h * 0.06, w * 0.88, h * 0.88, beat, 0, level, bands, editing);
     ctx.globalCompositeOperation = "destination-over"; ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h); ctx.globalCompositeOperation = "source-over";
   } else {
-    drawContent(ctx, surfaceContent(s), s.kind, 0, 0, w, h, beat, 0, level, bands, editing, s.outline);
+    drawContent(ctx, s.id, surfaceContent(s), s.kind, 0, 0, w, h, beat, 0, level, bands, editing, s.outline);
     // solid black behind the content, inside the shape only
     ctx.save(); shapePath(ctx, s.kind, w, h, s.outline); ctx.globalCompositeOperation = "destination-over"; ctx.fillStyle = "#000"; ctx.fill("evenodd"); ctx.restore();
   }
