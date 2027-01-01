@@ -1,3 +1,4 @@
+import { canvasFont } from "./fonts";
 // Draws one effect inside a shape. Shared by the FX tab and the Frames tab.
 import type { Effect, Pt } from "../../store/session";
 import { compositeFor, effectAlpha } from "./effects";
@@ -245,7 +246,7 @@ export function paint(ctx: CanvasRenderingContext2D, s: { points: Pt[] }, e: Eff
     }
   } else if (e.id === "text") {
     const size = Math.max(14, Math.min(b.h * 0.34, b.w * 0.16));
-    ctx.font = `800 ${size}px -apple-system, system-ui, sans-serif`;
+    ctx.font = canvasFont(e.font, size);
     ctx.textBaseline = "middle";
     const tw = ctx.measureText(e.text || "").width;
     const t = (beat * e.speed * 0.25) % 1;

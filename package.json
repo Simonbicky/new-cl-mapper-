@@ -8,6 +8,15 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource/abril-fatface": "^6.0.0",
+    "@fontsource/bebas-neue": "^6.0.1",
+    "@fontsource/caveat": "^6.0.2",
+    "@fontsource/cinzel": "^6.0.1",
+    "@fontsource/creepster": "^6.0.0",
+    "@fontsource/great-vibes": "^6.0.3",
+    "@fontsource/monoton": "^6.0.0",
+    "@fontsource/special-elite": "^6.0.0",
+    "@fontsource/unifrakturcook": "^6.0.0",
     "@mediapipe/tasks-vision": "^1.5.0",
     "peerjs": "^1.5.5",
     "react": "^19.3.1",

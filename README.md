@@ -30,6 +30,7 @@ Phone-first projection mapping app for Simon Byrne's Minor Project (DkIT, MA Cre
 - **Resize a whole shape**: drag the ⤢ button above it, pinch with two fingers, or use Smaller and Bigger in Warp. **More → Size · Everything** resizes every shape together.
 - **Try effects quickly**: once a shape has an effect, the ▲ ▼ arrows above the toolbar step through the rest, keeping its colour and settings.
 - **Camera backdrop** (Map → Backdrop → Camera): the laptop webcam or phone camera, live behind your shapes. Off in Perform unless **Show in Perform** is on.
+- **Text** effect: pick from ten fonts. Nine come with the app, so they look the same on every device; Modern uses the device's own font.
 - **Loop**: per video, plus **Loop all videos** (Map → Show, or Live → Output). With loop off a video holds its last frame.
 
 ## Built-in ghosts

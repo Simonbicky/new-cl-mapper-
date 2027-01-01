@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { OutputApp } from "./live/OutputApp";
 import { RemoteApp } from "./live/RemoteApp";
+import "./modes/fx/fonts.css";
 import "./shell/tokens.css";
 
 // #output = projector window on the same device; #remote=CODE = remote control phone

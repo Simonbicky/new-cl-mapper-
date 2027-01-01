@@ -5,6 +5,7 @@ import { uid, type Effect, type EffectId, type FxShape, type FxState } from "../
 import type { ModeProps } from "../types";
 import { EFFECTS, LOOKS, livebandPreset, makeEffect } from "./effects";
 import { micOn, onMic, startMic, stopMic } from "./audio";
+import { fontOf, FONTS } from "./fonts";
 import { tap } from "./tempo";
 
 export function MicButton({ toast }: { toast: (m: string) => void }) {
@@ -43,6 +44,13 @@ export function EffectRow({ e, i, n, advanced, toast, onChange, onRemove, onMove
       </div>
       {e.id === "media" && <MediaPicker value={e.mediaId} onPick={(id) => onChange({ mediaId: id })} toast={toast} />}
       {e.id === "text" && <Row label="Text"><input className="name-in" value={e.text ?? ""} onChange={(ev) => onChange({ text: ev.target.value })} /></Row>}
+      {e.id === "text" && <>
+        <div className="grid-label">Font</div>
+        <div className="font-grid" role="radiogroup" aria-label="Font">
+          {FONTS.map((f) => <button key={f.id} role="radio" aria-checked={fontOf(e.font).id === f.id} className={`font-chip ${fontOf(e.font).id === f.id ? "on" : ""}`} onClick={() => onChange({ font: f.id })}>
+            <span style={{ fontFamily: f.family, fontWeight: f.weight, fontSize: 20 * f.size }}>{e.text?.trim().slice(0, 24) || "Your words"}</span><small>{f.label}</small></button>)}
+        </div>
+      </>}
       <Slider label="Strength" tip="How strong this effect is." value={e.intensity} min={0} max={1} onChange={(v) => onChange({ intensity: v })} format={(v) => `${Math.round(v * 100)}%`} />
       <Toggle tip="Follows the band's volume through the phone mic. Tap Listen first." label="Reacts to sound" value={!!e.react} onChange={(v) => onChange({ react: v })} />
       {advanced && <Row label="Mix" tip="How this effect blends with the ones under it. Add and Screen brighten, Multiply darkens, Normal covers."><Seg value={e.blend ?? "screen"} onChange={(v) => onChange({ blend: v })} options={[{ id: "screen", label: "Screen" }, { id: "add", label: "Add" }, { id: "multiply", label: "Multiply" }, { id: "normal", label: "Normal" }]} /></Row>}

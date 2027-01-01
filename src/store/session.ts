@@ -80,7 +80,8 @@ export type EffectId = "wash" | "strobe" | "pulse" | "chase" | "sweep" | "sparkl
   | "plasma" | "tunnel" | "spiral" | "stripes" | "checker" | "starfield" | "snow" | "rain" | "smoke" | "bubbles"
   | "spotlight" | "outline" | "lightning" | "breathe" | "confetti" | "ripple";
 export type Blend = "screen" | "add" | "multiply" | "normal";
-export type Effect = { id: EffectId; color: string; speed: number; intensity: number; text?: string; blend?: Blend; react?: boolean; mediaId?: string };
+export type FontId = "modern" | "poster" | "elegant" | "classic" | "script" | "hand" | "type" | "neon" | "spooky" | "gothic";
+export type Effect = { id: EffectId; color: string; speed: number; intensity: number; text?: string; font?: FontId; blend?: Blend; react?: boolean; mediaId?: string };
 export type FxShape = { id: string; points: Pt[]; effects: Effect[] };
 export type FxState = { backdropId?: string; bpm: number; shapes: FxShape[]; sel?: string; tool?: "select" | "draw" | "rect"; draft?: Pt[] };
 
