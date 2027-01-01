@@ -21,6 +21,6 @@ function offline(): Plugin {
 }
 
 export default defineConfig({
-  base: "/new-cl-mapper-/",
+  base: "/tree-frames-demo/",
   plugins: [react(), offline()],
 });

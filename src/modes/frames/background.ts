@@ -9,7 +9,7 @@ export const BG_SCENES = [
   { id: "threeFrames", label: "Three Frames room" },
 ] as const;
 
-export const loadSavedScenes = (): SavedScene[] => { try { return JSON.parse(localStorage.getItem("tf-scene-presets") || "[]"); } catch { return []; } };
+export const loadSavedScenes = (): SavedScene[] => { try { return JSON.parse(localStorage.getItem("tfdemo-scene-presets") || "[]"); } catch { return []; } };
 
 /** The 3D scene to draw behind the Map: the Scene tab's own build, a preset, or a saved scene ("saved:<name>"). */
 export function resolveBgScene(id: string, s: Session, saved: SavedScene[]): SceneState {

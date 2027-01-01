@@ -14,7 +14,7 @@ let onFirst: (() => void) | null = null;
 export const whenFirstSaved = (f: () => void) => { onFirst = f; };
 function ready() {
   set({ state: "ready" });
-  try { if (!localStorage.getItem("tf-offline")) { localStorage.setItem("tf-offline", "1"); onFirst?.(); } } catch { /* private window */ }
+  try { if (!localStorage.getItem("tfdemo-offline")) { localStorage.setItem("tfdemo-offline", "1"); onFirst?.(); } } catch { /* private window */ }
 }
 
 export async function startOffline() {
@@ -31,7 +31,7 @@ export async function startOffline() {
     watch(reg.installing); reg.addEventListener("updatefound", () => watch(reg.installing));
     navigator.serviceWorker.ready.then(ready);
     navigator.storage?.persist?.().catch(() => {}); // ask the browser not to clear shows and videos when space is short
-    const c = await caches.open("tf-extras");
+    const c = await caches.open("tfdemo-extras");
     if ((await Promise.all(EXTRAS.map((f) => c.match(WASM + f)))).every(Boolean)) set({ cutout: "yes" });
   } catch { set({ state: now.state === "ready" ? "ready" : "problem" }); }
 }
@@ -42,7 +42,7 @@ export async function retryOffline() { set({ state: "saving", done: 0 }); await 
 export async function saveCutout() {
   set({ cutout: "saving" });
   try {
-    const c = await caches.open("tf-extras");
+    const c = await caches.open("tfdemo-extras");
     for (const f of EXTRAS) if (!(await c.match(WASM + f))) { const r = await fetch(WASM + f); if (!r.ok) throw new Error(); await c.put(WASM + f, r); }
     set({ cutout: "yes" });
   } catch { set({ cutout: "problem" }); }

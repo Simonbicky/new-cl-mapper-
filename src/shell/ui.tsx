@@ -2,8 +2,8 @@ import { useState, useSyncExternalStore, type ReactNode } from "react";
 
 // Tips: a small ⓘ beside a setting explains it. Can be hidden from the Shows tab once you know the app.
 const tipSubs = new Set<() => void>();
-export const tipsOn = () => localStorage.getItem("tf-tips") !== "0";
-export const setTipsOn = (on: boolean) => { localStorage.setItem("tf-tips", on ? "1" : "0"); tipSubs.forEach((f) => f()); };
+export const tipsOn = () => localStorage.getItem("tfdemo-tips") !== "0";
+export const setTipsOn = (on: boolean) => { localStorage.setItem("tfdemo-tips", on ? "1" : "0"); tipSubs.forEach((f) => f()); };
 const useTips = () => useSyncExternalStore((f) => { tipSubs.add(f); return () => { tipSubs.delete(f); }; }, tipsOn);
 
 export function Tip({ text }: { text?: string }) {

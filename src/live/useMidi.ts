@@ -7,14 +7,14 @@ export type MidiState = { state: "off" | "asking" | "on" | "unsupported" | "bloc
 const can = () => typeof navigator !== "undefined" && "requestMIDIAccess" in navigator;
 
 export function useMidi(cur: { current: Session | null }, update: (p: Partial<Session>) => void, run: (d: MidiDo) => void) {
-  const [on, setOnState] = useState(() => localStorage.getItem("tf-midi") === "1");
+  const [on, setOnState] = useState(() => localStorage.getItem("tfdemo-midi") === "1");
   const [status, setStatus] = useState<MidiState>({ state: can() ? "off" : "unsupported", inputs: [] });
   const [last, setLast] = useState<{ text: string; did: MidiDo | null; taught?: boolean; n: number } | null>(null);
   const [learning, setLearning] = useState<MidiDo | null>(null);
   const learn = useRef(learning); learn.current = learning;
   const act = useRef(run); act.current = run;
   const up = useRef(update); up.current = update;
-  const setOn = (v: boolean) => { localStorage.setItem("tf-midi", v ? "1" : "0"); setOnState(v); if (!v) setLearning(null); };
+  const setOn = (v: boolean) => { localStorage.setItem("tfdemo-midi", v ? "1" : "0"); setOnState(v); if (!v) setLearning(null); };
 
   const got = useCallback((m: MidiMsg) => {
     const s = cur.current; if (!s) return;

@@ -54,7 +54,7 @@ export function usePerform() {
   return { on, awake, enter, exit };
 }
 
-const KEY = "tf-exit-fade";
+const KEY = "tfdemo-exit-fade";
 /** Hide the Exit button completely when idle (for a phone mirrored to the projector). Any touch brings it back. */
 export const exitFades = () => localStorage.getItem(KEY) === "1";
 export const setExitFades = (v: boolean) => localStorage.setItem(KEY, v ? "1" : "0");

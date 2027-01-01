@@ -10,7 +10,7 @@ import { readability } from "../../three/optics";
 import { metres } from "../../three/metres";
 
 type Saved = { name: string; scene: SceneState };
-const loadSaved = (): Saved[] => { try { return JSON.parse(localStorage.getItem("tf-scene-presets") || "[]"); } catch { return []; } };
+const loadSaved = (): Saved[] => { try { return JSON.parse(localStorage.getItem("tfdemo-scene-presets") || "[]"); } catch { return []; } };
 
 export function ScenePanel({ session, update, advanced, toast }: ModeProps) {
   const sc = session.scene;
@@ -88,7 +88,7 @@ export function ScenePanel({ session, update, advanced, toast }: ModeProps) {
         <div className="btns"><Btn onClick={() => {
           const name = prompt("Name this scene", "My stage"); if (!name) return;
           const next = [...saved.filter((s) => s.name !== name), { name, scene: { ...sc, sel: undefined, add: undefined } }];
-          localStorage.setItem("tf-scene-presets", JSON.stringify(next)); setSaved(next); toast(`Saved “${name}”`);
+          localStorage.setItem("tfdemo-scene-presets", JSON.stringify(next)); setSaved(next); toast(`Saved “${name}”`);
         }}>Save as my scene</Btn></div>
       </Group>
     </>

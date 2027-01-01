@@ -1,6 +1,6 @@
 {
-  "name": "Tree Frames",
-  "short_name": "Tree Frames",
+  "name": "Tree Frames Demo",
+  "short_name": "TF Demo",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -6,7 +6,7 @@ export const LIVE_ID = "live";
 export type LiveSettings = { facing: "user" | "environment"; look: keyof typeof LOOKS; mirror: boolean; autoFrame: boolean };
 type Status = "off" | "starting" | "on" | "error";
 
-const KEY = "tf-live";
+const KEY = "tfdemo-live";
 const loadSettings = (): LiveSettings => { try { return { facing: "user", look: "cold", mirror: true, autoFrame: true, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return { facing: "user", look: "cold", mirror: true, autoFrame: true }; } };
 
 // One shared live feed: every frame, surface or 3D screen showing "Live camera" copies from this canvas.

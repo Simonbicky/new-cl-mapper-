@@ -23,7 +23,7 @@ export const useProjector = () => useSyncExternalStore((f) => { listeners.add(f)
 /** Opens the window (must be straight from a tap), then moves it to the other screen where the browser allows. */
 export async function openProjector(): Promise<string> {
   const extended = (screen as Screenish).isExtended;
-  win = window.open(`${location.pathname}#output`, "tf-output", "popup,width=1024,height=640");
+  win = window.open(`${location.pathname}#output`, "tfdemo-output", "popup,width=1024,height=640");
   if (!win) return "The browser blocked the new window. Allow pop-ups for this site, then try again.";
   win.focus();
   let moved = false;

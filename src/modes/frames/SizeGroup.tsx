@@ -4,7 +4,7 @@ import type { Surface } from "../../store/session";
 import { FRAME_SIZES, fromCm, realFrames, resizeReal, toCm, type Arrange, type Unit } from "./sizing";
 import { currentWall, loadWall, saveWall, wallFromLines, type Wall } from "./wall";
 
-const loadUnit = (): Unit => (localStorage.getItem("tf-unit") === "cm" ? "cm" : "in");
+const loadUnit = (): Unit => (localStorage.getItem("tfdemo-unit") === "cm" ? "cm" : "in");
 const near = (a: number, b: number) => Math.abs(a - b) < 0.02;
 
 let lastSize = { w: 10.16, h: 15.24 }; // kept while you go off to measure
@@ -12,7 +12,7 @@ let lastSize = { w: 10.16, h: 15.24 }; // kept while you go off to measure
 function useSize(w0 = lastSize.w, h0 = lastSize.h) {
   const [unit, setU] = useState<Unit>(loadUnit);
   const [size, setSize] = useState({ w: w0, h: h0 }); // cm
-  return { unit, size, setSize, setUnit: (u: Unit) => { localStorage.setItem("tf-unit", u); setU(u); } };
+  return { unit, size, setSize, setUnit: (u: Unit) => { localStorage.setItem("tfdemo-unit", u); setU(u); } };
 }
 
 /** Pick a common frame size or type your own, portrait or landscape. */
@@ -98,7 +98,7 @@ export function MeasureGroup({ surfaces, onSave, onCancel }: { surfaces: Surface
   return (
     <Group title="Measure my projection">
       <p className="note">Measure both lines on the wall with a tape, from end mark to end mark.</p>
-      <Row label="Units"><Seg value={unit} onChange={(u: Unit) => { localStorage.setItem("tf-unit", u); setUnit(u); }} options={[{ id: "in", label: "Inches" }, { id: "cm", label: "cm" }]} /></Row>
+      <Row label="Units"><Seg value={unit} onChange={(u: Unit) => { localStorage.setItem("tfdemo-unit", u); setUnit(u); }} options={[{ id: "in", label: "Inches" }, { id: "cm", label: "cm" }]} /></Row>
       {line("Line A", a, setA)}
       {line("Line B", b, setB)}
       {odd && <p className="warn">Those two don't match the shape of this screen. Check the numbers and units. It's fine if the projector shows a separate output window.</p>}

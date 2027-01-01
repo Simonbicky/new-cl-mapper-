@@ -34,7 +34,7 @@ export function App() {
   const { session, update, replace, startBlank, undo, redo, canUndo, canRedo } = useSession(seed, toast);
   const [snap, setSnap] = useState<Snap>("hidden");
   const [tab, setTab] = useState<ModeId | "show" | "live">("frames");
-  const [advanced, setAdvanced] = useState(() => localStorage.getItem("tf-advanced") === "1");
+  const [advanced, setAdvanced] = useState(() => localStorage.getItem("tfdemo-advanced") === "1");
   const [focusRight, setFocusRight] = useState(false);
   const [tool, setTool] = useState<ToolId | null>(null);
   const [barHidden, setBarHidden] = useState(false);
@@ -47,7 +47,7 @@ export function App() {
   useEffect(() => whenFirstSaved(() => toast("Saved on this device. It now opens with no internet.")), [toast]);
 
   useEffect(() => { if (session) setTab((t) => (t === "show" || t === "live" ? t : session.mode)); }, [session?.mode]);
-  useEffect(() => { localStorage.setItem("tf-advanced", advanced ? "1" : "0"); }, [advanced]);
+  useEffect(() => { localStorage.setItem("tfdemo-advanced", advanced ? "1" : "0"); }, [advanced]);
   useEffect(() => { window.addEventListener("pointerdown", playEverything); return () => window.removeEventListener("pointerdown", playEverything); }, []);
 
   // the measuring lines must never end up in a show

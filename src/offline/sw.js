@@ -1,12 +1,12 @@
 // Keeps the whole app on the device so a show runs with no internet.
 // The build (vite.config.ts) fills in FILES: [address, fingerprint] for everything the app is made of.
 const FILES = /*FILES*/[];
-const NAME = "tf-app-" + /*VERSION*/"dev", EXTRAS = "tf-extras";
+const NAME = "tfdemo-app-" + /*VERSION*/"dev", EXTRAS = "tfdemo-extras";
 const EXTRA_HOST = "https://cdn.jsdelivr.net/npm/@mediapipe/";
 const full = (p) => new URL(p, self.registration.scope).href;
 const key = (p, print) => full(p) + "?print=" + print;
 const prints = new Map(FILES.map(([p, h]) => [full(p), h]));
-const appCaches = async () => (await caches.keys()).filter((k) => k.startsWith("tf-app-"));
+const appCaches = async () => (await caches.keys()).filter((k) => k.startsWith("tfdemo-app-"));
 
 async function tell(m) { for (const c of await self.clients.matchAll({ includeUncontrolled: true })) c.postMessage(m); }
 

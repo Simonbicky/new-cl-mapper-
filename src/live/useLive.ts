@@ -119,8 +119,8 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   useEffect(() => listen((m) => { if (m.type === "hello" && cur.current) post({ type: "session", session: cur.current }); }), []);
 
   // phone remote
-  const [remoteOn, setRemoteOn] = useState(() => localStorage.getItem("tf-remote") === "1");
-  const [code, setCode] = useState(() => localStorage.getItem("tf-remote-code") || newCode());
+  const [remoteOn, setRemoteOn] = useState(() => localStorage.getItem("tfdemo-remote") === "1");
+  const [code, setCode] = useState(() => localStorage.getItem("tfdemo-remote-code") || newCode());
   const [status, setStatus] = useState<HostStatus>({ state: "starting", remotes: 0 });
   const host = useRef<ReturnType<typeof startHost> | null>(null);
   const performRef = useRef(perform); performRef.current = perform;
@@ -135,7 +135,7 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
       host.current?.tell({ kind: "edit", edits: editsOf(s), aspect: stageAspect(), seen: seen.current, canUndo: historyRef.current.canUndo, canRedo: historyRef.current.canRedo });
     }, 40);
   }, []);
-  useEffect(() => { localStorage.setItem("tf-remote", remoteOn ? "1" : "0"); localStorage.setItem("tf-remote-code", code); }, [remoteOn, code]);
+  useEffect(() => { localStorage.setItem("tfdemo-remote", remoteOn ? "1" : "0"); localStorage.setItem("tfdemo-remote-code", code); }, [remoteOn, code]);
   useEffect(() => {
     if (!remoteOn) return;
     const onCmd = (c: RemoteCmd) => {

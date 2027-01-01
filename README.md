@@ -1,8 +1,10 @@
-# Tree Frames
+# Tree Frames: demo copy
+
+A separate copy for recording the college demo, made on 1 January 2027 from [the main app](https://github.com/Simonbicky/new-cl-mapper-). Changes here do not affect the main app, and it keeps its own shows, videos and settings. To bring a show across: main app, Shows, export; then import it here.
 
 Phone-first projection mapping app for Simon Byrne's Minor Project (DkIT, MA Creative Practice).
 
-**Open it:** https://simonbicky.github.io/new-cl-mapper-/
+**Open it:** https://simonbicky.github.io/tree-frames-demo/
 
 **On iPhone:** open the link in Safari → Share → **Add to Home Screen**. Open it from the Home Screen icon for a full-screen stage with no browser bars.
 

@@ -7,7 +7,7 @@ export type BusMsg = { type: "session"; session: Session } | { type: "fade"; ms:
   | { type: "alive"; aspect?: number } | { type: "bye" } | { type: "close" }
   /** What the mic hears, as only the editing window has it. */
   | { type: "sound"; on: boolean; level: number; bands: number[] };
-const ch: BroadcastChannel | null = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("tree-frames") : null;
+const ch: BroadcastChannel | null = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("tree-frames-demo") : null;
 const local = new Set<(m: BusMsg) => void>();
 
 export function send(m: BusMsg) { ch?.postMessage(m); local.forEach((f) => f(m)); }

@@ -11,7 +11,7 @@ let dbp: Promise<IDBDatabase> | null = null;
 let dbh: IDBDatabase | null = null; // kept so a save on app close can start without waiting
 function db(): Promise<IDBDatabase> {
   return (dbp ??= new Promise((res, rej) => {
-    const r = indexedDB.open("tree-frames", 1);
+    const r = indexedDB.open("tree-frames-demo", 1);
     r.onupgradeneeded = () => {
       r.result.createObjectStore("media", { keyPath: "id" });
       r.result.createObjectStore("sessions", { keyPath: "id" });

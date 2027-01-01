@@ -4,7 +4,7 @@ export type Cam = { id: string; name: string };
 export type Facing = "user" | "environment";
 /** A phone or tablet, with a front and a back camera. */
 export const isPhone = () => typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
-const KEY = "tf-webcam"; // which camera, and mirroring, belong to this device rather than to a show
+const KEY = "tfdemo-webcam"; // which camera, and mirroring, belong to this device rather than to a show
 const load = (): { pick?: string; facing?: Facing; mirror: boolean } => { try { return { mirror: false, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return { mirror: false }; } };
 
 type Cams = { status: Status; message: string; stream: MediaStream | null; cams: Cam[]; mirror: boolean;

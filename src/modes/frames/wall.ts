@@ -9,7 +9,7 @@ export const wallFromLines = (a: number, b: number, W: number, H: number): Wall 
 /** Still good for this screen? Turning the phone or resizing the window changes what the projector shows. */
 export const wallFits = (w: Wall, W: number, H: number) => Math.abs(w.aspect / (W / H) - 1) < 0.03;
 
-const KEY = "tf-wall";
+const KEY = "tfdemo-wall";
 export const saveWall = (w: Wall) => { try { localStorage.setItem(KEY, JSON.stringify(w)); } catch { /* storage full or off: measure again next time */ } };
 export function loadWall(): Wall | undefined {
   try { const w = JSON.parse(localStorage.getItem(KEY) || "null"); return w?.across > 0 && w?.down > 0 && w?.aspect > 0 ? w : undefined; } catch { return undefined; }
