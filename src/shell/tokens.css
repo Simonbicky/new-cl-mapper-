@@ -493,3 +493,15 @@ button.cue-num { width: 40px; height: 40px; background: var(--accent); color: va
 .note a { color: var(--accent); }
 .thumb-bad { display: grid; place-items: center; text-align: center; font-size: 12px; line-height: 1.3; color: var(--danger); padding-bottom: 18px; }
 .toast { z-index: 70; }
+
+/* editing from the phone remote */
+.remote-edit { position: fixed; inset: 0; background: #16181d; }
+.remote-stage { position: fixed; transform: translate(0, 0); outline: 1px solid #4a505c; transition: top 0.25s, left 0.25s, width 0.25s, height 0.25s; }
+.remote-stage .stage { overflow: visible; }
+.remote-stage .view-tag { top: 6px; max-width: 96%; white-space: normal; }
+.remote-stage .stage-loupe { top: calc(100% + 10px); }
+.remote-dark { position: fixed; left: 0; right: 0; top: calc(112px + var(--safe-t)); margin: 0; text-align: center; font-size: 13px; color: var(--accent); pointer-events: none; }
+.edit-wall { height: auto; min-height: 60px; padding: 10px 14px; text-align: left; white-space: normal; font-size: 16px; border-color: var(--accent); }
+.edit-wall small { display: block; margin-top: 2px; font-weight: 400; font-size: 13px; color: var(--muted); }
+@media (max-height: 500px) { .remote-stage .stage-loupe { top: 0; } .remote-stage .stage-loupe.left { left: -130px; } .remote-stage .stage-loupe.right { right: -130px; } }
+.remote-app .stop-btn { height: 120px; }

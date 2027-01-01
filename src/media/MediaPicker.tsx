@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { addMedia, deleteMedia, listMedia, mediaInfo, mediaUrl, MediaTooBig, setGhost, type MediaInfo } from "../store/db";
+import { addMedia, deleteMedia, isAway, listMedia, mediaInfo, mediaUrl, onAway, MediaTooBig, setGhost, type MediaInfo } from "../store/db";
 import { builtIns, isBackground, isBuiltIn } from "./library";
 import { CantOpen, readable } from "./readable";
 import { trackVideo } from "./loop";
@@ -16,7 +16,7 @@ export function useLibrary() {
   const [items, setItems] = useState<MediaInfo[]>([]);
   const [loaded, setLoaded] = useState(false);
   const refresh = () => Promise.all([builtIns(), listMedia().catch(() => [])]).then(([a, b]) => { setItems([...a, ...b]); setLoaded(true); });
-  useEffect(() => { refresh(); }, []);
+  useEffect(() => { refresh(); return onAway(refresh); }, []);
   return { items, loaded, refresh };
 }
 
@@ -26,7 +26,7 @@ function Thumb({ m }: { m: MediaInfo }) {
   useEffect(() => { mediaUrl(m.id).then(setUrl); }, [m.id]);
   if (!url) return <div className="thumb-img" />;
   if (bad) return <div className="thumb-img thumb-bad">Can't open<br />here</div>;
-  return m.kind === "video"
+  return m.kind === "video" && !(isAway() && !isBuiltIn(m.id))
     ? <video className="thumb-img" src={url + "#t=0.5"} muted playsInline preload="metadata" onError={() => setBad(true)} />
     : <img className="thumb-img" src={url} alt="" onError={() => setBad(true)} />;
 }
@@ -97,7 +97,7 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", ghostsO
     <div key={m.id} className={`thumb ${m.id === value ? "on" : ""}`} onClick={() => onPick(m.id)}>
       <Thumb m={m} />
       <span className="thumb-name">{m.kind === "video" ? "▶ " : ""}{m.name}</span>
-      {!isBuiltIn(m.id) && <button className="thumb-del" aria-label={`Delete ${m.name}`}
+      {!isBuiltIn(m.id) && !isAway() && <button className="thumb-del" aria-label={`Delete ${m.name}`}
         onClick={async (e) => { e.stopPropagation(); if (confirm(`Delete ${m.name} from the library?`)) { await deleteMedia(m.id); if (m.id === value) onPick(undefined); refresh(); } }}>×</button>}
     </div>
   );
@@ -113,10 +113,10 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", ghostsO
       </>}
       {backs.length > 0 && <><div className="grid-label">Backgrounds for ghosts</div><div className="media-grid">{backs.map(tile)}</div></>}
       {(accept.includes("video") || backs.length > 0) && <div className="grid-label">Your media</div>}
-      {loaded && value && value !== LIVE_ID && !selected && <p className="warn">This show uses media that isn't on this device. Photos and videos stay on the device you added them to. Upload it again here, or use Shows › Export on the other device and Import on this one.</p>}
+      {loaded && !isAway() && value && value !== LIVE_ID && !selected && <p className="warn">This show uses media that isn't on this device. Photos and videos stay on the device you added them to. Upload it again here, or use Shows › Export on the other device and Import on this one.</p>}
       <div className="media-grid">
         <button className="thumb add" onClick={() => input.current?.click()} disabled={busy}>
-          <span>{busy ? "Saving…" : "＋ Upload"}</span>
+          <span>{busy ? (isAway() ? "Sending…" : "Saving…") : "＋ Upload"}</span>
         </button>
         {accept.includes("video") && (
           <button className="thumb live" onClick={() => photo.current?.click()} disabled={!!making}>
@@ -131,10 +131,10 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", ghostsO
         {value && <button className="thumb none" onClick={() => onPick(undefined)}><span>None</span></button>}
         {own.map(tile)}
       </div>
-      {value === LIVE_ID && <LiveSettingsPanel />}
+      {value === LIVE_ID && !isAway() && <LiveSettingsPanel />}
       {selected?.kind === "video" && <LoopToggle id={selected.id} />}
-      {selected && !isBuiltIn(selected.id) && accept.includes("video") && <Toggle label="Keep in Ghosts" tip="Puts this clip on the Ghosts shelf, ready in every show on this device." value={!!selected.ghost} onChange={async (v) => { await setGhost(selected.id, v); refresh(); }} />}
-      {selected && !isBuiltIn(selected.id) && !bg && <div className="btns"><button className="btn" onClick={() => setBg({ method: "person", strength: 0.4, transparent: false })}>⬛ Black background / cut out</button></div>}
+      {selected && !isAway() && !isBuiltIn(selected.id) && accept.includes("video") && <Toggle label="Keep in Ghosts" tip="Puts this clip on the Ghosts shelf, ready in every show on this device." value={!!selected.ghost} onChange={async (v) => { await setGhost(selected.id, v); refresh(); }} />}
+      {selected && !isAway() && !isBuiltIn(selected.id) && !bg && <div className="btns"><button className="btn" onClick={() => setBg({ method: "person", strength: 0.4, transparent: false })}>⬛ Black background / cut out</button></div>}
       {selected && bg && (
         <div className="bg-tool">
           <b>Black background for "{selected.name}"</b>

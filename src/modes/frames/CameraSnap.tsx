@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { Seg } from "../../shell/ui";
 import { WebcamShot } from "../../media/WebcamShot";
 import { isPhone } from "../../media/webcam";
-import { addMedia } from "../../store/db";
+import { addMedia, isAway } from "../../store/db";
 import type { FramesState, Pt, Quad, Surface } from "../../store/session";
 import { detectFrames, grayFrom, type Gray } from "./detect";
 import { apply, homography } from "./homography";
@@ -41,7 +41,7 @@ export function CameraSnap({ f, set, toast, onClose }: { f: FramesState; set: (p
   const [gi, setGi] = useState(0);
   const [q, setQ] = useState<Quad>(START);
   const [lit, setLit] = useState<Quad>(WHOLE);
-  const [mode, setMode] = useState<"photo" | "lit">("photo");
+  const [mode, setMode] = useState<"photo" | "lit">(isAway() ? "lit" : "photo");
   const [step, setStep] = useState<"lit" | "frame">("frame");
   const [done, setDone] = useState<Quad[]>([]);
   const [drag, setDrag] = useState<{ i: number; dx: number; dy: number } | null>(null);
@@ -156,7 +156,7 @@ export function CameraSnap({ f, set, toast, onClose }: { f: FramesState; set: (p
       </div>
       {photo && <footer>
         {!done.length && <div className="snap-mode">
-          <Seg value={mode} onChange={(m) => { setMode(m); setStep(m === "lit" ? "lit" : "frame"); }} options={[{ id: "photo", label: "Match the photo" }, { id: "lit", label: "Projector is on" }]} />
+          {!isAway() && <Seg value={mode} onChange={(m) => { setMode(m); setStep(m === "lit" ? "lit" : "frame"); }} options={[{ id: "photo", label: "Match the photo" }, { id: "lit", label: "Projector is on" }]} />}
           <small>{mode === "photo" ? "The photo stays behind your shapes while you line up. Best when it's taken from beside the projector." : "More accurate: the projector's lit picture must be in the photo, on the same flat wall as the frame."}</small>
         </div>}
         {step === "lit" ? <div className="snap-btns"><button className="btn" onClick={() => setPhoto(null)}>Retake</button><button className="btn primary" disabled={!ok} onClick={() => setStep("frame")}>Next: the frame</button></div> : <>

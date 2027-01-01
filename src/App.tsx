@@ -14,6 +14,7 @@ import { ShowPanel } from "./shell/ShowPanel";
 import { ErrorBoundary } from "./shell/ErrorBoundary";
 import { playEverything } from "./media/play";
 import { useLive, outputOf } from "./live/useLive";
+import { Guides } from "./live/Guides";
 import { OutputWrap } from "./live/OutputWrap";
 import { ProjectorPanel } from "./live/ProjectorPanel";
 import { useProjector } from "./live/projector";
@@ -40,7 +41,7 @@ export function App() {
   const vh = useViewportH();
   const perform = usePerform();
   const projecting = useProjector();
-  const live = useLive(session, update, perform);
+  const live = useLive(session, update, perform, { undo, redo, canUndo, canRedo });
   useLoops(session);
 
   useEffect(() => { if (session) setTab((t) => (t === "show" || t === "live" ? t : session.mode)); }, [session?.mode]);
@@ -101,6 +102,7 @@ export function App() {
     <div className={perform.on ? "perform" : ""}>
       <OutputWrap o={outputOf(session)} active={perform.on} blackout={session.frames.blackout}>
         <ErrorBoundary resetKey={session.mode}><def.Stage {...props} /></ErrorBoundary>
+        {perform.on && session.output?.guides && session.mode === "frames" && !session.frames.ruler && <Guides s={session} />}
       </OutputWrap>
       {perform.on && <ExitPerform awake={perform.awake} onExit={perform.exit} />}
       {perform.on && <div className="perform-hint">Double-tap, Esc or ✕ to exit</div>}

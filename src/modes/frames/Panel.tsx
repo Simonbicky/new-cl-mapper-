@@ -15,6 +15,7 @@ import { RealSizeGroup, FitToSize, MeasureGroup, ResizeRow } from "./SizeGroup";
 import { scaleAll, scaleSurface, toTrueSize } from "./sizing";
 import { LineUpGroup } from "./LineUpGroup";
 import { CameraSnap } from "./CameraSnap";
+import { isAway } from "../../store/db";
 import { isBackground, isBuiltIn } from "../../media/library";
 import { LoopAllToggle } from "../../media/useLoops";
 
@@ -58,7 +59,7 @@ export function FramesPanel(props: ModeProps) {
       <Group title="Add · Fit a real frame" tip="Two quick ways to match a real picture frame: photograph it and let the app find its corners, or give its size and get a shape with the right proportions.">
         <div className="btns"><Btn kind="primary" onClick={() => setSnapping(true)}>📷 Camera Snap</Btn></div>
         <p className="note">Photograph the frame and a shape is fitted to its four corners.</p>
-        <RealSizeGroup toast={toast} onMeasure={() => { set({ ruler: true, sel: undefined, selCorner: undefined, selCell: undefined, selMask: undefined }); props.closeSheet?.(); }} surfaces={f.surfaces} onAdd={(list) => { set({ surfaces: [...f.surfaces, ...list], sel: list[0].id, selCell: undefined, selMask: undefined, selCorner: undefined }); props.peekSheet?.(); }} />
+        {!isAway() && <RealSizeGroup toast={toast} onMeasure={() => { set({ ruler: true, sel: undefined, selCorner: undefined, selCell: undefined, selMask: undefined }); props.closeSheet?.(); }} surfaces={f.surfaces} onAdd={(list) => { set({ surfaces: [...f.surfaces, ...list], sel: list[0].id, selCell: undefined, selMask: undefined, selCorner: undefined }); props.peekSheet?.(); }} />}
       </Group>
       <Group title="Add · Shapes" tip="Adds a shape to the map. Drag its amber corner dots onto a real object so the picture fits it exactly.">
         <div className="chip-grid small">
@@ -142,7 +143,7 @@ export function FramesPanel(props: ModeProps) {
               <ShapeGrid value={sel.outline ? undefined : sel.kind} onPick={(kind) => patch({ kind, outline: undefined })} />
             </details>
             <ResizeRow label="Whole shape" tip="Changes the size of the whole shape and its picture together, keeping any warp. On the stage you can also drag the ⤢ button, or pinch with two fingers." disabled={sel.locked} onScale={(k) => replace(scaleSurface(sel, k))} />
-            <FitToSize s={sel} onChange={replace} />
+            {!isAway() && <FitToSize s={sel} onChange={replace} />}
             <Row label="Mesh warp" tip="For curved or uneven surfaces (a pillar, an arch, a drum, a bumpy wall). Adds a grid of points you drag to bend the picture onto the surface. Off uses the 4 corners.">
               <Seg value={sel.mesh ? String(sel.mesh.cols + 1) : "off"} onChange={(v) => patch(v === "off" ? { mesh: undefined, corners: sel.mesh ? meshCorners(sel.mesh) : sel.corners } : { mesh: makeMesh(sel.mesh ? meshCorners(sel.mesh) : sel.corners, +v) })}
                 options={[{ id: "off", label: "Off" }, { id: "3", label: "3×3" }, { id: "4", label: "4×4" }, { id: "5", label: "5×5" }]} />

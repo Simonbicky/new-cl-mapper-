@@ -35,11 +35,12 @@ function NudgeButton({ id, onNudge }: { id: BarItem; onNudge: (dx: number, dy: n
   );
 }
 
-export function Toolbar({ bar, tool, busy, empty, canUndo, canRedo, onItem, onNudge }: {
+export function Toolbar({ bar, tool, busy, empty, canUndo, canRedo, onItem, onNudge, hide = [] }: {
+  hide?: BarItem[];
   bar: Bar; tool: ToolId | null; busy: boolean; empty: boolean; canUndo: boolean; canRedo: boolean;
   onItem: (i: BarItem) => void; onNudge: (dx: number, dy: number) => void;
 }) {
-  const items = BAR[bar];
+  const items = BAR[bar].filter((i) => !hide.includes(i));
   if (!items.length) return null;
   return (
     <div className={`toolbar ${busy ? "busy" : ""} ${tool ? "open" : ""}`} role="toolbar" aria-label={bar === "corner" ? "Move this corner" : bar === "shape" ? "Shape tools" : "Tools"}>

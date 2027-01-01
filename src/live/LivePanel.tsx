@@ -115,7 +115,7 @@ function Countdown({ auto, onHold }: { auto: Auto; onHold: () => void }) {
 /** Let another phone run the show: Go, Back, Stop, cues, blackout. Used in Live and Map. */
 export function RemoteGroup({ live, toast }: { live: Live; toast: (m: string) => void }) {
   return (
-    <Group title="Phone remote" tip="Control this show from another phone: Go, Back, Stop, jump to any cue, blackout and brightness. The show can run on a laptop or on another phone (e.g. the one plugged into the projector). Both need internet. Only small control messages are sent, never your media.">
+    <Group title="Phone remote" tip="Control this show from another phone: Go, Back, Stop, jump to any cue, blackout and brightness, or edit the projection itself. The show can run on a laptop or on another phone (e.g. the one plugged into the projector). Both need internet. You can also edit the shapes from it. Small control messages and stills go between them, and any photo or video you add from the remote.">
         <Toggle label="Allow a remote" value={live.remote.on} onChange={live.remote.setOn} />
         {live.remote.on && <>
           <div className="code-big">{live.remote.code}</div>

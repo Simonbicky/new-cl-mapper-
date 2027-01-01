@@ -3,7 +3,7 @@ import { paintText } from "./textFx";
 // Draws one effect inside a shape. Shared by the FX tab and the Frames tab.
 import type { Effect, Pt } from "../../store/session";
 import { compositeFor, effectAlpha } from "./effects";
-import { mediaInfo } from "../../store/db";
+import { isAway, mediaInfo } from "../../store/db";
 import { drawnVideo } from "../../media/play";
 import { acquireLive, live, LIVE_ID, startLive } from "../../media/live";
 
@@ -30,7 +30,7 @@ export const onTrouble = (f: () => void) => { watching.add(f); return () => { wa
 const trouble = (id: string, t: Trouble) => { troubles.set(id, t); watching.forEach((f) => f()); };
 const mediaEls = new Map<string, HTMLVideoElement | HTMLImageElement | null>();
 export function mediaEl(id: string): HTMLVideoElement | HTMLImageElement | HTMLCanvasElement | null | undefined {
-  if (id === LIVE_ID) { if (live.status === "off") { acquireLive(); startLive(); } return live.canvas; }
+  if (id === LIVE_ID) { if (isAway()) return null; if (live.status === "off") { acquireLive(); startLive(); } return live.canvas; }
   if (mediaEls.has(id)) return mediaEls.get(id);
   mediaEls.set(id, null);
   mediaInfo(id).then((m) => {

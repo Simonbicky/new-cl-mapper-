@@ -31,7 +31,19 @@ async function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectS
   });
 }
 
+// On a phone remote the library belongs to the device running the show: names and small stills come over, files stay there.
+export type AwayItem = { id: string; name: string; kind: Media["kind"]; ghost?: boolean; thumb: string };
+let away: { items: Map<string, AwayItem>; add: (f: File, ghost: boolean) => Promise<AwayItem> } | null = null;
+const awayListeners = new Set<() => void>();
+export const isAway = () => !!away;
+export const onAway = (f: () => void) => { awayListeners.add(f); return () => { awayListeners.delete(f); }; };
+export function setAway(items: AwayItem[], add: (f: File, ghost: boolean) => Promise<AwayItem>) {
+  away = { items: new Map(items.map((i) => [i.id, i])), add };
+  urls.clear(); awayListeners.forEach((f) => f());
+}
+
 export async function addMedia(file: File, ghost = false): Promise<Media> {
+  if (away) { const i = await away.add(file, ghost); away.items.set(i.id, i); urls.delete(i.id); return { ...i, size: file.size, blob: file }; }
   if (file.size > MAX_MEDIA_BYTES) throw new MediaTooBig(`${file.name} is over ${MAX_MEDIA_BYTES / 1048576} MB`);
   const m: Media = {
     id: uid(), name: file.name.replace(/\.[^.]+$/, ""), size: file.size,
@@ -42,6 +54,7 @@ export async function addMedia(file: File, ghost = false): Promise<Media> {
 }
 
 export async function listMedia(): Promise<MediaInfo[]> {
+  if (away) return [...away.items.values()].map((i) => ({ ...i, size: 0 }));
   const all = await tx<Media[]>("media", "readonly", (s) => s.getAll());
   return all.map(({ blob: _b, ...info }) => info);
 }
@@ -50,7 +63,9 @@ export async function listMedia(): Promise<MediaInfo[]> {
 const urls = new Map<string, Promise<{ url: string; kind: Media["kind"] } | null>>();
 export function mediaInfo(id: string) {
   if (!urls.has(id)) {
-    const own = libUrl(id);
+    const own = libUrl(id), still = away?.items.get(id);
+    if (still) return Promise.resolve({ url: still.thumb, kind: "image" as const });
+    if (away && !own) return Promise.resolve(null);
     urls.set(id, own ? Promise.resolve(own) : tx<Media | undefined>("media", "readonly", (s) => s.get(id)).then((m) => (m ? { url: URL.createObjectURL(m.blob), kind: m.kind } : null)));
   }
   return urls.get(id)!;

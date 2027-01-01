@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import type { Surface } from "../../store/session";
 import { acquireLive, live as liveCam, LIVE_ID, releaseLive, startLive } from "../../media/live";
 import { micBands, micLevel, micOn } from "../fx/audio";
+import { isAway } from "../../store/db";
 import { mediaEl } from "../fx/paint";
 import { beatAt } from "../fx/tempo";
 import { surfaceContent } from "./layouts";
@@ -35,7 +36,7 @@ export function WarpSurface({ s, W, H, test, bpm, editing }: { s: Surface; W: nu
   const ref = useRef<HTMLCanvasElement>(null);
   const props = useRef({ s, W, H, test, bpm, editing });
   props.current = { s, W, H, test, bpm, editing };
-  const cam = showsLive(s);
+  const cam = showsLive(s) && !isAway(); // a phone remote must not start its own camera
   useEffect(() => {
     if (!cam) return;
     acquireLive();

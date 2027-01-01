@@ -6,7 +6,7 @@ import type { Session } from "../store/session";
 import { withDefaults } from "../store/useSession";
 import { listen, post } from "./bus";
 import { passSound } from "../modes/fx/audio";
-import { surfaceOutline } from "../modes/frames/warp";
+import { Guides } from "./Guides";
 import { OutputWrap } from "./OutputWrap";
 import { outputOf } from "./useLive";
 import { useLoops } from "../media/useLoops";
@@ -21,7 +21,7 @@ export function OutputApp() {
       else if (m.type === "sound") passSound(m);
       else if (m.type === "close") window.close();
     });
-    const alive = () => post({ type: "alive" }), bye = () => post({ type: "bye" }), beat = setInterval(alive, 2000);
+    const alive = () => post({ type: "alive", aspect: window.innerWidth / window.innerHeight }), bye = () => post({ type: "bye" }), beat = setInterval(alive, 2000);
     alive(); window.addEventListener("pagehide", bye);
     document.title = "Tree Frames: projector";
     post({ type: "hello" });
@@ -38,17 +38,6 @@ export function OutputApp() {
         {outputOf(s).guides && s.mode === "frames" && !s.frames.ruler && <Guides s={s} />}
       </OutputWrap>
       {hint && <div className="out-hint">Drag this window onto the projector's screen, then click here to fill it</div>}
-    </div>
-  );
-}
-
-/** Outlines for lining up with the wall, and dots on the shape being edited. */
-function Guides({ s }: { s: Session }) {
-  const { surfaces, sel, selCorner } = s.frames, picked = surfaces.find((x) => x.id === sel);
-  return (
-    <div className="wall-guides">
-      <svg viewBox="0 0 1 1" preserveAspectRatio="none">{surfaces.map((x) => <polygon key={x.id} className={x.id === sel ? "on" : ""} points={surfaceOutline(x).map((p) => `${p.x},${p.y}`).join(" ")} />)}</svg>
-      {picked && (picked.mesh?.pts ?? picked.corners).map((c, i) => <i key={i} className={!picked.mesh && i === selCorner ? "on" : ""} style={{ left: `${c.x * 100}%`, top: `${c.y * 100}%` }} />)}
     </div>
   );
 }

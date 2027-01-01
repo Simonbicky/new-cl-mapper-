@@ -13,6 +13,7 @@ import { insideShape, outerPolys, svgD } from "./shapes";
 import { snapMove, snapPoint, type Guides } from "./snapping";
 import { showsLive, WarpSurface } from "./WarpSurface";
 import { live, LIVE_ID, onLive, startLive } from "../../media/live";
+import { isAway } from "../../store/db";
 import { mediaTrouble, onTrouble } from "../fx/paint";
 import { meshCorners } from "./mesh";
 import { mapSurface, surfaceMap, surfaceOutline } from "./warp";
@@ -59,7 +60,7 @@ function EditLabels({ s, W, H }: { s: Surface; W: number; H: number }) {
   const items = s.cells ? s.cells.map((c, i) => ({ c: c.content, p: at(c.x + c.w / 2, c.y + c.h / 2), room: span(c.x, c.x + c.w, c.y + c.h / 2), name: `Window ${i + 1}`, short: `${i + 1}` })) : [{ c: surfaceContent(s), p: at(0.5, 0.5), room: span(0, 1, 0.5), name: s.name, short: s.name.match(/\d+$/)?.[0] ?? "" }];
   return <>{items.map(({ c, p, name, short, room }, i) => {
     const cam = c.kind === "media" && c.mediaId === LIVE_ID;
-    const hint = cam ? (live.status === "on" ? null : live.message || "Tap to start the live ghost") : c.kind === "media" && !c.mediaId ? "Tap Media below" : c.kind === "media" && mediaTrouble(c.mediaId) ? (mediaTrouble(c.mediaId) === "missing" ? "Not on this device" : "Can't open this file") : c.kind === "effects" && !c.effects?.length ? "Tap Media to pick an effect" : null;
+    const hint = cam && isAway() ? "Live camera" : cam ? (live.status === "on" ? null : live.message || "Tap to start the live ghost") : c.kind === "media" && !c.mediaId ? "Tap Media below" : c.kind === "media" && mediaTrouble(c.mediaId) ? (mediaTrouble(c.mediaId) === "missing" ? (isAway() ? "On the show screen" : "Not on this device") : "Can't open this file") : c.kind === "effects" && !c.effects?.length ? "Tap Media to pick an effect" : null;
     return hint && <text key={i} className="surface-label" x={p.x * W} y={p.y * H}><tspan x={p.x * W} dy={room > 160 ? "-0.2em" : 0}>{room > name.length * 9 ? name : short}</tspan>{room > 160 && <tspan className="small" x={p.x * W} dy="1.5em">{hint}</tspan>}</text>;
   })}</>;
 }
@@ -76,7 +77,7 @@ function SurfaceView({ s, W, H, test, editing, selected, picked, selCell, bpm, o
       <WarpSurface s={s} W={W} H={H} test={test} bpm={bpm} editing={editing} />
       {editing && (
         <svg className="surface-hit" width={W} height={H}>
-          <path d={area()} fillRule="evenodd" className={picked ? "picked" : ""} onPointerDown={onDown} onClick={() => { if (showsLive(s) && live.status !== "on") startLive(); }} />
+          <path d={area()} fillRule="evenodd" className={picked ? "picked" : ""} onPointerDown={onDown} onClick={() => { if (!isAway() && showsLive(s) && live.status !== "on") startLive(); }} />
           {cell && <path className="cell-line" d={svgD([[{ x: cell.x, y: cell.y }, { x: cell.x + cell.w, y: cell.y }, { x: cell.x + cell.w, y: cell.y + cell.h }, { x: cell.x, y: cell.y + cell.h }]], px)} />}
           {!test && <EditLabels s={s} W={W} H={H} />}
         </svg>

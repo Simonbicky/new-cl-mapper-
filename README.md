@@ -35,6 +35,7 @@ Phone-first projection mapping app for Simon Byrne's Minor Project (DkIT, MA Cre
 - **Stop** (Live, keyboard S, phone remote) fades to black and goes back to the start of the cues; **Hold** (H) pauses a timed cue and keeps its look. A timed cue can also end in a stop by itself.
 - **Scenes** (Live): save the cue list as a scene, kept apart from the cues you are working on. Play a scene from there or from the phone remote, or open it to change it.
 - **Railway station backdrops**: the real Ardee station by night, or as an old photo. Based on "Ardee station (1974)" © Albert Bridge, CC BY-SA 2.0, https://www.geograph.org.uk/photo/3023061. See `public/library/CREDITS.txt`.
+- **Edit from the phone remote** (Edit the projection): the same shapes, tools and effects, changing the wall as you go. Photos and videos added on the remote are sent to the show device. Camera Snap there measures from the projector's lit picture.
 - **Loop**: per video, plus **Loop all videos** (Map → Show, or Live → Output). With loop off a video holds its last frame.
 
 ## Built-in ghosts

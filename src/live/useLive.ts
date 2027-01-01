@@ -5,7 +5,9 @@ import type { OutputSettings, Session } from "../store/session";
 import { micBands, micLevel, micOn, onMic } from "../modes/fx/audio";
 import { listen, post, send } from "./bus";
 import { applyCue, autoNext, cuesIn, isStopped, loops, stepIdx, stepOf, stopped } from "./cues";
-import { newCode, startHost, type HostStatus, type RemoteCmd } from "./remote";
+import { editsOf, newCode, safeEdits, startHost, type HostStatus, type RemoteCmd } from "./remote";
+import { addFromRemote, awayLibrary } from "./awayLibrary";
+import { stageAspect } from "./projector";
 
 export const DEFAULT_OUTPUT: OutputSettings = { flipH: false, flipV: false, rotate: 0, brightness: 1 };
 export const outputOf = (s: Session) => ({ ...DEFAULT_OUTPUT, ...s.output });
@@ -13,7 +15,7 @@ export const outputOf = (s: Session) => ({ ...DEFAULT_OUTPUT, ...s.output });
 /** A cue counting down. held: milliseconds left while it's on hold. */
 export type Auto = { endsAt: number; total: number; ends: "next" | "stop"; then: () => void; held?: number };
 
-export function useLive(session: Session | null, update: (p: Partial<Session>) => void, perform: { on: boolean; enter: () => void; exit: () => void }) {
+export function useLive(session: Session | null, update: (p: Partial<Session>) => void, perform: { on: boolean; enter: () => void; exit: () => void }, history: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean }) {
   const cur = useRef(session);
   cur.current = session;
 
@@ -112,6 +114,17 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   const [status, setStatus] = useState<HostStatus>({ state: "starting", remotes: 0 });
   const host = useRef<ReturnType<typeof startHost> | null>(null);
   const performRef = useRef(perform); performRef.current = perform;
+  const historyRef = useRef(history); historyRef.current = history;
+  /** A remote has its editor open, and the last change taken from each. */
+  const editing = useRef(false), seen = useRef<Record<string, number>>({}), sending = useRef(0);
+  const tellEdit = useCallback(() => {
+    if (!editing.current || sending.current) return;
+    sending.current = window.setTimeout(() => { // at most 25 a second, always the latest
+      sending.current = 0;
+      const s = cur.current; if (!s) return;
+      host.current?.tell({ kind: "edit", edits: editsOf(s), aspect: stageAspect(), seen: seen.current, canUndo: historyRef.current.canUndo, canRedo: historyRef.current.canRedo });
+    }, 40);
+  }, []);
   useEffect(() => { localStorage.setItem("tf-remote", remoteOn ? "1" : "0"); localStorage.setItem("tf-remote-code", code); }, [remoteOn, code]);
   useEffect(() => {
     if (!remoteOn) return;
@@ -121,11 +134,17 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
       else if (c.cmd === "scene") (c.id ? goto(0, 0, c.id) : cancel({ playing: undefined, cueIdx: -1 }));
       else if (c.cmd === "blackout") blackout(c.on);
       else if (c.cmd === "bright") update({ output: { ...outputOf(s), brightness: c.v } });
+      else if (c.cmd === "edit") { seen.current = { ...seen.current, [c.from]: c.n }; update(safeEdits(c.edits)); tellEdit(); }
+      else if (c.cmd === "undo") historyRef.current.undo(); else if (c.cmd === "redo") historyRef.current.redo();
+      else if (c.cmd === "hello-edit") { editing.current = true; tellEdit(); }
+      else if (c.cmd === "library") awayLibrary().then((items) => host.current?.tell({ kind: "library", items }));
+      else if (c.cmd === "add") addFromRemote(c).then((m) => host.current?.tell(m));
       else if (c.cmd === "perform") (c.on ? performRef.current.enter() : performRef.current.exit());
     };
     host.current = startHost(code, onCmd, setStatus);
-    return () => { host.current?.stop(); host.current = null; };
+    return () => { host.current?.stop(); host.current = null; editing.current = false; seen.current = {}; };
   }, [remoteOn, code]);
+  useEffect(tellEdit, [session, history.canUndo, history.canRedo, tellEdit]);
   useEffect(() => {
     if (!session || !host.current) return;
     host.current.broadcast({ name: session.name, cues: cuesIn(session).map((c) => c.name), scenes: session.scenes?.map((x) => ({ id: x.id, name: x.name })), playing: session.playing, idx: session.cueIdx ?? -1, blackout: session.frames.blackout, brightness: outputOf(session).brightness, performing: perform.on, timed: auto ? (auto.held !== undefined ? "held" : "on") : undefined });

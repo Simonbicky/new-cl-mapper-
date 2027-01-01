@@ -5,12 +5,14 @@ import { uid, type Effect, type EffectId, type FxShape, type FxState } from "../
 import type { ModeProps } from "../types";
 import { EFFECTS, LOOKS, livebandPreset, makeEffect } from "./effects";
 import { micOn, onMic, startMic, stopMic } from "./audio";
+import { isAway } from "../../store/db";
 import { fontOf, FONTS } from "./fonts";
 import { MOVES, STYLES } from "./textFx";
 import { tap } from "./tempo";
 
 export function MicButton({ toast }: { toast: (m: string) => void }) {
   const on = useSyncExternalStore(onMic, micOn);
+  if (isAway()) return null; // the mic that matters is on the show device
   return (
     <button className={`tap-btn ${on ? "on" : ""}`} onClick={async () => {
       if (on) { stopMic(); return toast("Mic off"); }

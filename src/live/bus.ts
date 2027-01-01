@@ -4,7 +4,7 @@ import type { Session } from "../store/session";
 
 export type BusMsg = { type: "session"; session: Session } | { type: "fade"; ms: number } | { type: "hello" } | { type: "restart" }
   /** From the projector window: still here, and closing. */
-  | { type: "alive" } | { type: "bye" } | { type: "close" }
+  | { type: "alive"; aspect?: number } | { type: "bye" } | { type: "close" }
   /** What the mic hears, as only the editing window has it. */
   | { type: "sound"; on: boolean; level: number; bands: number[] };
 const ch: BroadcastChannel | null = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("tree-frames") : null;
