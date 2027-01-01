@@ -81,7 +81,9 @@ export type EffectId = "wash" | "strobe" | "pulse" | "chase" | "sweep" | "sparkl
   | "spotlight" | "outline" | "lightning" | "breathe" | "confetti" | "ripple";
 export type Blend = "screen" | "add" | "multiply" | "normal";
 export type FontId = "modern" | "poster" | "elegant" | "classic" | "script" | "hand" | "type" | "neon" | "spooky" | "gothic";
-export type Effect = { id: EffectId; color: string; speed: number; intensity: number; text?: string; font?: FontId; blend?: Blend; react?: boolean; mediaId?: string };
+export type TextMove = "scroll" | "still" | "pulse" | "bounce" | "wave" | "type" | "words" | "fade" | "zoom" | "flicker" | "glitch";
+export type TextStyle = "glow" | "plain" | "outline" | "rainbow";
+export type Effect = { id: EffectId; color: string; speed: number; intensity: number; text?: string; font?: FontId; move?: TextMove; style?: TextStyle; textSize?: number; blend?: Blend; react?: boolean; mediaId?: string };
 export type FxShape = { id: string; points: Pt[]; effects: Effect[] };
 export type FxState = { backdropId?: string; bpm: number; shapes: FxShape[]; sel?: string; tool?: "select" | "draw" | "rect"; draft?: Pt[] };
 

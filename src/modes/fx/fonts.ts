@@ -15,13 +15,16 @@ export const FONTS: { id: FontId; label: string; family: string; weight: number;
 ];
 export const fontOf = (id?: FontId) => FONTS.find((f) => f.id === id) ?? FONTS[0];
 
+let loaded = 0;
+/** Goes up each time a font arrives, so anything measured before then is measured again. */
+export const fontsLoaded = () => loaded;
 const asked = new Set<FontId>();
 /** The canvas font setting. Fonts load the first time they're used; the words redraw every frame, so they switch over by themselves. */
 export function canvasFont(id: FontId | undefined, px: number): string {
   const f = fontOf(id), css = `${f.weight} ${px * f.size}px ${f.family}`;
   if (!asked.has(f.id) && typeof document !== "undefined" && document.fonts) {
     asked.add(f.id);
-    document.fonts.load(css).catch(() => asked.delete(f.id)); // offline: try again next time
+    document.fonts.load(css).then(() => { loaded++; }).catch(() => asked.delete(f.id)); // offline: try again next time
   }
   return css;
 }

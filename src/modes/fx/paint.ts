@@ -1,4 +1,4 @@
-import { canvasFont } from "./fonts";
+import { paintText } from "./textFx";
 // Draws one effect inside a shape. Shared by the FX tab and the Frames tab.
 import type { Effect, Pt } from "../../store/session";
 import { compositeFor, effectAlpha } from "./effects";
@@ -245,13 +245,7 @@ export function paint(ctx: CanvasRenderingContext2D, s: { points: Pt[] }, e: Eff
       ctx.fill();
     }
   } else if (e.id === "text") {
-    const size = Math.max(14, Math.min(b.h * 0.34, b.w * 0.16));
-    ctx.font = canvasFont(e.font, size);
-    ctx.textBaseline = "middle";
-    const tw = ctx.measureText(e.text || "").width;
-    const t = (beat * e.speed * 0.25) % 1;
-    ctx.shadowColor = e.color; ctx.shadowBlur = size * 0.3;
-    ctx.fillText(e.text || "", b.x + b.w - t * (b.w + tw), b.y + b.h / 2);
+    paintText(ctx, b, e, t);
   } else if (EXTRA[e.id]) {
     EXTRA[e.id]!({ ctx, b, e, t, a, pts: s.points, W, H, level, index });
   } else {

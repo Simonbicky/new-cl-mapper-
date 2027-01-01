@@ -6,6 +6,7 @@ import type { ModeProps } from "../types";
 import { EFFECTS, LOOKS, livebandPreset, makeEffect } from "./effects";
 import { micOn, onMic, startMic, stopMic } from "./audio";
 import { fontOf, FONTS } from "./fonts";
+import { MOVES, STYLES } from "./textFx";
 import { tap } from "./tempo";
 
 export function MicButton({ toast }: { toast: (m: string) => void }) {
@@ -45,6 +46,12 @@ export function EffectRow({ e, i, n, advanced, toast, onChange, onRemove, onMove
       {e.id === "media" && <MediaPicker value={e.mediaId} onPick={(id) => onChange({ mediaId: id })} toast={toast} />}
       {e.id === "text" && <Row label="Text"><input className="name-in" value={e.text ?? ""} onChange={(ev) => onChange({ text: ev.target.value })} /></Row>}
       {e.id === "text" && <>
+        <div className="grid-label">How the words move</div>
+        <div className="chip-grid tiny">{MOVES.map((m) => <button key={m.id} className={`chip ${(e.move ?? "scroll") === m.id ? "on" : ""}`} aria-pressed={(e.move ?? "scroll") === m.id} onClick={() => onChange({ move: m.id })}>{m.label}</button>)}</div>
+        <div className="grid-label">Fill</div>
+        <div className="chip-grid tiny">{STYLES.map((m) => <button key={m.id} className={`chip ${(e.style ?? "glow") === m.id ? "on" : ""}`} aria-pressed={(e.style ?? "glow") === m.id} onClick={() => onChange({ style: m.id })}>{m.label}</button>)}</div>
+        <Slider label="Text size" tip="Words are fitted to the shape first. Scrolling words are smaller so they can pass through." value={e.textSize ?? 1} min={0.3} max={2} step={0.05} onChange={(v) => onChange({ textSize: v })} format={(v) => `${Math.round(v * 100)}%`} />
+        {!advanced && <Slider label="Speed" tip="How fast the words move compared with the beat." value={e.speed} min={0.25} max={4} step={0.25} onChange={(v) => onChange({ speed: v })} format={(v) => `×${v}`} />}
         <div className="grid-label">Font</div>
         <div className="font-grid" role="radiogroup" aria-label="Font">
           {FONTS.map((f) => <button key={f.id} role="radio" aria-checked={fontOf(e.font).id === f.id} className={`font-chip ${fontOf(e.font).id === f.id ? "on" : ""}`} onClick={() => onChange({ font: f.id })}>

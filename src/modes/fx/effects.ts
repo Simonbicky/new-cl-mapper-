@@ -52,7 +52,7 @@ export const EFFECTS: { id: EffectId; label: string; group: string; tip: string 
   { id: "confetti", label: "Confetti", group: "Party", tip: "Coloured confetti falling. Ignores the colour you pick." },
   { id: "glitch", label: "Glitch", group: "Party", tip: "Digital glitch bars." },
   { id: "bars", label: "EQ bars", group: "Sound", tip: "Bars that bounce with the music (tap the mic first)." },
-  { id: "text", label: "Text", group: "Content", tip: "Scrolling words." },
+  { id: "text", label: "Text", group: "Content", tip: "Your own words: scrolling, waving, typing out and more, in ten fonts." },
   { id: "media", label: "Video / photo", group: "Content", tip: "A clip or photo as part of the effect stack." },
 ];
 export const makeEffect = (id: EffectId, color = "#f5b04c", extra: Partial<Effect> = {}): Effect =>
