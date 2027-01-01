@@ -16,17 +16,37 @@ let level = 0;
 const time = new Float32Array(1024);
 const freq = new Uint8Array(512);
 
+let stream: MediaStream | null = null;
+let ctx: AudioContext | null = null;
+let starting: Promise<boolean> | null = null;
+const listeners = new Set<() => void>();
+/** Told whenever the mic goes on or off, so every mic button agrees. */
+export const onMic = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
+
 /** Ask for the mic (needs a tap on iPhone). Returns false if refused. */
-export async function startMic(): Promise<boolean> {
-  if (analyser) return true;
+export function startMic(): Promise<boolean> {
+  if (analyser) return Promise.resolve(true);
+  return (starting ??= open().finally(() => { starting = null; })); // a second tap while it asks must not open a second mic
+}
+async function open(): Promise<boolean> {
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    const ctx = new AudioContext();
-    analyser = ctx.createAnalyser();
-    analyser.fftSize = 1024; analyser.smoothingTimeConstant = 0.6;
-    ctx.createMediaStreamSource(stream).connect(analyser);
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    ctx = new AudioContext();
+    const a = ctx.createAnalyser();
+    a.fftSize = 1024; a.smoothingTimeConstant = 0.6;
+    ctx.createMediaStreamSource(stream).connect(a);
+    stream.getTracks().forEach((t) => { t.onended = stopMic; }); // unplugged, or the phone took it away
+    analyser = a;
+    listeners.forEach((f) => f());
     return true;
-  } catch { return false; }
+  } catch { stopMic(); return false; }
+}
+/** Let go of the mic completely, so the phone's mic light goes out. Effects go back to full strength. */
+export function stopMic() {
+  stream?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
+  ctx?.close().catch(() => {});
+  stream = null; ctx = null; analyser = null; level = 0;
+  listeners.forEach((f) => f());
 }
 export const micOn = () => !!analyser;
 

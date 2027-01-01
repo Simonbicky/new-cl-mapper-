@@ -1,20 +1,20 @@
 import { MediaPicker } from "../../media/MediaPicker";
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import { Btn, Group, NumberIn, Row, Seg, Slider, Toggle } from "../../shell/ui";
 import { uid, type Effect, type EffectId, type FxShape, type FxState } from "../../store/session";
 import type { ModeProps } from "../types";
 import { EFFECTS, LOOKS, livebandPreset, makeEffect } from "./effects";
-import { micOn, startMic } from "./audio";
+import { micOn, onMic, startMic, stopMic } from "./audio";
 import { tap } from "./tempo";
 
 export function MicButton({ toast }: { toast: (m: string) => void }) {
-  const [on, setOn] = useState(micOn());
+  const on = useSyncExternalStore(onMic, micOn);
   return (
     <button className={`tap-btn ${on ? "on" : ""}`} onClick={async () => {
-      if (on) return;
-      const ok = await startMic(); setOn(ok);
+      if (on) { stopMic(); return toast("Mic off"); }
+      const ok = await startMic();
       toast(ok ? "Listening — effects set to “Reacts to sound” now follow the band" : "Mic blocked — allow it in Settings › Safari › Microphone");
-    }} aria-label={on ? "Listening to the band" : "Listen to the band"}>{on ? "🎤 On" : "🎤"}</button>
+    }} aria-pressed={on} aria-label={on ? "Turn the mic off" : "Turn the mic on, so effects follow the band"}>{on ? "🎤 Turn off" : "🎤 Turn on"}</button>
   );
 }
 
