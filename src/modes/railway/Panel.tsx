@@ -7,6 +7,7 @@ import { isPhone } from "../../media/webcam";
 import { makePhotoGhost } from "../../media/photoGhost";
 import { Btn, Group, Row, Seg, Slider, Toggle } from "../../shell/ui";
 import { addMedia } from "../../store/db";
+import { download } from "../../store/exchange";
 import { uid, type Passenger, type RailwayState, type Spot } from "../../store/session";
 import type { ModeProps } from "../types";
 import { ACTION_LABELS, bodyPrompt, geminiPrompt, type Action } from "./gemini";
@@ -33,6 +34,7 @@ export function RailwayPanel({ session, update, advanced, toast }: ModeProps) {
     const p: Passenger = { id: uid(), mediaId, spot, x: s.x, feet: s.feet, scale: s.scale, flip: true };
     set({ passengers: [...session.railway.passengers, p], sel: p.id });
   };
+  const canSend = isPhone() && !!navigator.canShare; // a laptop has no share sheet with Gemini in it
   const sendToGemini = async () => {
     if (!selfie) return;
     const copied = await copy(bodyPrompt());
@@ -79,12 +81,16 @@ export function RailwayPanel({ session, update, advanced, toast }: ModeProps) {
             </select>
           </Row>
           <div className="step">
-            <b>2</b><span>Gemini: make the body<small>Copies ask 1 and opens the share sheet — pick Gemini, attach, paste</small></span>
-            <Btn kind="primary" onClick={sendToGemini} disabled={!selfie}>Send</Btn>
+            <b>2</b><span>Gemini: make the body<small>{canSend ? "Send copies ask 1 and opens the share sheet: pick Gemini, then paste" : "Copy ask 1 and save your selfie, then paste and attach both in Gemini"}</small></span>
+            {canSend && <Btn kind="primary" onClick={sendToGemini} disabled={!selfie}>Send</Btn>}
+          </div>
+          <div className="btns">
+            <Btn kind={canSend ? undefined : "primary"} onClick={async () => toast((await copy(bodyPrompt())) ? "Ask 1 copied. Paste it in Gemini with your selfie" : "Couldn't copy. Turn on Advanced to see the text and copy it by hand")}>Copy ask 1</Btn>
+            {selfie && <Btn onClick={() => { download(selfie, "My selfie.jpg"); toast("Selfie saved to your downloads"); }}>Save my selfie</Btn>}
           </div>
           <div className="step">
             <b>3</b><span>Gemini: make it move<small>When the picture appears, paste ask 2 in the same chat and choose Video</small></span>
-            <Btn onClick={async () => toast((await copy(geminiPrompt(r.action))) ? "Ask 2 copied — paste it in Gemini" : "Couldn't copy — long-press to copy the text below")}>Copy ask 2</Btn>
+            <Btn onClick={async () => toast((await copy(geminiPrompt(r.action))) ? "Ask 2 copied — paste it in Gemini" : "Couldn't copy. Turn on Advanced to see the text and copy it by hand")}>Copy ask 2</Btn>
           </div>
           <div className="step">
             <b>4</b><span>Bring the video back<small>Save it in Gemini, then pick it here</small></span>
