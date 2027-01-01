@@ -11,7 +11,8 @@ import { MicButton, TapButton } from "../fx/Panel";
 import { shapeLabel } from "./shapes";
 import { makeMesh, meshCorners } from "./mesh";
 import { setCorners } from "./warp";
-import { RealSizeGroup, FitToSize } from "./SizeGroup";
+import { RealSizeGroup, FitToSize, MeasureGroup } from "./SizeGroup";
+import { toTrueSize } from "./sizing";
 import { LineUpGroup } from "./LineUpGroup";
 import { CameraSnap } from "./CameraSnap";
 import { LoopAllToggle } from "../../media/useLoops";
@@ -54,7 +55,7 @@ export function FramesPanel(props: ModeProps) {
       <Group title="Add · Fit a real frame" tip="Two quick ways to match a real picture frame: photograph it and let the app find its corners, or give its size and get a shape with the right proportions.">
         <div className="btns"><Btn kind="primary" onClick={() => setSnapping(true)}>📷 Camera Snap</Btn></div>
         <p className="note">Photograph the frame and a shape is fitted to its four corners.</p>
-        <RealSizeGroup surfaces={f.surfaces} onAdd={(list) => { set({ surfaces: [...f.surfaces, ...list], sel: list[0].id, selCell: undefined, selMask: undefined, selCorner: undefined }); props.peekSheet?.(); }} />
+        <RealSizeGroup toast={toast} onMeasure={() => { set({ ruler: true, sel: undefined, selCorner: undefined, selCell: undefined, selMask: undefined }); props.closeSheet?.(); }} surfaces={f.surfaces} onAdd={(list) => { set({ surfaces: [...f.surfaces, ...list], sel: list[0].id, selCell: undefined, selMask: undefined, selCorner: undefined }); props.peekSheet?.(); }} />
       </Group>
       <Group title="Add · Shapes" tip="Adds a shape to the map. Drag its amber corner dots onto a real object so the picture fits it exactly.">
         <div className="chip-grid small">
@@ -74,6 +75,12 @@ export function FramesPanel(props: ModeProps) {
       </Group>
       </>
   );
+
+  if (f.ruler) return <MeasureGroup surfaces={f.surfaces} onCancel={() => { set({ ruler: undefined }); props.closeSheet?.(); }} onSave={(wall, resize) => {
+    set({ ruler: undefined, ...(resize ? { surfaces: f.surfaces.map((s) => toTrueSize(s, wall)) } : {}) });
+    props.closeSheet?.();
+    toast(resize ? "Measured ✓ Your frames are now real size" : "Measured ✓ Frames you add by size now come out real size");
+  }} />;
 
   return (
     <>

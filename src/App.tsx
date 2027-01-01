@@ -42,6 +42,9 @@ export function App() {
   useEffect(() => { localStorage.setItem("tf-advanced", advanced ? "1" : "0"); }, [advanced]);
   useEffect(() => { window.addEventListener("pointerdown", playEverything); return () => window.removeEventListener("pointerdown", playEverything); }, []);
 
+  // the measuring lines must never end up in a show
+  useEffect(() => { if (perform.on && session?.frames.ruler) update({ frames: { ...session.frames, ruler: undefined } }); }, [perform.on]);
+
   const close = () => { setSnap("hidden"); if (session) setTab(session.mode); };
   const bar = session ? barFor(session) : "idle";
   // letting go of a shape closes its tools, and picking one closes the Add and Backdrop panels

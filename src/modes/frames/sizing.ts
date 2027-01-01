@@ -2,6 +2,7 @@
 import type { Quad, Surface } from "../../store/session";
 import { makeMesh } from "./mesh";
 import { makeSurface, rect } from "./model";
+import type { Wall } from "./wall";
 import { boundsOf, mapSurface } from "./warp";
 
 export type Unit = "in" | "cm";
@@ -27,23 +28,24 @@ function currentScale(existing: Surface[], W: number): number | undefined {
   return ((b.x1 - b.x0) * W) / s.real!.w;
 }
 
-/** One, a row or a stack of frames, centred, in proportion on a W × H pixel stage. */
-export function realFrames(spec: RealSpec, W: number, H: number, existing: Surface[] = []): Surface[] {
+/** One, a row or a stack of frames, centred. True size when the projection has been measured; otherwise only in proportion, filling the stage. */
+export function realFrames(spec: RealSpec, W: number, H: number, existing: Surface[] = [], wall?: Wall): Surface[] {
   const n = spec.arrange === "single" ? 1 : Math.max(2, Math.round(spec.count)), row = spec.arrange !== "stacked";
   const tw = row ? n * spec.w + (n - 1) * spec.gap : spec.w, th = row ? spec.h : n * spec.h + (n - 1) * spec.gap;
   const fit = Math.min((0.84 * W) / tw, (0.62 * H) / th), had = currentScale(existing, W);
   const k = had && had <= fit * 1.15 ? had : fit;
-  const x0 = (W - tw * k) / 2, y0 = H * 0.44 - (th * k) / 2;
+  const kx = wall ? 1 / wall.across : k / W, ky = wall ? 1 / wall.down : k / H; // stage fractions per cm
+  const x0 = (1 - tw * kx) / 2, y0 = 0.44 - (th * ky) / 2;
   return Array.from({ length: n }, (_, i) => ({
-    ...makeSurface("rect", rect((x0 + (row ? i * (spec.w + spec.gap) * k : 0)) / W, (y0 + (row ? 0 : i * (spec.h + spec.gap) * k)) / H, (spec.w * k) / W, (spec.h * k) / H), `Frame ${existing.length + i + 1}`),
+    ...makeSurface("rect", rect(x0 + (row ? i * (spec.w + spec.gap) * kx : 0), y0 + (row ? 0 : i * (spec.h + spec.gap) * ky), spec.w * kx, spec.h * ky), `Frame ${existing.length + i + 1}`),
     real: { w: spec.w, h: spec.h },
   }));
 }
 
-/** Give a shape a real frame's proportions: same middle, about the same size, squared up again. */
-export function resizeReal(s: Surface, w: number, h: number, W: number, H: number): Surface {
+/** Give a shape a real frame's proportions: same middle, squared up again. True size if the projection has been measured, else about the size it was. */
+export function resizeReal(s: Surface, w: number, h: number, W: number, H: number, wall?: Wall): Surface {
   const b = boundsOf(s.corners), bw = (b.x1 - b.x0) * W, bh = (b.y1 - b.y0) * H;
-  const k = Math.min(Math.sqrt((bw * bh) / (w * h)), (0.96 * W) / w, (0.96 * H) / h), fw = (w * k) / W, fh = (h * k) / H;
+  const k = Math.min(Math.sqrt((bw * bh) / (w * h)), (0.96 * W) / w, (0.96 * H) / h), fw = wall ? w / wall.across : (w * k) / W, fh = wall ? h / wall.down : (h * k) / H;
   const corners = rect((b.x0 + b.x1 - fw) / 2, (b.y0 + b.y1 - fh) / 2, fw, fh) as Quad;
   return { ...s, corners, real: { w, h }, mesh: s.mesh && makeMesh(corners, s.mesh.cols + 1) };
 }
@@ -52,4 +54,12 @@ export function resizeReal(s: Surface, w: number, h: number, W: number, H: numbe
 export function scaleSurface(s: Surface, k: number): Surface {
   const b = boundsOf(s.corners), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
   return mapSurface(s, (p) => ({ x: cx + (p.x - cx) * k, y: cy + (p.y - cy) * k }));
+}
+
+/** Bring a frame that was added by size to its true size on the wall, about its middle, keeping any warp. */
+export function toTrueSize(s: Surface, wall: Wall): Surface {
+  if (!s.real || s.locked) return s;
+  const b = boundsOf(s.corners), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+  const kx = s.real.w / wall.across / (b.x1 - b.x0), ky = s.real.h / wall.down / (b.y1 - b.y0);
+  return mapSurface(s, (p) => ({ x: cx + (p.x - cx) * kx, y: cy + (p.y - cy) * ky }));
 }

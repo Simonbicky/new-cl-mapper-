@@ -45,6 +45,8 @@ export type FramesState = {
   /** Drawing a new shape by tapping its corners on the stage (0–1 of the stage). */
   shapeDraft?: Pt[];
   /** What shows behind the shapes: black (for projecting), a photo, or a 3D scene from the Scene tab. */
+  /** The two lines for measuring the projection are showing. */
+  ruler?: boolean;
   /** Shapes picked for Line up, and whether taps on the stage pick them. */
   pick?: string[]; picking?: boolean;
   bg?: { kind: "none" | "photo" | "scene"; photoId?: string; fit?: "fit" | "fill"; scene?: string; view?: "audience" | "front" | "side" | "top"; inPerform?: boolean };

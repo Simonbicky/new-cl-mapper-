@@ -1,6 +1,7 @@
 import { mode as sceneMode } from "../scene";
 import { loadSavedScenes, resolveBgScene } from "./background";
 import { selToolsPos } from "./selTools";
+import { LINE_A, LINE_B } from "./wall";
 import { useEffect, useReducer, useRef, useState } from "react";
 import type { FramesState, Mask, Pt, Quad, Surface } from "../../store/session";
 import type { ModeProps } from "../types";
@@ -338,7 +339,19 @@ export function FramesStage(props: ModeProps) {
       {f.shapeDraft && editing && <div className="view-tag">Tap each corner of your shape · tap the first dot to finish</div>}
       {drafting && <div className="view-tag">Tap round the area to mask · tap the first dot to finish</div>}
       {selMask && !drafting && <div className="view-tag">{selMask.shape === "free" ? "Drag ✛ to move · drag a dot to reshape" : "Drag ✛ to move · drag the outer dot to resize"}</div>}
-      {editing && f.surfaces.length === 0 && (
+      {f.ruler && (() => {
+        // also drawn in the output window, so it can be measured there
+        const ax = LINE_A.from * W, bx = LINE_A.to * W, ay = LINE_B.from * H, by = LINE_B.to * H, t = 14;
+        return (
+          <svg className="ruler" width={W} height={H}>
+            <path d={`M${ax} ${H / 2}H${bx}M${ax} ${H / 2 - t}v${2 * t}M${bx} ${H / 2 - t}v${2 * t}`} />
+            <path className="b" d={`M${W / 2} ${ay}V${by}M${W / 2 - t} ${ay}h${2 * t}M${W / 2 - t} ${by}h${2 * t}`} />
+            <text x={ax + (bx - ax) * 0.2} y={H / 2 - 16}>A</text><text className="b" x={W / 2 + 22} y={ay + (by - ay) * 0.2}>B</text>
+          </svg>
+        );
+      })()}
+      {f.ruler && editing && props.sheetTop === undefined && <button className="view-tag tap measure" onPointerDown={(e) => e.stopPropagation()} onClick={props.openSheet}>Measure lines A and B on the wall · <b>Type them in</b></button>}
+      {editing && !f.ruler && f.surfaces.length === 0 && (
         <div className="empty-hint">Blank map<small>Tap Add for shapes, frames and windows</small></div>
       )}
     </div>
