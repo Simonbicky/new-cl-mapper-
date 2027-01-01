@@ -9,6 +9,8 @@ import { isAway } from "../../store/db";
 import { fontOf, FONTS } from "./fonts";
 import { MOVES, STYLES } from "./textFx";
 import { tap } from "./tempo";
+import { DanceCamera } from "../../media/DanceCamera";
+import { fillWords } from "../../live/band";
 
 export function MicButton({ toast }: { toast: (m: string) => void }) {
   const on = useSyncExternalStore(onMic, micOn);
@@ -47,6 +49,9 @@ export function EffectRow({ e, i, n, advanced, toast, onChange, onRemove, onMove
       </div>
       {e.id === "media" && <MediaPicker value={e.mediaId} onPick={(id) => onChange({ mediaId: id })} toast={toast} />}
       {e.id === "text" && <Row label="Text"><input className="name-in" value={e.text ?? ""} onChange={(ev) => onChange({ text: ev.target.value })} /></Row>}
+      {e.id === "text" && <div className="chip-grid tiny" role="group" aria-label="Add from the Band page">{[["{names}", "＋ Their names"], ["{date}", "＋ The date"], ["{countdown}", "＋ Break clock"]].map(([w, l]) => <button key={w} className="chip" onClick={() => onChange({ text: !e.text?.trim() || e.text === "VERTIGO" ? w : `${e.text.trimEnd()} ${w}` })}>{l}</button>)}</div>}
+      {e.id === "dance" && <DanceCamera />}
+      {e.id === "burst" && <p className="note">Turn the mic on to hear the kick drum. Set where the drummer is in the menu, under <b>Band</b>.</p>}
       {e.id === "text" && <>
         <div className="grid-label">How the words move</div>
         <div className="chip-grid tiny">{MOVES.map((m) => <button key={m.id} className={`chip ${(e.move ?? "scroll") === m.id ? "on" : ""}`} aria-pressed={(e.move ?? "scroll") === m.id} onClick={() => onChange({ move: m.id })}>{m.label}</button>)}</div>
@@ -57,7 +62,7 @@ export function EffectRow({ e, i, n, advanced, toast, onChange, onRemove, onMove
         <div className="grid-label">Font</div>
         <div className="font-grid" role="radiogroup" aria-label="Font">
           {FONTS.map((f) => <button key={f.id} role="radio" aria-checked={fontOf(e.font).id === f.id} className={`font-chip ${fontOf(e.font).id === f.id ? "on" : ""}`} onClick={() => onChange({ font: f.id })}>
-            <span style={{ fontFamily: f.family, fontWeight: f.weight, fontSize: 20 * f.size }}>{e.text?.trim().slice(0, 24) || "Your words"}</span><small>{f.label}</small></button>)}
+            <span style={{ fontFamily: f.family, fontWeight: f.weight, fontSize: 20 * f.size }}>{fillWords(e.text ?? "").trim().slice(0, 24) || "Your words"}</span><small>{f.label}</small></button>)}
         </div>
       </>}
       <Slider label="Strength" tip="How strong this effect is." value={e.intensity} min={0} max={1} onChange={(v) => onChange({ intensity: v })} format={(v) => `${Math.round(v * 100)}%`} />

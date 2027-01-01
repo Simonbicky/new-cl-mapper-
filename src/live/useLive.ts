@@ -1,8 +1,10 @@
 // Everything that runs a show live: cue Go/Back with a fade, keyboard and page-turner pedals,
 // keeping an output window in step, and answering a phone remote.
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { OutputSettings, Session } from "../store/session";
-import { micBands, micLevel, micOn, onMic } from "../modes/fx/audio";
+import type { Band, OutputSettings, Session } from "../store/session";
+import { micBands, micLevel, micOn, onKick, onMic, setKickSense } from "../modes/fx/audio";
+import { lineUp, tellBeat } from "../modes/fx/tempo";
+import { isPad, PADS, type PadId } from "./pads";
 import { listen, post, send } from "./bus";
 import { applyCue, autoNext, cuesIn, isStopped, loops, stepIdx, stepOf, stopped } from "./cues";
 import { editsOf, newCode, safeEdits, startHost, type HostStatus, type RemoteCmd } from "./remote";
@@ -91,10 +93,19 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   const back = useCallback(() => { const s = cur.current, n = s ? cuesIn(s).length : 0; if (n) goto(stepIdx(s!.cueIdx, n, -1)); }, [goto]);
   const blackout = useCallback((on: boolean) => { const s = cur.current; if (s) play({ frames: { ...s.frames, blackout: on } }); }, [play]);
 
+  // the band: none of this is an edit, so Undo leaves it alone
+  const setBand = useCallback((p: Partial<Band>) => { const s = cur.current; if (s) play({ band: { ...s.band, ...p } }); }, [play]);
+  const pad = useCallback((id: PadId, on: boolean) => send({ type: "pad", id, on }), []);
+  const rest = useCallback((mins: number | null) => setBand({ breakEnd: mins ? Date.now() + mins * 60000 : undefined }), [setBand]);
+  useEffect(() => onKick((v) => send({ type: "hit", v })), []);
+  useEffect(() => setKickSense(session?.band?.sense), [session?.band?.sense]);
+
   const midi = useMidi(cur, update, (d) => {
     const s = cur.current; if (!s) return;
     if (d.act === "cue") { const f = findCue(s, d.id); if (f) goto(f.idx, 0, f.playing); }
     else if (d.act === "scene") startScene(d.id || null);
+    else if (d.act === "pad") { pad(d.id, true); after(() => pad(d.id, false), d.id === "drop" ? 900 : d.id === "white" ? 80 : 1800); } // MIDI lets go by itself
+    else if (d.act === "solo") setBand({ solo: !s.band?.solo });
     else if (d.act === "blackout") blackout(!s.frames.blackout);
     else ({ go, back, stop, hold })[d.act]();
   });
@@ -116,11 +127,17 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
       else if (e.key === "b" || e.key === "B") blackout(!cur.current?.frames.blackout);
       else if (e.key === "s" || e.key === "S") stop();
       else if (e.key === "h" || e.key === "H") hold();
+      else if (PADS[+e.key - 1]) { if (!e.repeat) { down.add(e.key); pad(PADS[+e.key - 1].id, true); } }
+      else if (e.key === String(PADS.length + 1) && !e.repeat) setBand({ solo: !cur.current?.band?.solo });
     };
+    const down = new Set<string>(); // pads held on the keyboard
+    const onUp = (e: KeyboardEvent) => { if (down.delete(e.key)) pad(PADS[+e.key - 1].id, false); };
+    const letGo = () => { down.forEach((k) => pad(PADS[+k - 1].id, false)); down.clear(); };
     const onClick = (e: MouseEvent) => { const a = document.activeElement as HTMLElement | null; if (e.detail > 0 && a?.closest("button, [role=button]")) a.blur(); };
+    window.addEventListener("keyup", onUp); window.addEventListener("blur", letGo);
     window.addEventListener("keydown", onKey); window.addEventListener("click", onClick);
-    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("click", onClick); };
-  }, [go, back, blackout, stop, hold]);
+    return () => { letGo(); window.removeEventListener("keyup", onUp); window.removeEventListener("blur", letGo); window.removeEventListener("keydown", onKey); window.removeEventListener("click", onClick); };
+  }, [go, back, blackout, stop, hold, pad, setBand]);
 
   // Perform starts the show: play-once videos begin again, here and in the output window
   useEffect(() => { if (perform.on) send({ type: "restart" }); }, [perform.on]);
@@ -139,7 +156,7 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
 
   // output window on the same device
   useEffect(() => { if (session) post({ type: "session", session }); }, [session]);
-  useEffect(() => listen((m) => { if (m.type === "hello" && cur.current) post({ type: "session", session: cur.current }); }), []);
+  useEffect(() => listen((m) => { if (m.type === "hello" && cur.current) { post({ type: "session", session: cur.current }); tellBeat(); } }), []);
 
   // phone remote
   const [remoteOn, setRemoteOn] = useState(() => localStorage.getItem("tfdemo-remote") === "1");
@@ -167,6 +184,11 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
       else if (c.cmd === "scene") (c.id ? startScene(c.id) : cancel({ playing: undefined, cueIdx: -1 }));
       else if (c.cmd === "blackout") blackout(c.on);
       else if (c.cmd === "bright") update({ output: { ...outputOf(s), brightness: c.v } });
+      else if (c.cmd === "pad") { if (isPad(c.id)) pad(c.id, !!c.on); }
+      else if (c.cmd === "energy") { if (Number.isFinite(c.v)) setBand({ energy: Math.min(1, Math.max(0, c.v)) }); }
+      else if (c.cmd === "solo") setBand({ solo: !!c.on }); else if (c.cmd === "shield") setBand({ shield: !!c.on });
+      else if (c.cmd === "break") rest(c.mins && Number.isFinite(c.mins) ? Math.min(120, Math.max(1, c.mins)) : null);
+      else if (c.cmd === "tap") { lineUp(); if (c.bpm && c.bpm >= 40 && c.bpm <= 240) play({ fx: { ...s.fx, bpm: Math.round(c.bpm) } }); }
       else if (c.cmd === "edit") { seen.current = { ...seen.current, [c.from]: c.n }; update(safeEdits(c.edits)); tellEdit(); }
       else if (c.cmd === "undo") historyRef.current.undo(); else if (c.cmd === "redo") historyRef.current.redo();
       else if (c.cmd === "hello-edit") { editing.current = true; tellEdit(); }
@@ -180,10 +202,10 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   useEffect(tellEdit, [session, history.canUndo, history.canRedo, tellEdit]);
   useEffect(() => {
     if (!session || !host.current) return;
-    host.current.broadcast({ name: session.name, cues: cuesIn(session).map((c) => c.name), scenes: session.scenes?.map((x) => ({ id: x.id, name: x.name })), playing: session.playing, idx: session.cueIdx ?? -1, blackout: session.frames.blackout, brightness: outputOf(session).brightness, performing: perform.on, timed: auto ? (auto.held !== undefined ? "held" : "on") : undefined });
-  }, [session?.cues, session?.scenes, session?.playing, session?.cueIdx, session?.frames.blackout, session?.output, session?.name, perform.on, status.remotes, auto]);
+    host.current.broadcast({ name: session.name, cues: cuesIn(session).map((c) => c.name), scenes: session.scenes?.map((x) => ({ id: x.id, name: x.name })), playing: session.playing, idx: session.cueIdx ?? -1, blackout: session.frames.blackout, brightness: outputOf(session).brightness, performing: perform.on, energy: session.band?.energy, solo: session.band?.solo, shield: session.band?.shield, breakEnd: session.band?.breakEnd, bpm: session.fx.bpm, timed: auto ? (auto.held !== undefined ? "held" : "on") : undefined });
+  }, [session?.cues, session?.scenes, session?.playing, session?.cueIdx, session?.frames.blackout, session?.output, session?.name, session?.band, session?.fx.bpm, perform.on, status.remotes, auto]);
 
   useEffect(() => () => timers.current.forEach(forget), []);
-  return { go, back, goto, stop, hold, cancel, auto, blackout, midi, song, startScene, remote: { on: remoteOn, setOn: setRemoteOn, code, newCode: () => setCode(newCode()), status } };
+  return { go, back, goto, stop, hold, cancel, auto, blackout, midi, song, startScene, setBand, pad, rest, remote: { on: remoteOn, setOn: setRemoteOn, code, newCode: () => setCode(newCode()), status } };
 }
 export type Live = ReturnType<typeof useLive>;

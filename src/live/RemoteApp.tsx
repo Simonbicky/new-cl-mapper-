@@ -1,5 +1,6 @@
 // The screen on the remote phone: big Go and Back, the cue list, blackout and brightness.
 import { useEffect, useRef, useState } from "react";
+import { BandRemote } from "./BandRemote";
 import { RemoteEditor } from "./RemoteEditor";
 import { connectRemote, type HostMsg, type RemoteCmd, type RemoteState } from "./remote";
 import { useCallback } from "react";
@@ -33,6 +34,7 @@ export function RemoteApp({ code }: { code: string }) {
         <button className="stop-btn" disabled={!ok || !st || (st.blackout && st.idx < 0)} onClick={() => send({ cmd: "stop" })}>■ Stop</button>
         <button className="go-btn" disabled={!ok || !st?.cues.length} onClick={() => send({ cmd: "go" })}>GO ▶</button>
       </div>
+      {st && <BandRemote st={st} ok={ok} send={send} quiet={(c) => link.current?.send(c)} />}
       {st?.timed && <div className="btns"><button className="btn" disabled={!ok} onClick={() => send({ cmd: "hold" })}>{st.timed === "held" ? "▶ Carry on" : "❚❚ Hold this look"}</button></div>}
       {st && st.blackout && st.idx < 0 && <p className="cue-next">Stopped. GO starts from the top.</p>}
       {st && st.cues.length > 0 && <p className="cue-next">Next: {((st.idx + 1) % st.cues.length) + 1}. {st.cues[(st.idx + 1) % st.cues.length]}</p>}

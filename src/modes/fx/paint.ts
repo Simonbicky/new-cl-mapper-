@@ -2,6 +2,8 @@ import { clipOf, clipVideo } from "../../media/clip";
 import type { ClipSet } from "../../store/session";
 import { MORE, type MoreId } from "./moreFx";
 import { paintText } from "./textFx";
+import { BAND_FX, type BandFxId } from "./bandFx";
+import { timeFor } from "../../live/band";
 // Draws one effect inside a shape. Shared by the FX tab and the Frames tab.
 import type { Effect, Pt } from "../../store/session";
 import { compositeFor, effectAlpha } from "./effects";
@@ -206,6 +208,7 @@ export function paint(ctx: CanvasRenderingContext2D, s: { points: Pt[] }, e: Eff
   ctx.globalAlpha = a;
   ctx.globalCompositeOperation = compositeFor(e.blend);
   ctx.fillStyle = e.color;
+  beat = timeFor(e.id, beat);
   const t = beat * e.speed;
   if (e.id === "rainbow") {
     const g = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h), h0 = (t * 60 + index * 45) % 360;
@@ -267,6 +270,8 @@ export function paint(ctx: CanvasRenderingContext2D, s: { points: Pt[] }, e: Eff
     }
   } else if (e.id === "text") {
     paintText(ctx, b, e, t);
+  } else if (e.id in BAND_FX) {
+    BAND_FX[e.id as BandFxId]({ ctx, b, e, t, level });
   } else if (e.id in MORE) {
     MORE[e.id as MoreId]({ ctx, b, e, t, level });
   } else if (EXTRA[e.id]) {

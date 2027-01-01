@@ -46,6 +46,17 @@ Phone-first projection mapping app for Simon Byrne's Minor Project (DkIT, MA Cre
 - **Edit from the phone remote** (Edit the projection): the same shapes, tools and effects, changing the wall as you go. Photos and videos added on the remote are sent to the show device. Camera Snap there measures from the projector's lit picture.
 - **Loop**: per video, plus **Loop all videos** (Map → Show, or Live → Output). With loop off a video holds its last frame.
 
+## Band (top-left menu)
+
+For a live wedding band in front of a backdrop.
+
+- **Hit pads**: Confetti, Hearts, White-out, The drop (hold for black, let go for the bang), Drum hit, Drum solo. Here, on the phone remote, on keys 1 to 6, or by MIDI.
+- **Energy**: one fader from first dance to last song. Speed, brightness and colour together; effects on the beat stay on it.
+- **This wedding**: names, date and two colours, typed once. Text uses them as `{names}`, `{date}` and `{countdown}`.
+- **Drummer**: show where they are, then **Drum burst** comes from behind them on each kick (mic, MIDI, or the tapped tempo), **Keep light off them** shades them, and **Drum solo** picks them out.
+- **Dancefloor**: the camera turns movement into light. Nothing is recorded or sent.
+- **Break**: photos, names and a clock on the biggest shape.
+
 ## Built-in ghosts
 
 Clips in `public/library/`, listed in `public/library/library.json` (`[{ "file": "name.mp4", "name": "Label" }]`), appear on everyone's Ghosts shelf. This repo and site are public, so anything there can be seen and downloaded by anyone. Clips added inside the app stay on that device.

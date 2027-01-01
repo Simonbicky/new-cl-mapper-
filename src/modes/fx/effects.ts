@@ -71,6 +71,8 @@ export const EFFECTS: { id: EffectId; label: string; group: string; tip: string;
   { id: "eyes", label: "Watching eyes", group: "Ghosts", tip: "Pairs of eyes that open, look around and blink.", color: "#ffd23e" },
   { id: "bats", label: "Bats", group: "Ghosts", tip: "Bats flapping across.", color: "#a99bd6" },
   { id: "static", label: "TV static", group: "Ghosts", tip: "An old television with no signal.", color: "#dfe8ff" },
+  { id: "burst", label: "Drum burst", group: "Band", tip: "Rings and sparks thrown out from behind the drummer on each kick. Needs the mic or MIDI to hear the kicks; otherwise it goes by the tempo.", color: "#f5b04c" },
+  { id: "dance", label: "Dancefloor", group: "Band", tip: "Whoever is moving in front of this device's camera, as glowing shapes. Point the camera at the dancefloor, not at the projection.", color: "#4aa8ff" },
   { id: "bars", label: "EQ bars", group: "Sound", tip: "Bars that bounce with the music (tap the mic first)." },
   { id: "scope", label: "Sound wave", group: "Sound", tip: "A glowing wave that grows with the music (tap the mic first).", color: "#00e5ff" },
   { id: "text", label: "Text", group: "Content", tip: "Your own words: scrolling, waving, typing out and more, in ten fonts." },

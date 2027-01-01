@@ -1,0 +1,77 @@
+// What makes the show a wedding band's: the couple's names, where the drummer sits, how lively things are, and the break.
+// The effects are painted outside React, so the show being drawn is kept here for them to read.
+import type { Band, Effect, Surface } from "../store/session";
+import { listen } from "./bus";
+
+export const KIT = { x: 0.5, y: 0.78, w: 0.26, h: 0.4 };
+export const C1 = "#f5b04c", C2 = "#ff9fb8";
+
+let cur: Band = {}, biggest: string | undefined;
+const area = (s: Surface) => { const [a, b, c, d] = s.corners; return Math.abs((a.x * b.y - b.x * a.y) + (b.x * c.y - c.x * b.y) + (c.x * d.y - d.x * c.y) + (d.x * a.y - a.x * d.y)) / 2; };
+/** The largest shape: on a gig that's the backdrop. */
+export const backdropOf = (list: Surface[]): Surface | undefined => list.reduce<Surface | undefined>((m, s) => (!m || area(s) > area(m) ? s : m), undefined);
+export function setBand(b: Band | undefined, surfaces: Surface[]) { cur = b ?? {}; biggest = backdropOf(surfaces)?.id; }
+export const band = () => cur;
+export const isBackdrop = (id: string) => id === biggest;
+
+// words
+export const names = (b: Band) => [b.a, b.b].map((x) => x?.trim()).filter(Boolean).join(" & ") || "Your names";
+const two = (n: number) => String(n).padStart(2, "0");
+/** Minutes and seconds left, or null with no break on. A break left running is forgotten after ten minutes. */
+export function breakLeft(b: Band, now = Date.now()): number | null {
+  if (!b.breakEnd || now > b.breakEnd + 600000) return null;
+  return Math.max(0, Math.ceil((b.breakEnd - now) / 1000));
+}
+export const clock = (sec: number) => `${Math.floor(sec / 60)}:${two(sec % 60)}`;
+/** Swap {names}, {date} and {countdown} for this wedding's. */
+export const fillWords = (text: string, b = cur, now = Date.now()) => (!text.includes("{") ? text
+  : text.replace(/\{names\}/gi, names(b)).replace(/\{date\}/gi, b.date?.trim() ?? "").replace(/\{countdown\}/gi, clock(breakLeft(b, now) ?? 0)));
+
+// energy
+/** What the fader does: 0 is a first dance, 0.5 leaves everything as it was made, 1 is the last song. */
+export function energyLook(e = 0.5): { rate: number; bright: number; sat: number } {
+  const v = Math.min(1, Math.max(0, e)), mix = (lo: number, hi: number) => (v < 0.5 ? lo + (1 - lo) * v * 2 : 1 + (hi - 1) * (v - 0.5) * 2);
+  return { rate: mix(0.35, 2), bright: mix(0.6, 1.2), sat: mix(0.7, 1.5) };
+}
+/** Goes with the picture's own brightness, as a CSS filter. */
+export function lookFilter(brightness: number, e?: number): string | undefined {
+  const k = energyLook(e), b = brightness * k.bright;
+  return [b !== 1 && `brightness(${+b.toFixed(3)})`, k.sat !== 1 && `saturate(${+k.sat.toFixed(3)})`].filter(Boolean).join(" ") || undefined;
+}
+/** Effects that land on the beat keep to it, however lively things are. */
+const ON_BEAT = new Set<Effect["id"]>(["pulse", "strobe", "chase", "checker", "ripple", "hearts", "burst", "text"]);
+let flowBeat: number | null = null, extra = 0;
+/** Time for everything else, running faster or slower. It is added up as it goes, so moving the fader never makes a picture jump. */
+export function timeFor(id: Effect["id"], beat: number): number {
+  if (ON_BEAT.has(id)) return beat;
+  if (flowBeat !== null && beat !== flowBeat) { const d = beat - flowBeat; if (d > 0 && d < 8) extra += d * (energyLook(cur.energy).rate - 1); }
+  flowBeat = beat;
+  return beat + extra;
+}
+/** The couple's two colours in turn, when asked for. Words keep their own colour, so they stay readable. */
+export const dress = (e: Effect, i: number, b = cur): Effect => (b.tint && e.id !== "text" && e.id !== "media" ? { ...e, color: i % 2 ? b.c2 ?? C2 : b.c1 ?? C1 } : e);
+
+// kicks, heard by the mic or sent by MIDI
+let hits: { at: number; v: number }[] = [], heardAt = -Infinity;
+export function addHit(v = 1, now = performance.now()) { hits = [...hits.filter((h) => now - h.at < 2500), { at: now, v }]; heardAt = now; }
+/** Each kick still on screen: its age in beats at 120, how hard it was, and a number that stays with it. null: nothing to hear, so go by the tempo. */
+export function liveHits(listening: boolean, now = performance.now()): { age: number; v: number; seed: number }[] | null {
+  if (!listening && now - heardAt > 20000) return null;
+  return hits.filter((h) => now - h.at < 2500).map((h) => ({ age: (now - h.at) / 500, v: h.v, seed: Math.round(h.at) % 9973 }));
+}
+/** From the tempo instead: one on every beat. */
+export const beatHits = (t: number) => { const n = Math.floor(t), f = t - n; return [0, 1, 2].map((k) => ({ age: f + k, v: 1, seed: (((n - k) % 9973) + 9973) % 9973 })); };
+if (typeof window !== "undefined") listen((m) => { if (m.type === "hit") addHit(m.v); });
+
+/** Finds kick drum hits in the loudness of the low end: a sudden jump well above how loud it has been. */
+export function kickFinder() {
+  let avg = 0, was = 0, last = -Infinity;
+  return (v: number, t: number, sense = 0.5): number => {
+    const floor = 0.03 - sense * 0.026, over = 2.05 - sense * 1.2;
+    const hit = v > floor && v > avg * over && v > was && t - last > 170;
+    const k = hit ? Math.min(1, 0.65 + 0.35 * Math.min(1, v / Math.max(0.0001, avg * over * 2))) : 0;
+    avg += (v - avg) * (v > avg ? 0.06 : 0.1); was = v;
+    if (hit) last = t;
+    return k;
+  };
+}

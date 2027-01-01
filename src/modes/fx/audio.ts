@@ -1,4 +1,5 @@
 // The phone's mic as a sound source, so effects move with the band.
+import { kickFinder } from "../../live/band";
 export const rms = (buf: Float32Array) => Math.sqrt(buf.reduce((a, v) => a + v * v, 0) / Math.max(1, buf.length));
 
 /** Average a byte spectrum into n bars, each 0–1. */
@@ -9,6 +10,21 @@ export function bandLevels(spec: Uint8Array, n: number): number[] {
     for (let k = a; k < b; k++) s += spec[k];
     return s / Math.max(1, b - a) / 255;
   });
+}
+
+// kick drum: everything above it is filtered off, then listened to on its own
+let lowEnd: AnalyserNode | null = null, kickTimer = 0;
+const low = new Float32Array(1024), kicks = new Set<(v: number) => void>();
+let sense = 0.5;
+export const setKickSense = (v = 0.5) => { sense = v; };
+/** Told each time the mic hears a kick, with how hard it was (0–1). */
+export const onKick = (fn: (v: number) => void) => { kicks.add(fn); return () => { kicks.delete(fn); }; };
+function hearKicks(ac: AudioContext, src: AudioNode) {
+  const cut = () => { const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 85; f.Q.value = 0.7; return f; };
+  const a = cut(), b = cut(); lowEnd = ac.createAnalyser(); lowEnd.fftSize = 1024;
+  src.connect(a).connect(b).connect(lowEnd);
+  const find = kickFinder();
+  kickTimer = window.setInterval(() => { if (!lowEnd) return; lowEnd.getFloatTimeDomainData(low); const v = find(rms(low), performance.now(), sense); if (v) kicks.forEach((f) => f(v)); }, 12);
 }
 
 let analyser: AnalyserNode | null = null;
@@ -34,7 +50,8 @@ async function open(): Promise<boolean> {
     ctx = new AudioContext();
     const a = ctx.createAnalyser();
     a.fftSize = 1024; a.smoothingTimeConstant = 0.6;
-    ctx.createMediaStreamSource(stream).connect(a);
+    const src = ctx.createMediaStreamSource(stream); src.connect(a);
+    try { hearKicks(ctx, src); } catch { /* the rest still follows the volume */ }
     stream.getTracks().forEach((t) => { t.onended = stopMic; }); // unplugged, or the phone took it away
     analyser = a;
     listeners.forEach((f) => f());
@@ -45,6 +62,7 @@ async function open(): Promise<boolean> {
 export function stopMic() {
   stream?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
   ctx?.close().catch(() => {});
+  clearInterval(kickTimer); lowEnd = null;
   stream = null; ctx = null; analyser = null; level = 0;
   listeners.forEach((f) => f());
 }

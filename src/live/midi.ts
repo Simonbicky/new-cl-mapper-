@@ -2,6 +2,7 @@
 import type { MidiBind, MidiDo, Session } from "../store/session";
 import { cuesIn } from "./cues";
 import { pagesOf } from "./pages";
+import { PADS } from "./pads";
 
 export type MidiMsg = { type: "note" | "pc" | "cc"; ch: number; num: number; value: number };
 /** Note on, program change or control change. Note offs, clock and the rest are ignored. Channels count from 1. */
@@ -50,5 +51,6 @@ export function findCue(s: Session, id: string): { idx: number; playing: string 
 export function doName(s: Session, d: MidiDo): string {
   if (d.act === "cue") { const f = findCue(s, d.id), c = f && (f.playing ? s.scenes?.find((x) => x.id === f.playing)?.cues : s.cues)?.[f.idx]; return c ? `Cue ${f!.idx + 1}, ${c.name}` : "A cue that's been deleted"; }
   if (d.act === "scene") { const p = pagesOf(s).find((x) => (x.id ?? "") === d.id); return p ? `${p.song ? "♪ " : ""}${p.name}` : "A scene that's been deleted"; }
-  return { go: "GO", back: "Back", stop: "Stop", hold: "Hold", blackout: "Blackout on and off" }[d.act];
+  if (d.act === "pad") return `${PADS.find((p) => p.id === d.id)?.label ?? "Pad"} (hit pad)`;
+  return { go: "GO", back: "Back", stop: "Stop", hold: "Hold", blackout: "Blackout on and off", solo: "Solo spotlight on and off" }[d.act];
 }

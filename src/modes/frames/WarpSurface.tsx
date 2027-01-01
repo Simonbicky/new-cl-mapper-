@@ -6,6 +6,10 @@ import { micBands, micLevel, micOn } from "../fx/audio";
 import { isAway } from "../../store/db";
 import { clipEl } from "../fx/paint";
 import { beatAt } from "../fx/tempo";
+import { band, breakLeft, KIT, lookFilter } from "../../live/band";
+import { padsBusy } from "../../live/pads";
+import { holdDance } from "../../media/dance";
+import { apply, homography } from "./homography";
 import { surfaceContent } from "./layouts";
 import { drawWarped } from "./glWarp";
 import { maskReady, paintSurface } from "./surfaceCanvas";
@@ -21,6 +25,14 @@ function frameAudio(now: number) {
 export const contentsOf = (s: Surface) => (s.cells ? s.cells.map((c) => c.content) : [surfaceContent(s)]);
 export const showsLive = (s: Surface) => contentsOf(s).some((c) => c.kind === "media" && c.mediaId === LIVE_ID);
 
+const hasFx = (s: Surface, id: string) => contentsOf(s).some((c) => c.kind === "effects" && c.effects?.some((e) => e.id === id));
+/** The drummer's place inside a shape (0–1 of its box). */
+export function kitIn(s: Surface, k: { x: number; y: number }) {
+  const inv = homography(s.corners, [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }]);
+  const p = inv && apply(inv, k);
+  return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null;
+}
+
 /** Is anything in this shape still moving or loading? Still pictures and colours aren't redrawn every frame. */
 function moving(s: Surface): boolean {
   return contentsOf(s).some((c, i) => {
@@ -32,7 +44,7 @@ function moving(s: Surface): boolean {
   });
 }
 
-export function WarpSurface({ s, W, H, test, bpm, editing }: { s: Surface; W: number; H: number; test: boolean; bpm: number; editing: boolean }) {
+export function WarpSurface({ s, W, H, test, bpm, editing, energy }: { s: Surface; W: number; H: number; test: boolean; bpm: number; editing: boolean; energy?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const props = useRef({ s, W, H, test, bpm, editing });
   props.current = { s, W, H, test, bpm, editing };
@@ -43,15 +55,18 @@ export function WarpSurface({ s, W, H, test, bpm, editing }: { s: Surface; W: nu
     if (liveCam.status === "off") startLive();
     return releaseLive;
   }, [cam]);
+  const dance = hasFx(s, "dance") && !isAway();
+  useEffect(() => (dance ? holdDance() : undefined), [dance]);
   useEffect(() => {
     const c = ref.current!, ctx = c.getContext("2d")!, flat = document.createElement("canvas"), fctx = flat.getContext("2d")!;
     let raf = 0, still = 0, was: unknown[] = [];
     const loop = () => {
       raf = requestAnimationFrame(loop);
       const { s, W, H, test, bpm, editing } = props.current, dpr = Math.min(2, devicePixelRatio || 1);
-      const now = [s, W, H, test, editing, dpr];
+      const t = performance.now(), resting = breakLeft(band()) !== null, pads = padsBusy(t);
+      const now = [s, W, H, test, editing, dpr, band(), resting, pads];
       const same = now.every((v, i) => v === was[i]);
-      still = same && (test || !moving(s)) && maskReady(s) ? still + 1 : 0;
+      still = same && (test || (!resting && !pads && !moving(s))) && maskReady(s) ? still + 1 : 0;
       if (still > 2 || !W || !H) return; // drawn a couple more times after everything settles, then left alone
       was = now;
       const geo = surfaceGeo(s), edge = surfaceOutline(s), b = boundsOf(edge);
@@ -68,13 +83,13 @@ export function WarpSurface({ s, W, H, test, bpm, editing }: { s: Surface; W: nu
       const k = Math.min(dpr, (contentsOf(s).some((x) => x.kind === "effects") ? 1024 : 2048) / Math.max(fw0, fh0));
       const fw = Math.max(16, Math.round(fw0 * k)), fh = Math.max(16, Math.round(fh0 * k));
       if (flat.width !== fw || flat.height !== fh) { flat.width = fw; flat.height = fh; }
-      const t = performance.now(), a = frameAudio(t);
+      const a = frameAudio(t);
       fctx.setTransform(fw / fw0, 0, 0, fh / fh0, 0, 0); // effects are drawn in screen pixels, so line widths match
-      paintSurface(fctx, s, fw0, fh0, beatAt(t, bpm), a.level, a.bands, test, editing);
+      paintSurface(fctx, s, fw0, fh0, beatAt(t, bpm), a.level, a.bands, test, editing, hasFx(s, "burst") ? kitIn(s, band().kit ?? KIT) : null);
       drawWarped(ctx, flat, geo, edge, (x, y) => ({ x: (x * W - x0) * dpr, y: (y * H - y0) * dpr }));
     };
     loop();
     return () => cancelAnimationFrame(raf);
   }, []);
-  return <canvas ref={ref} className="warp" style={{ opacity: s.opacity, mixBlendMode: s.blend, filter: s.brightness !== 1 ? `brightness(${s.brightness})` : undefined }} />;
+  return <canvas ref={ref} className="warp" style={{ opacity: s.opacity, mixBlendMode: s.blend, filter: lookFilter(s.brightness, energy) }} />;
 }

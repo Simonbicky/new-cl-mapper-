@@ -4,6 +4,7 @@ import { BAR, LABEL, type Bar, type BarItem, type ToolId } from "./tools";
 const ICON: Record<BarItem, string> = {
   modes: "M4 7h16M4 12h16M4 17h16", panel: "M4 7h9M19 7h1M4 17h1M11 17h9M13 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0M5 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0",
   progress: "M6 3h12M6 21h12M7 3c0 5 10 7 10 9s-10 4-10 9M17 3c0 5-10 7-10 9s10 4 10 9",
+  band: "M5 9a7 3 0 1 0 14 0a7 3 0 1 0 -14 0M5 9v7a7 3 0 0 0 14 0V9",
   projector: "M3 5h18v11H3zM8 20h8M12 16v4",
   add: "M12 5v14M5 12h14", backdrop: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01", more: "M5 12h.01M12 12h.01M19 12h.01",
   media: "M4 5h16v14H4zM10 9l5 3-5 3z", warp: "M5 6l14-2-2 15-11-2zM12 5l-.5 13M5.500 12l12.500-.500", mask: "M4 4h16v16H4zM8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0",

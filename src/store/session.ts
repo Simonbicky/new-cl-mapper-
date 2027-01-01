@@ -88,6 +88,7 @@ export type EffectId = "wash" | "strobe" | "pulse" | "chase" | "sweep" | "sparkl
   | "plasma" | "tunnel" | "spiral" | "stripes" | "checker" | "starfield" | "snow" | "rain" | "smoke" | "bubbles"
   | "spotlight" | "outline" | "lightning" | "breathe" | "confetti" | "ripple"
   | "lasers" | "aurora" | "disco" | "kaleido" | "vortex" | "hex" | "matrix" | "water" | "fireflies" | "embers" | "lava" | "petals" | "meteors"
+  | "burst" | "dance"
   | "fireworks" | "hearts" | "wisps" | "eyes" | "bats" | "candle" | "static" | "scope";
 export type Blend = "screen" | "add" | "multiply" | "normal";
 export type FontId = "modern" | "poster" | "elegant" | "classic" | "script" | "hand" | "type" | "neon" | "spooky" | "gothic";
@@ -117,7 +118,15 @@ export type Cue = {
   steps?: Cue[];
 };
 /** What a MIDI message does, and the message. Channels count from 1. */
-export type MidiDo = { act: "go" | "back" | "stop" | "hold" | "blackout" } | { act: "cue" | "scene"; id: string };
+export type MidiDo = { act: "go" | "back" | "stop" | "hold" | "blackout" | "solo" } | { act: "cue" | "scene"; id: string } | { act: "pad"; id: import("../live/pads").PadId };
+/** A wedding band's show. Kept apart from cues, so changing the couple never means changing a cue. */
+export type Band = {
+  /** The couple, the date as they'd write it, their colours, and whether effects should use them. */ a?: string; b?: string; date?: string; c1?: string; c2?: string; tint?: boolean;
+  /** The drummer on the picture: middle and size, 0–1 of the stage. */ kit?: { x: number; y: number; w: number; h: number }; /** Being dragged into place. */ placing?: boolean;
+  /** Keep light off the drummer, how dark, and the solo spotlight. */ shield?: boolean; dark?: number; solo?: boolean;
+  /** 0 first dance, 0.5 as made, 1 last song. */ energy?: number; /** How easily the mic counts something as a kick, 0–1. */ sense?: number;
+  /** When the band is back on (clock time, ms), and photos for the break. */ breakEnd?: number; photos?: string[];
+};
 export type MidiBind = { type: "note" | "pc" | "cc"; ch: number; num: number; do: MidiDo };
 /** A saved list of cues, kept apart from the list being worked on. (Not the 3D scene.) */
 export type CueScene = { id: string; name: string; cues: Cue[]; loop?: boolean; song?: Song };
@@ -134,7 +143,7 @@ export type Session = {
   cues?: Cue[]; cueIdx?: number; cueLoop?: boolean;
   scenes?: CueScene[]; /** The scene GO, Back and cueIdx are working through; none means the cue list. */ playing?: string;
   /** The scene tab being looked at, and the first tab's name. */ page?: string; mainName?: string; mainSong?: Song;
-   output?: OutputSettings; snap?: boolean;
+   output?: OutputSettings; snap?: boolean; band?: Band;
   midi?: MidiBind[]; /** What program numbers pick by themselves: cues unless set, scenes, or nothing. */ midiPrograms?: false | "scene";
   /** Looping: the setting for every video, and videos that differ from it (by library id). */
   loopAll?: boolean; loops?: Record<string, boolean>;

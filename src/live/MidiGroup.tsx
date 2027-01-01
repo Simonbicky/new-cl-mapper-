@@ -3,9 +3,10 @@ import { Btn, Group, Row, Seg, Toggle } from "../shell/ui";
 import type { MidiDo, Session } from "../store/session";
 import { doName, midiName, sameDo } from "./midi";
 import { pagesOf } from "./pages";
+import { PADS } from "./pads";
 import type { Midi } from "./useMidi";
 
-const BASIC: MidiDo[] = [{ act: "go" }, { act: "back" }, { act: "stop" }, { act: "hold" }, { act: "blackout" }];
+const BASIC: MidiDo[] = [{ act: "go" }, { act: "back" }, { act: "stop" }, { act: "hold" }, { act: "blackout" }, { act: "solo" }, ...PADS.map((p): MidiDo => ({ act: "pad", id: p.id }))];
 
 export function MidiGroup({ session, update, midi }: { session: Session; update: (p: Partial<Session>) => void; midi: Midi }) {
   const [help, setHelp] = useState(false);

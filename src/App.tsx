@@ -16,6 +16,7 @@ import { playEverything } from "./media/play";
 import { useLive, outputOf } from "./live/useLive";
 import { Guides } from "./live/Guides";
 import { OutputWrap } from "./live/OutputWrap";
+import { BandPanel } from "./live/BandPanel";
 import { ProjectorPanel } from "./live/ProjectorPanel";
 import { useProjector } from "./live/projector";
 import { isPhone } from "./media/webcam";
@@ -56,7 +57,7 @@ export function App() {
   useEffect(() => { window.addEventListener("pointerdown", playEverything); return () => window.removeEventListener("pointerdown", playEverything); }, []);
 
   // the measuring lines must never end up in a show
-  useEffect(() => { if (perform.on && session && (session.frames.ruler || session.output?.guides)) update({ frames: { ...session.frames, ruler: undefined }, ...(session.output ? { output: { ...session.output, guides: false } } : {}) }); }, [perform.on]);
+  useEffect(() => { if (perform.on && session && (session.frames.ruler || session.output?.guides || session.band?.placing)) update({ ...(session.band ? { band: { ...session.band, placing: undefined } } : {}), frames: { ...session.frames, ruler: undefined }, ...(session.output ? { output: { ...session.output, guides: false } } : {}) }); }, [perform.on]);
 
   const close = () => { setSnap("hidden"); if (session) setTab(session.mode); };
   // on a phone the timeline and the cue buttons only fit together with the panel fully open
@@ -72,7 +73,7 @@ export function App() {
   const def = MODES.find((m) => m.id === session.mode)!;
   const open = (t: ToolId) => { setTool(t); setSnap(snap === "full" ? "full" : "peek"); setBarHidden(false); };
   const props = { session, update, live, advanced, perform: perform.on, toast, setFocusRight, setBusy, section: tool, sheetTop: snap === "peek" ? sheetTop(snap, vh) : undefined,
-    openSheet: () => open(session.mode === "frames" ? "more" : "panel"), peekSheet: close, closeSheet: close };
+    openSheet: () => open(session.band?.placing ? "band" : session.mode === "frames" ? "more" : "panel"), peekSheet: close, closeSheet: close };
   const panelDef = tab === "show" || tab === "live" ? null : MODES.find((m) => m.id === tab)!;
 
   const pickTab = (t: ModeId | "show" | "live") => {
@@ -148,6 +149,7 @@ export function App() {
         {tool === "modes" && <div className="mode-list">
           <button className="new-blank" onClick={onBlank}><b>＋ New blank session</b><small>Saves this one first</small></button>
           {tabs.filter((t) => !MORE_TABS.includes(t.id as ModeId)).map((t) => <button key={t.id} className={t.id === session.mode ? "on" : ""} aria-current={t.id === session.mode ? "page" : undefined} onClick={() => pickTab(t.id)}><b>{t.name}</b><small>{t.note}</small></button>)}
+          <button onClick={() => { if (session.mode !== "frames") { update({ mode: "frames" }); setTab("frames"); } open("band"); }}><b>Band</b><small>Names, drummer, hit pads, dancefloor, break</small></button>
           <button className={MORE_TABS.includes(session.mode) ? "on" : ""} onClick={() => open("progress")}><b>In progress ›</b><small>Ghost planner, Railway and 3D scene</small></button>
         </div>}
         {tool === "progress" && <div className="mode-list">
@@ -155,8 +157,9 @@ export function App() {
           {tabs.filter((t) => MORE_TABS.includes(t.id as ModeId)).map((t) => <button key={t.id} className={t.id === session.mode ? "on" : ""} aria-current={t.id === session.mode ? "page" : undefined} onClick={() => pickTab(t.id)}><b>{t.name}</b><small>{t.note}</small></button>)}
           <button className="wide" onClick={() => open("modes")}><b>‹ Back to the menu</b></button>
         </div>}
+        {tool === "band" && <BandPanel session={session} update={update} live={live} advanced={advanced} toast={toast} close={close} />}
         {tool === "projector" && <ProjectorPanel session={session} update={update} toast={toast} />}
-        <div hidden={tool === "modes" || tool === "progress" || tool === "projector"}>
+        <div hidden={tool === "modes" || tool === "band" || tool === "progress" || tool === "projector"}>
           {panelDef ? <panelDef.Panel {...props} /> : tab === "live" ? <LivePanel session={session} update={update} live={live} advanced={advanced} toast={toast} /> : <ShowPanel session={session} replace={replace} startBlank={onBlank} update={update} seed={seed} toast={toast} />}
         </div>
       </Sheet>

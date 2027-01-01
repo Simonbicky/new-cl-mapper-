@@ -1,7 +1,10 @@
 // Draws a whole surface (shape, windows, colours, media, effects, masks) into a flat 2D canvas.
 // WarpSurface then bends it onto the shape's outline.
 import type { Content, ShapeId, Surface } from "../../store/session";
-import { clipEl, paint } from "../fx/paint";
+import { clipEl, mediaEl, paint } from "../fx/paint";
+import { setKitAt } from "../fx/bandFx";
+import { band, breakLeft, dress, isBackdrop } from "../../live/band";
+import { paintBreak, paintPads } from "../../live/pads";
 import { defaultColour } from "./Content";
 import { surfaceContent } from "./layouts";
 import { maskImage } from "./masks";
@@ -29,6 +32,8 @@ function colourFill(ctx: Ctx, c: NonNullable<Content["colour"]>, w: number, h: n
   g.addColorStop(0, c.a); g.addColorStop(1, c.b); return g;
 }
 
+/** The drummer's place in the picture being painted, in its pixels. */
+let kit: Pt | null = null;
 function drawContent(ctx: Ctx, owner: string, c: Content, shape: ShapeId | "frame", x: number, y: number, w: number, h: number, beat: number, index: number, level: number, bands: number[], editing: boolean, outline?: Pt[]) {
   ctx.save();
   ctx.translate(x, y);
@@ -40,7 +45,8 @@ function drawContent(ctx: Ctx, owner: string, c: Content, shape: ShapeId | "fram
     const { a: kx, d: ky } = ctx.getTransform(), lw = Math.max(1, Math.round(w * kx)), lh = Math.max(1, Math.round(h * ky)), l = layer.getContext("2d")!;
     if (layer.width !== lw || layer.height !== lh) { layer.width = lw; layer.height = lh; } else { l.setTransform(1, 0, 0, 1, 0, 0); l.clearRect(0, 0, lw, lh); }
     l.setTransform(lw / w, 0, 0, lh / h, 0, 0);
-    for (const e of c.effects) paint(l, { points: outline ?? polys(shape)[0] }, e, beat, index, w, h, level, bands);
+    setKitAt(kit && { x: kit.x - x, y: kit.y - y });
+    c.effects.forEach((e, i) => paint(l, { points: outline ?? polys(shape)[0] }, dress(e, i), beat, index, w, h, level, bands));
     ctx.drawImage(layer, 0, 0, w, h);
   }
   else if (c.kind === "media" && c.mediaId) {
@@ -78,7 +84,8 @@ function maskFor(s: Surface, w: number, h: number): HTMLImageElement | null {
 }
 export const maskReady = (s: Surface) => !waiting.has(s.id);
 
-export function paintSurface(ctx: Ctx, s: Surface, w: number, h: number, beat: number, level: number, bands: number[], test: boolean, editing: boolean) {
+export function paintSurface(ctx: Ctx, s: Surface, w: number, h: number, beat: number, level: number, bands: number[], test: boolean, editing: boolean, drummer: Pt | null = null) {
+  kit = drummer && { x: drummer.x * w, y: drummer.y * h };
   ctx.clearRect(0, 0, w, h);
   if (test) {
     ctx.fillStyle = "#111"; ctx.fillRect(0, 0, w, h);
@@ -97,6 +104,10 @@ export function paintSurface(ctx: Ctx, s: Surface, w: number, h: number, beat: n
     drawContent(ctx, s.id, surfaceContent(s), s.kind, 0, 0, w, h, beat, 0, level, bands, editing, s.outline);
     // solid black behind the content, inside the shape only
     ctx.save(); shapePath(ctx, s.kind, w, h, s.outline); ctx.globalCompositeOperation = "destination-over"; ctx.fillStyle = "#000"; ctx.fill("evenodd"); ctx.restore();
+  }
+  if (!test) {
+    if (breakLeft(band()) !== null) { if (isBackdrop(s.id)) paintBreak(ctx, w, h, mediaEl); else { ctx.save(); ctx.globalCompositeOperation = "source-atop"; ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h); ctx.restore(); } }
+    paintPads(ctx, w, h);
   }
   const im = maskFor(s, w, h);
   if (im) { ctx.globalCompositeOperation = "destination-in"; ctx.drawImage(im, 0, 0, w, h); ctx.globalCompositeOperation = "source-over"; }
