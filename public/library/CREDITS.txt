@@ -4,3 +4,7 @@ Photo: https://www.geograph.org.uk/photo/3023061
 Licence: https://creativecommons.org/licenses/by-sa/2.0/
 Changes: cropped, enlarged, sharpened and toned. The night version also has a new sky and moon, lit windows, a gas lamp and mist added; these were not in the photo.
 Both edited pictures are shared under the same licence, CC BY-SA 2.0.
+
+platform-night.jpg and platform-old.jpg
+Original pictures, drawn with code for this project by Claude (Anthropic). An imagined straight-on view in the style of
+the real Ardee station, not a photograph and not an accurate record of the building. No photo was copied into them.

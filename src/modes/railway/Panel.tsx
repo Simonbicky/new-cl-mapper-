@@ -70,7 +70,7 @@ export function RailwayPanel({ session, update, advanced, toast }: ModeProps) {
 
   return (
     <>
-      <Group title="Station" tip="What your ghosts appear in front of. The two Ardee ones are the real station.">
+      <Group title="Station" tip="What your ghosts appear in front of. Straight on: a flat platform drawn for side-view ghosts. Real photo: the actual Ardee station, seen at an angle.">
         <div className="chip-grid stations">
           {STATIONS.map((x) => <button key={x.label} className={`chip ${r.showBackdrop && r.backdropId === x.id ? "on" : ""}`} aria-pressed={r.showBackdrop && r.backdropId === x.id} onClick={() => set(changeStation(r, x.id))}>
             {x.id && <img src={libUrl(x.id)!.url} alt="" />}{x.label}</button>)}

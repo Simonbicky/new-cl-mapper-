@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { MediaView } from "../../media/MediaPicker";
 import type { Passenger, RailwayState } from "../../store/session";
 import type { ModeProps } from "../types";
-import { drawPlatform, isArdee } from "./platform";
+import { drawPlatform, isReady } from "./platform";
 
 export function RailwayStage({ session, update, perform, setFocusRight }: ModeProps) {
   const r = session.railway;
@@ -50,7 +50,7 @@ export function RailwayStage({ session, update, perform, setFocusRight }: ModePr
       <canvas ref={canvas} className="railway-bg" style={{ opacity: r.showBackdrop && !r.backdropId ? 1 : 0 }} />
       {r.showBackdrop && r.backdropId && <MediaView id={r.backdropId} fit="fill" className="railway-photo" />}
       {r.passengers.map((p) => (
-        <Body key={p.id} natural={isArdee(r.backdropId) && r.showBackdrop} className={`passenger ${p.id === sel?.id ? "sel" : ""}`} onPointerDown={(e) => down(e, p)}
+        <Body key={p.id} natural={isReady(r.backdropId) && r.showBackdrop} className={`passenger ${p.id === sel?.id ? "sel" : ""}`} onPointerDown={(e) => down(e, p)}
           style={{ left: `${p.x * 100}%`, top: `${p.feet * 100}%`, height: `${p.scale * 100}%`, mixBlendMode: boxOutput ? "normal" : "screen",
             transform: `translate(-50%, -100%)${boxOutput && p.flip ? " scaleY(-1)" : ""}` }}>
           <MediaView id={p.mediaId} fit="fit" />

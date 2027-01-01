@@ -10,7 +10,8 @@ export const SPOTS: Record<Spot, { label: string; x: number; feet: number; scale
 
 /** The real station: based on "Ardee station (1974)" © Albert Bridge, CC BY-SA 2.0 (see public/library/CREDITS.txt). */
 export const STATIONS: { id: string | undefined; label: string }[] = [
-  { id: "lib:ardee-night.jpg", label: "Ardee by night" }, { id: "lib:ardee-1974.jpg", label: "Ardee, old photo" }, { id: undefined, label: "Drawing" },
+  { id: "lib:platform-night.jpg", label: "Straight on, night" }, { id: "lib:platform-old.jpg", label: "Straight on, old" },
+  { id: "lib:ardee-night.jpg", label: "Real photo, night" }, { id: "lib:ardee-1974.jpg", label: "Real photo, old" }, { id: undefined, label: "Drawing" },
 ];
 /** The same places on the real station, sized to its doors and platform. */
 const PHOTO_SPOTS: typeof SPOTS = {
@@ -19,8 +20,19 @@ const PHOTO_SPOTS: typeof SPOTS = {
   bench: { label: "Goods shed", x: 0.54, feet: 0.57, scale: 0.21 },
   edge: { label: "Platform edge", x: 0.9, feet: 0.98, scale: 0.46 },
 };
-export const isArdee = (id?: string) => !!id && STATIONS.some((s) => s.id === id);
-export const spotsFor = (backdropId?: string) => (isArdee(backdropId) ? PHOTO_SPOTS : SPOTS);
+/** The drawn straight-on platform. Everyone stands side-on along it. */
+const FRONT_SPOTS: typeof SPOTS = {
+  door: { label: "By the door", x: 0.45, feet: 0.79, scale: 0.35 },
+  walk: { label: "Walking the platform", x: 0.24, feet: 0.84, scale: 0.4 },
+  bench: { label: "On the bench", x: 0.675, feet: 0.755, scale: 0.285 },
+  edge: { label: "By the lamp", x: 0.86, feet: 0.86, scale: 0.42 },
+};
+const isFront = (id?: string) => !!id && /^lib:platform-/.test(id);
+/** A ready-made station, where clips stand at their own full height. */
+export const isReady = (id?: string) => !!id && STATIONS.some((s) => s.id === id);
+/** Based on the real photo, so it needs its credit. */
+export const isArdee = (id?: string) => isReady(id) && !isFront(id);
+export const spotsFor = (backdropId?: string) => (isFront(backdropId) ? FRONT_SPOTS : isArdee(backdropId) ? PHOTO_SPOTS : SPOTS);
 /** Change the station. Anyone still standing on a marked spot moves to the same one there; anyone dragged elsewhere stays. */
 export function changeStation(r: RailwayState, backdropId?: string): Partial<RailwayState> {
   const a = spotsFor(r.backdropId), b = spotsFor(backdropId);
