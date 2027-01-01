@@ -106,7 +106,7 @@ export type Cue = {
   steps?: Cue[];
 };
 /** Applies to the whole picture when performing or in the output window. */
-export type OutputSettings = { flipH: boolean; flipV: boolean; rotate: 0 | 90 | 180 | 270; brightness: number };
+export type OutputSettings = { flipH: boolean; flipV: boolean; rotate: 0 | 90 | 180 | 270; brightness: number; /** Shape outlines on the projector while lining up. */ guides?: boolean };
 
 export type Session = {
   id: string; name: string; mode: ModeId; updated: number;

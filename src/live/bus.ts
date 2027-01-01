@@ -2,7 +2,11 @@
 // projector as a second screen), plus a local signal for cue fades.
 import type { Session } from "../store/session";
 
-export type BusMsg = { type: "session"; session: Session } | { type: "fade"; ms: number } | { type: "hello" } | { type: "restart" };
+export type BusMsg = { type: "session"; session: Session } | { type: "fade"; ms: number } | { type: "hello" } | { type: "restart" }
+  /** From the projector window: still here, and closing. */
+  | { type: "alive" } | { type: "bye" } | { type: "close" }
+  /** What the mic hears, as only the editing window has it. */
+  | { type: "sound"; on: boolean; level: number; bands: number[] };
 const ch: BroadcastChannel | null = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("tree-frames") : null;
 const local = new Set<(m: BusMsg) => void>();
 

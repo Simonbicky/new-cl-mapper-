@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Btn, Group, NumberIn, Row, Seg, Slider, Toggle } from "../shell/ui";
 import type { Cue, OutputSettings, Session } from "../store/session";
 import { captureCue, combineCues } from "./cues";
+import { ProjectorPanel } from "./ProjectorPanel";
 import { remoteLink } from "./remote";
 import { outputOf, type Live } from "./useLive";
 import { LoopAllToggle } from "../media/useLoops";
@@ -79,10 +80,7 @@ export function LivePanel({ session, update, live, advanced, toast }: { session:
         <Toggle label="Blackout" tip="Everything black, instantly. Keyboard: B." value={session.frames.blackout} onChange={live.blackout} />
       </Group>
 
-      <Group title="Second screen" tip="On a laptop with the projector plugged in: open the output window, drag it onto the projector's screen and tap it to go full screen. Keep editing in this window; the projector shows only the output.">
-        <div className="btns"><Btn kind="primary" onClick={() => { const w = window.open(`${location.pathname}#output`, "tf-output", "popup,width=1024,height=768"); if (!w) toast("Pop-up blocked — allow pop-ups for this site."); }}>Open output window</Btn></div>
-        <p className="note">Works on a laptop or desktop browser. On an iPhone, use Perform with the phone plugged into the projector instead.</p>
-      </Group>
+      <ProjectorPanel session={session} update={update} toast={toast} />
 
       <RemoteGroup live={live} toast={toast} />
 

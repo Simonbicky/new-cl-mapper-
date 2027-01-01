@@ -467,3 +467,12 @@ details.more[open] { padding-bottom: 8px; }
 .font-chip.on { border-color: var(--accent); }
 .font-chip span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
 .font-chip small { color: var(--muted); font-size: 12px; } .font-chip.on small { color: var(--accent); }
+
+/* projector window */
+.topbar { gap: 8px; } .mode-btn.to-right { margin-left: auto; } .mode-btn.live-on { border-color: var(--accent); color: var(--accent); }
+.no-cursor, .no-cursor * { cursor: none !important; }
+.wall-guides, .wall-guides svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 20; }
+.wall-guides polygon { fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.wall-guides polygon.on { stroke: var(--accent); stroke-width: 3; }
+.wall-guides i { position: absolute; z-index: 21; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 3px solid var(--accent); }
+.wall-guides i.on { background: #fff; }

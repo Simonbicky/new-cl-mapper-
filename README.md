@@ -31,6 +31,7 @@ Phone-first projection mapping app for Simon Byrne's Minor Project (DkIT, MA Cre
 - **Try effects quickly**: once a shape has an effect, the ▲ ▼ arrows above the toolbar step through the rest, keeping its colour and settings.
 - **Camera backdrop** (Map → Backdrop → Camera): the laptop webcam or phone camera, live behind your shapes. Off in Perform unless **Show in Perform** is on.
 - **Text** effect: eleven ways to move (scroll, pulse, wave, type out, ghost fade…), four fills, a size slider, and the ▲ ▼ arrows step through the moves. Pick from ten fonts. Nine come with the app, so they look the same on every device; Modern uses the device's own font.
+- **Projector screen** (laptop, **Projector** button at the top): a second window for the projector showing only the finished picture, while you edit on the laptop. Set the projector to *extend* the display. **Outlines on the wall** helps line up empty shapes.
 - **Loop**: per video, plus **Loop all videos** (Map → Show, or Live → Output). With loop off a video holds its last frame.
 
 ## Built-in ghosts

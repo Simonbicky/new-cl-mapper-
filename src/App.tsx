@@ -15,6 +15,9 @@ import { ErrorBoundary } from "./shell/ErrorBoundary";
 import { playEverything } from "./media/play";
 import { useLive, outputOf } from "./live/useLive";
 import { OutputWrap } from "./live/OutputWrap";
+import { ProjectorPanel } from "./live/ProjectorPanel";
+import { useProjector } from "./live/projector";
+import { isPhone } from "./media/webcam";
 import { LivePanel } from "./live/LivePanel";
 import { ExitPerform } from "./shell/ExitPerform";
 import { LoopContext, useLoops } from "./media/useLoops";
@@ -36,6 +39,7 @@ export function App() {
   const [busy, setBusy] = useState(false);
   const vh = useViewportH();
   const perform = usePerform();
+  const projecting = useProjector();
   const live = useLive(session, update, perform);
   useLoops(session);
 
@@ -44,7 +48,7 @@ export function App() {
   useEffect(() => { window.addEventListener("pointerdown", playEverything); return () => window.removeEventListener("pointerdown", playEverything); }, []);
 
   // the measuring lines must never end up in a show
-  useEffect(() => { if (perform.on && session?.frames.ruler) update({ frames: { ...session.frames, ruler: undefined } }); }, [perform.on]);
+  useEffect(() => { if (perform.on && session && (session.frames.ruler || session.output?.guides)) update({ frames: { ...session.frames, ruler: undefined }, ...(session.output ? { output: { ...session.output, guides: false } } : {}) }); }, [perform.on]);
 
   const close = () => { setSnap("hidden"); if (session) setTab(session.mode); };
   const bar = session ? barFor(session) : "idle";
@@ -103,6 +107,7 @@ export function App() {
       {!perform.on && <>
         <div className={`topbar ${busy ? "busy" : ""}`}>
           <button className="mode-btn" aria-label={`${def.name}. Go to another part of the app`} aria-expanded={tool === "modes" && snap !== "hidden"} onClick={() => (tool === "modes" && snap !== "hidden" ? close() : open("modes"))}><Icon id="modes" />{def.name}</button>
+          {!isPhone() && !barHidden && snap === "hidden" && bar !== "draw" && bar !== "pick" && <button className={`mode-btn to-right ${projecting ? "live-on" : ""}`} onClick={() => open("projector")}><Icon id="projector" />{projecting ? "Projector on" : "Projector"}</button>}
           {!barHidden && snap === "hidden" && bar !== "draw" && bar !== "pick" && <button className="mode-btn" onClick={() => setBarHidden(true)}>Hide tools</button>}
         </div>
         {bar === "shape" && !barHidden && snap === "hidden" && !f.selMask && !f.blackout && <FxStepper f={f} busy={busy} onChange={(frames) => update({ frames })} onOpen={() => onItem("media")} />}
@@ -121,7 +126,8 @@ export function App() {
           <button className="new-blank" onClick={onBlank}><b>＋ New blank session</b><small>Saves this one first</small></button>
           {tabs.map((t) => <button key={t.id} className={t.id === session.mode ? "on" : ""} aria-current={t.id === session.mode ? "page" : undefined} onClick={() => pickTab(t.id)}><b>{t.name}</b><small>{t.note}</small></button>)}
         </div>}
-        <div hidden={tool === "modes"}>
+        {tool === "projector" && <ProjectorPanel session={session} update={update} toast={toast} />}
+        <div hidden={tool === "modes" || tool === "projector"}>
           {panelDef ? <panelDef.Panel {...props} /> : tab === "live" ? <LivePanel session={session} update={update} live={live} advanced={advanced} toast={toast} /> : <ShowPanel session={session} replace={replace} startBlank={onBlank} update={update} seed={seed} toast={toast} />}
         </div>
       </Sheet>

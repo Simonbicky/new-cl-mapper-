@@ -2,6 +2,7 @@
 // keeping an output window in step, and answering a phone remote.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { OutputSettings, Session } from "../store/session";
+import { micBands, micLevel, micOn, onMic } from "../modes/fx/audio";
 import { listen, post, send } from "./bus";
 import { applyCue, autoNext, stepIdx, stepOf } from "./cues";
 import { newCode, startHost, type HostStatus, type RemoteCmd } from "./remote";
@@ -61,6 +62,18 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
 
   // Perform starts the show: play-once videos begin again, here and in the output window
   useEffect(() => { if (perform.on) send({ type: "restart" }); }, [perform.on]);
+
+  // the projector window has no mic of its own, so pass on what this one hears
+  useEffect(() => {
+    let timer = 0;
+    const sync = () => {
+      clearInterval(timer);
+      if (micOn()) timer = window.setInterval(() => post({ type: "sound", on: true, level: micLevel(), bands: micBands(16) }), 33);
+      else post({ type: "sound", on: false, level: 1, bands: [] });
+    };
+    sync(); const off = onMic(sync);
+    return () => { clearInterval(timer); off(); };
+  }, []);
 
   // output window on the same device
   useEffect(() => { if (session) post({ type: "session", session }); }, [session]);

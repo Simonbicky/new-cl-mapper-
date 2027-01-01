@@ -48,18 +48,25 @@ export function stopMic() {
   stream = null; ctx = null; analyser = null; level = 0;
   listeners.forEach((f) => f());
 }
-export const micOn = () => !!analyser;
+/** Sound passed on from the editing window, for the projector window. */
+let passed: { level: number; bands: number[]; at: number } | null = null;
+export const passSound = (s: { on: boolean; level: number; bands: number[] }) => { passed = s.on ? { level: s.level, bands: s.bands, at: performance.now() } : null; };
+const fresh = () => (passed && performance.now() - passed.at < 1000 ? passed : null);
+export const micOn = () => !!analyser || !!fresh();
+let heard = -1;
 
 /** Smoothed loudness 0–1 (fast attack, slow release, like a VU meter). With no mic, returns 1 so effects still show. */
 export function micLevel(): number {
-  if (!analyser) return 1;
+  if (!analyser) return fresh()?.level ?? 1;
+  if (performance.now() - heard < 8) return level; // several readers in one frame get the same answer
+  heard = performance.now();
   analyser.getFloatTimeDomainData(time);
   const v = Math.min(1, rms(time) * 4);
   level = v > level ? v : level * 0.9 + v * 0.1;
   return level;
 }
 export function micBands(n: number): number[] {
-  if (!analyser) return [];
+  if (!analyser) return fresh()?.bands ?? [];
   analyser.getByteFrequencyData(freq);
   return bandLevels(freq.subarray(0, 256), n); // lower half: where the band's energy is
 }
