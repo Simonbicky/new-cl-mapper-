@@ -9,6 +9,7 @@ import { editsOf, newCode, safeEdits, startHost, type HostStatus, type RemoteCmd
 import { addFromRemote, awayLibrary } from "./awayLibrary";
 import { stageAspect } from "./projector";
 import { findCue } from "./midi";
+import { after, forget } from "./steady";
 import { useMidi } from "./useMidi";
 
 export const DEFAULT_OUTPUT: OutputSettings = { flipH: false, flipV: false, rotate: 0, brightness: 1 };
@@ -17,28 +18,30 @@ export const outputOf = (s: Session) => ({ ...DEFAULT_OUTPUT, ...s.output });
 /** A cue counting down. held: milliseconds left while it's on hold. */
 export type Auto = { endsAt: number; total: number; ends: "next" | "stop"; then: () => void; held?: number };
 
-export function useLive(session: Session | null, update: (p: Partial<Session>) => void, perform: { on: boolean; enter: () => void; exit: () => void }, history: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean }) {
+export function useLive(session: Session | null, update: (p: Partial<Session>) => void, perform: { on: boolean; enter: () => void; exit: () => void }, history: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean; play: (p: Partial<Session>) => void }) {
   const cur = useRef(session);
   cur.current = session;
+
+  const { play } = history;
 
   // timed playback: one pending timer for the fade's half-way point, one for "play for N seconds"
   const timers = useRef<number[]>([]);
   const [auto, setAutoState] = useState<Auto | null>(null);
   const autoRef = useRef<Auto | null>(null);
   const setAuto = (a: Auto | null) => { autoRef.current = a; setAutoState(a); };
-  const clearTimers = () => { timers.current.forEach(clearTimeout); timers.current = []; setAuto(null); };
+  const clearTimers = () => { timers.current.forEach(forget); timers.current = []; setAuto(null); };
   /** Stop: fade to black and go back to the start of the list. */
   const stop = useCallback(() => {
     const s = cur.current;
     clearTimers();
     if (!s || isStopped(s)) return;
-    if (s.frames.blackout) return update(stopped(s)); // already dark: nothing to fade
+    if (s.frames.blackout) return play(stopped(s)); // already dark: nothing to fade
     send({ type: "fade", ms: 1000 });
-    timers.current.push(window.setTimeout(() => cur.current && update(stopped(cur.current)), 500));
-  }, [update]);
+    timers.current.push(after(() => cur.current && play(stopped(cur.current)), 500));
+  }, [play]);
   const wait = (ms: number, total: number, ends: Auto["ends"], then: () => void) => {
     setAuto({ endsAt: performance.now() + ms, total, ends, then });
-    timers.current.push(window.setTimeout(then, ms));
+    timers.current.push(after(then, ms));
   };
 
   /** Play a cue. playing: a scene's id, null for the working list, or leave it out to stay in the one that's on. */
@@ -52,15 +55,15 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
     const ms = Math.max(0, cue.fade) * 1000;
     const run = () => {
       const now = cur.current!, fromStop = isStopped(now);
-      update({ ...applyCue(now, cue), cueIdx: idx, playing: inScene || undefined });
+      play({ ...applyCue(now, cue), cueIdx: idx, playing: inScene || undefined });
       if (fromStop) send({ type: "restart" }); // play-once videos begin again
       const next = autoNext(cuesIn(now, inScene), idx, step, loops(now, inScene));
       const hold = (cue.hold ?? 0) * 1000;
       if (hold > 0 && cue.end === "stop") wait(hold, hold, "stop", stop);
       else if (next && hold > 0) wait(hold, hold, "next", () => goto(next.idx, next.step, inScene || null));
     };
-    if (ms > 0) { send({ type: "fade", ms }); timers.current.push(window.setTimeout(run, ms / 2)); } else run();
-  }, [update, stop]);
+    if (ms > 0) { send({ type: "fade", ms }); timers.current.push(after(run, ms / 2)); } else run();
+  }, [play, stop]);
   /** Drop any countdown, then change the show. */
   const cancel = useCallback((p: Partial<Session>) => { clearTimers(); update(p); }, [update]);
   /** Hold: the countdown waits and the current look stays on. Again carries on from there. */
@@ -74,7 +77,7 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   useEffect(() => clearTimers(), [session?.id]);
   const go = useCallback(() => { const s = cur.current, n = s ? cuesIn(s).length : 0; if (n) goto(stepIdx(s!.cueIdx, n, 1)); }, [goto]);
   const back = useCallback(() => { const s = cur.current, n = s ? cuesIn(s).length : 0; if (n) goto(stepIdx(s!.cueIdx, n, -1)); }, [goto]);
-  const blackout = useCallback((on: boolean) => { const s = cur.current; if (s) update({ frames: { ...s.frames, blackout: on } }); }, [update]);
+  const blackout = useCallback((on: boolean) => { const s = cur.current; if (s) play({ frames: { ...s.frames, blackout: on } }); }, [play]);
 
   const midi = useMidi(cur, update, (d) => {
     const s = cur.current; if (!s) return;
@@ -87,16 +90,20 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   // keyboard, Bluetooth page-turner pedals and presentation clickers (they send these keys)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return; // Cmd+S, Ctrl+B and the like belong to the browser
       const t = e.target as HTMLElement;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT")) return;
+      // a button reached with the keyboard keeps Enter and Space for itself (one that was clicked lets go of them, below)
+      if ((e.key === "Enter" || e.key === " ") && t?.closest?.("button, a, summary, [role=button]")) return;
       if (e.key === " " || e.key === "ArrowRight" || e.key === "PageDown" || e.key === "Enter") { e.preventDefault(); go(); }
       else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); back(); }
       else if (e.key === "b" || e.key === "B") blackout(!cur.current?.frames.blackout);
       else if (e.key === "s" || e.key === "S") stop();
       else if (e.key === "h" || e.key === "H") hold();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const onClick = (e: MouseEvent) => { const a = document.activeElement as HTMLElement | null; if (e.detail > 0 && a?.closest("button, [role=button]")) a.blur(); };
+    window.addEventListener("keydown", onKey); window.addEventListener("click", onClick);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("click", onClick); };
   }, [go, back, blackout, stop, hold]);
 
   // Perform starts the show: play-once videos begin again, here and in the output window
@@ -160,7 +167,7 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
     host.current.broadcast({ name: session.name, cues: cuesIn(session).map((c) => c.name), scenes: session.scenes?.map((x) => ({ id: x.id, name: x.name })), playing: session.playing, idx: session.cueIdx ?? -1, blackout: session.frames.blackout, brightness: outputOf(session).brightness, performing: perform.on, timed: auto ? (auto.held !== undefined ? "held" : "on") : undefined });
   }, [session?.cues, session?.scenes, session?.playing, session?.cueIdx, session?.frames.blackout, session?.output, session?.name, perform.on, status.remotes, auto]);
 
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  useEffect(() => () => timers.current.forEach(forget), []);
   return { go, back, goto, stop, hold, cancel, auto, blackout, midi, remote: { on: remoteOn, setOn: setRemoteOn, code, newCode: () => setCode(newCode()), status } };
 }
 export type Live = ReturnType<typeof useLive>;

@@ -14,6 +14,8 @@ export class History<T> {
     }
     this.last = now;
   }
+  /** Keep this state as a step of its own, whatever came just before. */
+  mark(before: T) { this.past.push(before); if (this.past.length > this.cap) this.past.shift(); this.future = []; this.last = -Infinity; }
   undo(current: T): T | null {
     const prev = this.past.pop();
     if (prev === undefined) return null;

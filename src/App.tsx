@@ -31,7 +31,7 @@ const MODE_NOTE: Partial<Record<ModeId, string>> = { frames: "Fit pictures and v
 export function App() {
   const [toastMsg, setToast] = useState<string | null>(null);
   const toast = useCallback((m: string) => { setToast(m); setTimeout(() => setToast((now) => (now === m ? null : now)), Math.max(3500, m.length * 60)); /* long messages stay up long enough to read */ }, []);
-  const { session, update, replace, startBlank, undo, redo, canUndo, canRedo } = useSession(seed, toast);
+  const { session, update, play, replace, startBlank, undo, redo, canUndo, canRedo } = useSession(seed, toast);
   const [snap, setSnap] = useState<Snap>("hidden");
   const [tab, setTab] = useState<ModeId | "show" | "live">("frames");
   const [advanced, setAdvanced] = useState(() => localStorage.getItem("tf-advanced") === "1");
@@ -42,7 +42,7 @@ export function App() {
   const vh = useViewportH();
   const perform = usePerform();
   const projecting = useProjector();
-  const live = useLive(session, update, perform, { undo, redo, canUndo, canRedo });
+  const live = useLive(session, update, perform, { undo, redo, canUndo, canRedo, play });
   useLoops(session);
   useEffect(() => whenFirstSaved(() => toast("Saved on this device. It now opens with no internet.")), [toast]);
 
