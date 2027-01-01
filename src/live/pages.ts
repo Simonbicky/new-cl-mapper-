@@ -1,13 +1,13 @@
 // Scenes as tabs: the working cue list is the first one, and every saved scene is another. They are edited in
 // place, so there is nothing to open or save back. null means the first tab.
-import { uid, type Cue, type CueScene, type Session } from "../store/session";
+import { uid, type Cue, type CueScene, type Session, type Song } from "../store/session";
 import { captureCue, isStopped, lookOf } from "./cues";
 
 export type PageId = string | null;
-export type Page = { id: PageId; name: string; cues: Cue[]; loop: boolean };
+export type Page = { id: PageId; name: string; cues: Cue[]; loop: boolean; song?: Song };
 export const pagesOf = (s: Session): Page[] => [
-  { id: null, name: s.mainName || "Scene 1", cues: s.cues ?? [], loop: !!s.cueLoop },
-  ...(s.scenes ?? []).map((x) => ({ id: x.id, name: x.name, cues: x.cues, loop: !!x.loop })),
+  { id: null, name: s.mainName || "Scene 1", cues: s.cues ?? [], loop: !!s.cueLoop, song: s.mainSong },
+  ...(s.scenes ?? []).map((x) => ({ id: x.id, name: x.name, cues: x.cues, loop: !!x.loop, song: x.song })),
 ];
 /** The tab being looked at, which need not be the one playing. */
 export const viewed = (s: Session): Page => { const p = pagesOf(s); return p.find((x) => x.id === (s.page ?? null)) ?? p[0]; };
@@ -26,6 +26,7 @@ export function setCues(s: Session, next: Map<PageId, Cue[]>): Partial<Session> 
 /** Look at a tab. With nothing playing, GO will start there. */
 export const viewPage = (s: Session, id: PageId): Partial<Session> => ({ page: id ?? undefined, ...(idle(s) ? { playing: id ?? undefined } : {}) });
 
+export const COLOURS = ["#f5b04c", "#4aa8ff", "#ff6ad5", "#3fd0b6", "#8e7bff", "#ef6b5b", "#8ccf4d", "#8a909c"];
 const freeName = (names: string[], word: string) => { let n = names.length + 1; while (names.includes(`${word} ${n}`)) n++; return `${word} ${n}`; };
 export function addPage(s: Session): { id: string; change: Partial<Session> } {
   const x: CueScene = { id: uid(), name: freeName(pagesOf(s).map((p) => p.name), "Scene"), cues: [] };
@@ -36,13 +37,13 @@ export function loopPage(s: Session, id: PageId, loop: boolean): Partial<Session
 /** Delete a tab. The first one is only emptied, because a show always has somewhere to put cues. */
 export function removePage(s: Session, id: PageId): Partial<Session> {
   const on = (s.playing ?? null) === id, off = on ? { playing: undefined, cueIdx: -1 } : {};
-  return id === null ? { cues: [], ...off } : { scenes: s.scenes?.filter((x) => x.id !== id), page: undefined, ...off };
+  return id === null ? { cues: [], mainSong: undefined, ...off } : { scenes: s.scenes?.filter((x) => x.id !== id), page: undefined, ...off };
 }
 
 /** Save what's on screen as a new cue at the end of a tab. */
 export function addLook(s: Session, thumb?: string, id: PageId = viewed(s).id): { cue: Cue; page: Page; change: Partial<Session> } {
   const page = pagesOf(s).find((p) => p.id === id)!, lit = isStopped(s) ? { ...s, frames: { ...s.frames, blackout: false } } : s;
-  const cue = { ...captureCue(lit, freeName(page.cues.map((c) => c.name), "Cue")), thumb }, cues = [...page.cues, cue];
+  const cue = { ...captureCue(lit, freeName(page.cues.map((c) => c.name), "Cue")), thumb, colour: COLOURS[page.cues.length % 7] }, cues = [...page.cues, cue];
   // it is what's on screen, so it's the lit cue, unless another tab is in the middle of playing
   const here = idle(s) || (s.playing ?? null) === id;
   return { cue, page, change: { ...setCues(s, new Map([[id, cues]])), ...(here ? { playing: id ?? undefined, cueIdx: cues.length - 1 } : {}) } };

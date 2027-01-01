@@ -4,13 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import { Btn, NumberIn, Row, Seg, Slider, Toggle } from "../shell/ui";
 import type { Cue, Session } from "../store/session";
 import { isStopped } from "./cues";
-import { addLook, addPage, copyCue, loopPage, moveCue, pagesOf, patchCue, removeCue, removePage, renamePage, updateLook, viewed, viewPage, type PageId } from "./pages";
+import { addLook, addPage, COLOURS, copyCue, loopPage, moveCue, pagesOf, patchCue, removeCue, removePage, renamePage, updateLook, viewed, viewPage, type PageId } from "./pages";
+import { addMark, setSong } from "./song";
+import { SongLine } from "./SongLine";
 import { takeThumb } from "./thumb";
 import type { Auto, Live } from "./useLive";
 
 const MODE_NAME: Record<string, string> = { frames: "Map", ghost: "Ghost", scene: "3D scene", fx: "FX", railway: "Railway" };
-const COLOURS = ["#f5b04c", "#ef6b5b", "#ff6ad5", "#8e7bff", "#4aa8ff", "#3fd0b6", "#8ccf4d", "#8a909c"];
-type Drag = { id: string; from: PageId; x: number; y: number; over?: string; tab?: PageId };
+type Drag = { id: string; from: PageId; x: number; y: number; over?: string; tab?: PageId; line?: number };
 
 export function CueDeck({ session, update, live, toast }: { session: Session; update: (p: Partial<Session>) => void; live: Live; toast: (m: string) => void }) {
   const pages = pagesOf(session), page = viewed(session), on = session.playing ?? null, at = session.cueIdx ?? -1;
@@ -30,8 +31,8 @@ export function CueDeck({ session, update, live, toast }: { session: Session; up
     const begin = (x: number, y: number) => { d.current = { id: c.id, from: page.id, x, y }; skip.current = true; setDrag(d.current); navigator.vibrate?.(15); };
     const move = (ev: PointerEvent) => {
       if (!d.current) { if (Math.hypot(ev.clientX - start.x, ev.clientY - start.y) > 8) { if (mouse) begin(ev.clientX, ev.clientY); else clearTimeout(lift); } return; }
-      const t = document.elementFromPoint(ev.clientX, ev.clientY), tab = t?.closest<HTMLElement>("[data-tab]"), over = t?.closest<HTMLElement>("[data-cue]");
-      d.current = { ...d.current, x: ev.clientX, y: ev.clientY, over: over?.dataset.cue, tab: tab ? tab.dataset.tab || null : undefined }; setDrag(d.current);
+      const t = document.elementFromPoint(ev.clientX, ev.clientY), tab = t?.closest<HTMLElement>("[data-tab]"), over = t?.closest<HTMLElement>("[data-cue]"), line = t?.closest<HTMLElement>("[data-line]")?.getBoundingClientRect();
+      d.current = { ...d.current, x: ev.clientX, y: ev.clientY, over: over?.dataset.cue, tab: tab ? tab.dataset.tab || null : undefined, line: line && Math.min(1, Math.max(0, (ev.clientX - line.left) / line.width)) }; setDrag(d.current);
     };
     const hold = (ev: TouchEvent) => { if (d.current) ev.preventDefault(); };
     const end = (ev: PointerEvent) => {
@@ -39,7 +40,9 @@ export function CueDeck({ session, update, live, toast }: { session: Session; up
       const g = d.current; d.current = null; setDrag(null);
       if (!g || ev.type === "pointercancel") return;
       const s = cur.current;
-      if (g.tab !== undefined) { if (g.tab !== g.from) { update(moveCue(s, g.from, g.id, g.tab)); toast(`Moved to “${pagesOf(s).find((p) => p.id === g.tab)?.name}”`); } }
+      const song = pagesOf(s).find((p) => p.id === g.from)?.song;
+      if (g.line !== undefined && song) update(setSong(s, g.from, addMark(song, g.id, g.line * song.dur).song));
+      else if (g.tab !== undefined) { if (g.tab !== g.from) { update(moveCue(s, g.from, g.id, g.tab)); toast(`Moved to “${pagesOf(s).find((p) => p.id === g.tab)?.name}”`); } }
       else if (g.over === "end") update(moveCue(s, g.from, g.id, g.from));
       else if (g.over && g.over !== g.id) { // dropping on a later cue puts it after that one, so the last place can be reached
         const l = pagesOf(s).find((p) => p.id === g.from)!.cues, a = l.findIndex((x) => x.id === g.id), b = l.findIndex((x) => x.id === g.over);
@@ -49,13 +52,16 @@ export function CueDeck({ session, update, live, toast }: { session: Session; up
     if (!mouse) lift = window.setTimeout(() => begin(start.x, start.y), 350);
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", end); window.addEventListener("pointercancel", end); window.addEventListener("touchmove", hold, { passive: false });
   };
-  const play = (i: number) => { if (skip.current) { skip.current = false; return; } (document.activeElement as HTMLElement | null)?.blur(); /* so Space is GO again, not this cue */ live.goto(i, 0, page.id); };
+  const play = (i: number) => { if (skip.current) { skip.current = false; return; } (document.activeElement as HTMLElement | null)?.blur(); /* so Space is GO again, not this cue */
+    if (live.song.rec && live.song.running(page.id) && page.song) { const r = addMark(page.song, page.cues[i].id, live.song.pos()); update(setSong(session, page.id, r.song)); live.song.placed(r.id); }
+    live.goto(i, 0, page.id);
+  };
   const add = () => { const r = addLook(session, takeThumb(session), page.id); update(r.change); toast(`Saved as ${r.cue.name} in “${r.page.name}”`); };
   const edit = (p: Partial<Cue>) => sel && update(patchCue(session, page.id, sel.id, p));
   const ghost = drag && pages.flatMap((p) => p.cues).find((c) => c.id === drag.id);
 
   return (
-    <div className="deck">
+    <div className={`deck ${page.song ? "has-song" : ""}`}>
       <div className="deck-tabs" role="tablist" aria-label="Scenes">
         {pages.map((p) => <button key={p.id ?? "main"} role="tab" aria-selected={p.id === page.id} data-tab={p.id ?? ""} className={`deck-tab ${p.id === page.id ? "sel" : ""} ${drag && drag.tab === p.id ? "drop" : ""}`}
           onClick={() => { if (p.id === page.id) setNaming(true); else { setNaming(false); setOpen(null); update(viewPage(session, p.id)); } }}>
@@ -68,6 +74,8 @@ export function CueDeck({ session, update, live, toast }: { session: Session; up
         <div className="btns"><Btn onClick={() => setNaming(false)}>Done</Btn>
           <Btn kind="danger" onClick={() => { const n = page.cues.length; if (n && !confirm(`Delete “${page.name}” and its ${n} cue${n === 1 ? "" : "s"}?`)) return; const c = removePage(session, page.id); setNaming(false); setOpen(null); if (here) live.cancel(c); else update(c); }}>{page.id === null ? "Clear this scene" : "Delete scene"}</Btn></div>
       </div>}
+
+      <SongLine key={page.id ?? "main"} session={session} page={page} update={update} live={live} toast={toast} dropAt={drag?.line} />
 
       <div className="deck-grid">
         {page.cues.map((c, i) => {

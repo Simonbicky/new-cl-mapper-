@@ -10,6 +10,9 @@ import { addFromRemote, awayLibrary } from "./awayLibrary";
 import { stageAspect } from "./projector";
 import { findCue } from "./midi";
 import { useMidi } from "./useMidi";
+import { pagesOf, type PageId } from "./pages";
+import { blocks } from "./song";
+import { useSong } from "./useSong";
 
 export const DEFAULT_OUTPUT: OutputSettings = { flipH: false, flipV: false, rotate: 0, brightness: 1 };
 export const outputOf = (s: Session) => ({ ...DEFAULT_OUTPUT, ...s.output });
@@ -26,11 +29,13 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   const [auto, setAutoState] = useState<Auto | null>(null);
   const autoRef = useRef<Auto | null>(null);
   const setAuto = (a: Auto | null) => { autoRef.current = a; setAutoState(a); };
+  const fire = useRef<(idx: number, page: PageId, cut: boolean) => void>(() => {});
+  const song = useSong(cur, fire), songRef = useRef(song); songRef.current = song;
   const clearTimers = () => { timers.current.forEach(clearTimeout); timers.current = []; setAuto(null); };
   /** Stop: fade to black and go back to the start of the list. */
   const stop = useCallback(() => {
     const s = cur.current;
-    clearTimers();
+    clearTimers(); songRef.current.end();
     if (!s || isStopped(s)) return;
     if (s.frames.blackout) return update(stopped(s)); // already dark: nothing to fade
     send({ type: "fade", ms: 1000 });
@@ -42,18 +47,21 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   };
 
   /** Play a cue. playing: a scene's id, null for the working list, or leave it out to stay in the one that's on. */
-  const goto = useCallback((idx: number, step = 0, playing?: string | null) => {
+  const goto = useCallback((idx: number, step = 0, playing?: string | null, from?: { song: true; cut: boolean }) => {
     const s = cur.current;
     clearTimers();
     const inScene = playing === undefined ? s?.playing : playing ?? "";
     const top = s && cuesIn(s, inScene)[idx];
     if (!s || !top) return;
+    // another scene takes over from a song; a cue tapped in the song's own scene shows until the next one placed on it
+    if (!from && songRef.current.loaded() && songRef.current.state?.page !== (inScene || null)) songRef.current.end();
     const cue = stepOf(top, step);
-    const ms = Math.max(0, cue.fade) * 1000;
+    const ms = from?.cut ? 0 : Math.max(0, cue.fade) * 1000;
     const run = () => {
       const now = cur.current!, fromStop = isStopped(now);
       update({ ...applyCue(now, cue), cueIdx: idx, playing: inScene || undefined });
       if (fromStop) send({ type: "restart" }); // play-once videos begin again
+      if (from || songRef.current.running(inScene || null)) return; // the timeline says what comes next
       const next = autoNext(cuesIn(now, inScene), idx, step, loops(now, inScene));
       const hold = (cue.hold ?? 0) * 1000;
       if (hold > 0 && cue.end === "stop") wait(hold, hold, "stop", stop);
@@ -61,10 +69,14 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
     };
     if (ms > 0) { send({ type: "fade", ms }); timers.current.push(window.setTimeout(run, ms / 2)); } else run();
   }, [update, stop]);
+  fire.current = (idx, page, cut) => goto(idx, 0, page, { song: true, cut });
+  /** Start a scene the way MIDI does: its song's timeline without sound if it has one, otherwise its first cue. */
+  const startScene = useCallback((id: PageId) => { const s = cur.current, p = s && pagesOf(s).find((x) => x.id === id); if (!p) return; if (p.song && blocks(p).length) songRef.current.play(id, { silent: true, from: 0 }); else goto(0, 0, id); }, [goto]);
   /** Drop any countdown, then change the show. */
-  const cancel = useCallback((p: Partial<Session>) => { clearTimers(); update(p); }, [update]);
+  const cancel = useCallback((p: Partial<Session>) => { clearTimers(); songRef.current.end(); update(p); }, [update]);
   /** Hold: the countdown waits and the current look stays on. Again carries on from there. */
   const hold = useCallback(() => {
+    const g = songRef.current; if (g.state) return void (g.state.playing ? g.pause() : g.play(g.state.page, { silent: g.state.silent }));
     const a = autoRef.current;
     if (!a) return;
     if (a.held !== undefined) { clearTimers(); return wait(a.held, a.total, a.ends, a.then); }
@@ -79,7 +91,7 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   const midi = useMidi(cur, update, (d) => {
     const s = cur.current; if (!s) return;
     if (d.act === "cue") { const f = findCue(s, d.id); if (f) goto(f.idx, 0, f.playing); }
-    else if (d.act === "scene") { if (s.scenes?.some((x) => x.id === d.id)) goto(0, 0, d.id); }
+    else if (d.act === "scene") startScene(d.id || null);
     else if (d.act === "blackout") blackout(!s.frames.blackout);
     else ({ go, back, stop, hold })[d.act]();
   });
@@ -89,7 +101,8 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT")) return;
-      if (e.key === " " || e.key === "ArrowRight" || e.key === "PageDown" || e.key === "Enter") { e.preventDefault(); go(); }
+      if (e.key === " " && songRef.current.loaded()) { e.preventDefault(); hold(); } // with a song up, Space plays and pauses it
+      else if (e.key === " " || e.key === "ArrowRight" || e.key === "PageDown" || e.key === "Enter") { e.preventDefault(); go(); }
       else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); back(); }
       else if (e.key === "b" || e.key === "B") blackout(!cur.current?.frames.blackout);
       else if (e.key === "s" || e.key === "S") stop();
@@ -161,6 +174,6 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   }, [session?.cues, session?.scenes, session?.playing, session?.cueIdx, session?.frames.blackout, session?.output, session?.name, perform.on, status.remotes, auto]);
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
-  return { go, back, goto, stop, hold, cancel, auto, blackout, midi, remote: { on: remoteOn, setOn: setRemoteOn, code, newCode: () => setCode(newCode()), status } };
+  return { go, back, goto, stop, hold, cancel, auto, blackout, midi, song, startScene, remote: { on: remoteOn, setOn: setRemoteOn, code, newCode: () => setCode(newCode()), status } };
 }
 export type Live = ReturnType<typeof useLive>;

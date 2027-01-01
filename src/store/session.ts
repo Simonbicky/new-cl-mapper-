@@ -120,7 +120,11 @@ export type Cue = {
 export type MidiDo = { act: "go" | "back" | "stop" | "hold" | "blackout" } | { act: "cue" | "scene"; id: string };
 export type MidiBind = { type: "note" | "pc" | "cc"; ch: number; num: number; do: MidiDo };
 /** A saved list of cues, kept apart from the list being worked on. (Not the 3D scene.) */
-export type CueScene = { id: string; name: string; cues: Cue[]; loop?: boolean };
+export type CueScene = { id: string; name: string; cues: Cue[]; loop?: boolean; song?: Song };
+/** A cue placed on a song: it has landed by `at` seconds. */
+export type Mark = { id: string; cue: string; at: number };
+/** A scene's timeline. peaks: the waveform, 0 to 99. early: seconds the cues run ahead when MIDI starts it. No mediaId: just time, no sound. */
+export type Song = { mediaId?: string; name: string; dur: number; peaks?: number[]; marks: Mark[]; early?: number };
 /** Applies to the whole picture when performing or in the output window. */
 export type OutputSettings = { flipH: boolean; flipV: boolean; rotate: 0 | 90 | 180 | 270; brightness: number; /** Shape outlines on the projector while lining up. */ guides?: boolean };
 
@@ -130,9 +134,9 @@ export type Session = {
   cues?: Cue[]; cueIdx?: number; cueLoop?: boolean;
   scenes?: CueScene[]; /** The scene GO, Back and cueIdx are working through; none means the cue list. */ playing?: string;
   /** The scene the working cues came from, so changes can be saved back to it. */ opened?: string;
-  /** The scene tab being looked at, and the first tab's name. */ page?: string; mainName?: string;
+  /** The scene tab being looked at, and the first tab's name. */ page?: string; mainName?: string; mainSong?: Song;
    output?: OutputSettings; snap?: boolean;
-  midi?: MidiBind[]; /** false: program numbers don't pick cues by themselves. */ midiPrograms?: false;
+  midi?: MidiBind[]; /** What program numbers pick by themselves: cues unless set, scenes, or nothing. */ midiPrograms?: false | "scene";
   /** Looping: the setting for every video, and videos that differ from it (by library id). */
   loopAll?: boolean; loops?: Record<string, boolean>;
 };

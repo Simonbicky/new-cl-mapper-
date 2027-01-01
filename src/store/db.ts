@@ -2,7 +2,7 @@ import type { Session } from "./session";
 import { uid } from "./session";
 import { libUrl } from "../media/library";
 
-export type Media = { id: string; name: string; kind: "video" | "image"; size: number; blob: Blob; /** Kept on the Ghosts shelf. */ ghost?: boolean };
+export type Media = { id: string; name: string; kind: "video" | "image" | "audio"; size: number; blob: Blob; /** Kept on the Ghosts shelf. */ ghost?: boolean };
 export type MediaInfo = Omit<Media, "blob">;
 export const MAX_MEDIA_BYTES = 100 * 1024 * 1024;
 export class MediaTooBig extends Error {}
@@ -42,12 +42,12 @@ export function setAway(items: AwayItem[], add: (f: File, ghost: boolean) => Pro
   urls.clear(); awayListeners.forEach((f) => f());
 }
 
-export async function addMedia(file: File, ghost = false): Promise<Media> {
+export async function addMedia(file: File, ghost = false, kind?: Media["kind"]): Promise<Media> {
   if (away) { const i = await away.add(file, ghost); away.items.set(i.id, i); urls.delete(i.id); return { ...i, size: file.size, blob: file }; }
   if (file.size > MAX_MEDIA_BYTES) throw new MediaTooBig(`${file.name} is over ${MAX_MEDIA_BYTES / 1048576} MB`);
   const m: Media = {
     id: uid(), name: file.name.replace(/\.[^.]+$/, ""), size: file.size,
-    kind: file.type.startsWith("video") ? "video" : "image", blob: file, ...(ghost ? { ghost } : {}),
+    kind: kind ?? (file.type.startsWith("video") ? "video" : "image"), blob: file, ...(ghost ? { ghost } : {}),
   };
   await tx("media", "readwrite", (s) => s.put(m)); // quota errors reject here and reach the caller
   return m;

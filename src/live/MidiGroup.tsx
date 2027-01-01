@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Btn, Group, Row, Toggle } from "../shell/ui";
+import { Btn, Group, Row, Seg, Toggle } from "../shell/ui";
 import type { MidiDo, Session } from "../store/session";
 import { doName, midiName, sameDo } from "./midi";
+import { pagesOf } from "./pages";
 import type { Midi } from "./useMidi";
 
 const BASIC: MidiDo[] = [{ act: "go" }, { act: "back" }, { act: "stop" }, { act: "hold" }, { act: "blackout" }];
@@ -9,7 +10,7 @@ const BASIC: MidiDo[] = [{ act: "go" }, { act: "back" }, { act: "stop" }, { act:
 export function MidiGroup({ session, update, midi }: { session: Session; update: (p: Partial<Session>) => void; midi: Midi }) {
   const [help, setHelp] = useState(false);
   const { state, inputs } = midi.status;
-  const todo: MidiDo[] = [...BASIC, ...(session.cues ?? []).map((c): MidiDo => ({ act: "cue", id: c.id })), ...(session.scenes ?? []).map((x): MidiDo => ({ act: "scene", id: x.id }))];
+  const todo: MidiDo[] = [...BASIC, ...(session.cues ?? []).map((c): MidiDo => ({ act: "cue", id: c.id })), ...pagesOf(session).map((x): MidiDo => ({ act: "scene", id: x.id ?? "" }))];
   const binds = session.midi ?? [], stray = binds.filter((b) => !todo.some((d) => sameDo(d, b.do)));
   return (
     <Group title="MIDI" tip="Backing tracks, a mixing desk, a keyboard or a MIDI pedal can change your visuals. Each message you teach does one thing, such as GO or a certain cue.">
@@ -20,7 +21,8 @@ export function MidiGroup({ session, update, midi }: { session: Session; update:
         {state === "on" && <>
           <p className={inputs.length ? "ok-line" : "warn"}>{inputs.length ? `✓ Listening to ${inputs.join(", ")}` : "⚠ No MIDI gear found yet. It appears here by itself when it's connected."}</p>
           <div className="midi-last" role="status">{midi.learning ? <><b>Waiting…</b> Send the message for {doName(session, midi.learning)}.</> : midi.last ? <><b key={midi.last.n}>{midi.last.text}</b> {midi.last.did ? `${midi.last.taught ? "will now play" : "→"} ${doName(session, midi.last.did)}` : "does nothing in this show"}</> : "The last message shows here."}</div>
-          <Toggle label="Program number = cue number" tip="Program 1 plays cue 1, program 2 plays cue 2, and so on, in the cue list or the scene that's playing. Nothing to teach. If your gear counts from 0, its 0 is cue 1." value={session.midiPrograms !== false} onChange={(v) => update({ midiPrograms: v ? undefined : false })} />
+          <Row label="Program number picks" tip="Scene: program 1 starts your first scene, 2 the second, and so on, so each backing track needs just one message at the start. If the scene has a song, its cues then follow along without sound. Cue: program 1 plays cue 1 in the scene that's on. If your gear counts from 0, its 0 is number 1."><Seg value={session.midiPrograms === false ? "none" : session.midiPrograms ?? "cue"} onChange={(v) => update({ midiPrograms: v === "cue" ? undefined : v === "none" ? false : "scene" })} options={[{ id: "scene", label: "Scene or song" }, { id: "cue", label: "Cue" }, { id: "none", label: "Nothing" }]} /></Row>
+          {session.midiPrograms === "scene" && <p className="note">{pagesOf(session).map((p, i) => `${i + 1}: ${p.name}${p.song ? " ♪" : ""}`).join(" · ")}</p>}
           <div className="grid-label">Teach a message</div>
           {todo.map((d) => {
             const b = binds.find((x) => sameDo(x.do, d)), busy = !!midi.learning && sameDo(midi.learning, d);

@@ -171,7 +171,7 @@ export function MediaView(p: { id?: string; fit?: "fit" | "fill" | "stretch"; st
 }
 
 function FileView({ id, fit = "fit", style, className }: { id?: string; fit?: "fit" | "fill" | "stretch"; style?: React.CSSProperties; className?: string }) {
-  const [m, setM] = useState<{ url: string; kind: "video" | "image" } | null>(null);
+  const [m, setM] = useState<{ url: string; kind: MediaInfo["kind"] } | null>(null);
   useEffect(() => {
     let on = true;
     setM(null);

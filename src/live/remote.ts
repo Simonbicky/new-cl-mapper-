@@ -21,7 +21,7 @@ const EDITABLE = ["frames", "fx", "snap", "loopAll", "loops", "output", "mode"] 
 /** Everything the remote needs to draw and edit the map. seen: the last change it holds from each remote. aspect: the shape of the picture being projected. */
 export type EditState = { kind: "edit"; edits: Edits; aspect: number; seen: Record<string, number>; canUndo: boolean; canRedo: boolean };
 /** A library item as the remote sees it: a small still, never the file. */
-export type Away = { id: string; name: string; kind: "video" | "image"; ghost?: boolean; thumb: string };
+export type Away = { id: string; name: string; kind: "video" | "image" | "audio"; ghost?: boolean; thumb: string };
 export type HostMsg = EditState | { kind: "library"; items: Away[] } | { kind: "added"; req: string; item?: Away; error?: string };
 export const editsOf = (s: Session): Edits => ({ frames: s.frames, fx: s.fx, snap: s.snap, loopAll: s.loopAll, loops: s.loops, output: s.output, mode: s.mode });
 /** Only the allowed parts, and only if they look right: this arrives from another device. */

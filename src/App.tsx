@@ -20,7 +20,7 @@ import { ProjectorPanel } from "./live/ProjectorPanel";
 import { useProjector } from "./live/projector";
 import { isPhone } from "./media/webcam";
 import { LivePanel } from "./live/LivePanel";
-import { addLook, litCue, updateLook } from "./live/pages";
+import { addLook, litCue, updateLook, viewed } from "./live/pages";
 import { takeThumb } from "./live/thumb";
 import { useCloseOnDoubleTap } from "./shell/doubleTap";
 import { MORE_TABS } from "./modes/order";
@@ -72,7 +72,7 @@ export function App() {
 
   const pickTab = (t: ModeId | "show" | "live") => {
     setTab(t);
-    if (t === "show" || t === "live") return open("panel");
+    if (t === "show" || t === "live") { open("panel"); if (t === "live" && innerWidth < 620 && viewed(session).song) setSnap("full"); return; }
     if (t !== session.mode) update({ mode: t });
     setSnap("hidden");
   };
@@ -100,6 +100,7 @@ export function App() {
   };
   const litNow = litCue(session), nCues = (session.cues?.length ?? 0) + (session.scenes ?? []).reduce((a, x) => a + x.cues.length, 0);
   const onAddCue = () => { const r = addLook(session, takeThumb(session)); update(r.change); toast(`Saved as ${r.cue.name} in “${r.page.name}”`); };
+  const cuesOpen = snap !== "hidden" && tool === "panel" && tab === "live"; // the cue screen needs the room
   const tabs: { id: ModeId | "show" | "live"; name: string; note: string }[] = [
     ...MODES.map((m) => ({ id: m.id, name: m.name, note: MODE_NOTE[m.id] ?? "" })),
     { id: "live", name: "Cues", note: "Scenes, GO, projector, remote and MIDI" }, { id: "show", name: "Shows", note: "Save, open and start new shows" },
@@ -128,12 +129,13 @@ export function App() {
         </div>
         {bar === "shape" && !barHidden && snap === "hidden" && !f.selMask && !f.blackout && <FxStepper f={f} busy={busy} onChange={(frames) => update({ frames })} onOpen={() => onItem("media")} />}
         {barHidden && bar !== "draw" ? <Fab onClick={() => setBarHidden(false)} left={focusRight} />
-          : <Toolbar bar={bar} tool={snap === "hidden" ? null : tool} busy={busy} empty={!f.surfaces.length} canUndo={canUndo} canRedo={canRedo} onItem={onItem} onNudge={onNudge} />}
+          : !cuesOpen && <Toolbar bar={bar} tool={snap === "hidden" ? null : tool} busy={busy} empty={!f.surfaces.length} canUndo={canUndo} canRedo={canRedo} onItem={onItem} onNudge={onNudge} />}
       </>}
       <Sheet snap={snap} onSnap={(s) => (s === "hidden" ? close() : setSnap(s))} label={title} wide={tool === "panel" && tab === "live"} header={
         <div className="sheet-head">
           <h2>{title}</h2>
-          {tool !== "modes" && tool !== "progress" && <button className={`adv-btn ${advanced ? "on" : ""}`} role="switch" aria-checked={advanced} onPointerDown={(e) => e.stopPropagation()} onClick={() => setAdvanced(!advanced)}
+          {cuesOpen && <><button className="adv-btn" disabled={!canUndo} onPointerDown={(e) => e.stopPropagation()} onClick={undo}>Undo</button><button className="adv-btn" onPointerDown={(e) => e.stopPropagation()} onClick={() => { close(); perform.enter(); playEverything(); }}>▶ Perform</button></>}
+          {tool !== "modes" && tool !== "progress" && !cuesOpen && <button className={`adv-btn ${advanced ? "on" : ""}`} role="switch" aria-checked={advanced} onPointerDown={(e) => e.stopPropagation()} onClick={() => setAdvanced(!advanced)}
             title="Show every setting">{advanced ? "Advanced ✓" : "Advanced"}</button>}
           <button className="icon-btn" aria-label="Close" onPointerDown={(e) => e.stopPropagation()} onClick={close}>✕</button>
         </div>
