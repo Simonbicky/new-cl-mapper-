@@ -427,6 +427,13 @@ details.more[open] { padding-bottom: 8px; }
 .toolbar button.on { color: var(--accent); }
 .toolbar button.main { background: var(--accent); color: var(--accent-ink); }
 .toolbar button:disabled { opacity: 0.35; }
+.fx-step { position: fixed; z-index: 31; left: 50%; transform: translateX(-50%); bottom: calc(max(12px, var(--safe-b)) + 72px); display: flex; width: min(280px, calc(100vw - 20px)); padding: 4px; background: var(--panel); border: 1px solid #3d434f; border-radius: 18px; transition: opacity 0.15s; }
+.fx-step button { min-width: 52px; height: 48px; padding: 0; display: grid; place-items: center; border-radius: 14px; color: var(--accent); touch-action: manipulation; }
+.fx-step button:active { background: var(--line); }
+.fx-step .name { flex: 1; min-width: 0; align-content: center; color: var(--text); font-size: 15px; }
+.fx-step small { font-size: 12px; color: var(--muted); }
+.fx-step.busy { opacity: 0; pointer-events: none; }
+@media (max-height: 500px) { .fx-step { left: auto; right: 12px; bottom: 84px; transform: none; width: 220px; } }
 .topbar { position: fixed; z-index: 20; top: calc(10px + var(--safe-t)); left: 12px; right: 12px; display: flex; justify-content: space-between; pointer-events: none; transition: opacity 0.15s; }
 .mode-btn { pointer-events: auto; height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid #3d434f; border-radius: 14px; font-size: 14px; font-weight: 600; }
 .toolbar.busy, .topbar.busy, .topbar.busy .mode-btn { opacity: 0; pointer-events: none; }

@@ -5,6 +5,7 @@ import { usePerform } from "./shell/perform";
 import { sheetTop, type Snap } from "./shell/snap";
 import { barFor, LABEL, toolStillFits, type BarItem, type ToolId } from "./shell/tools";
 import { Icon, Toolbar } from "./shell/Toolbar";
+import { FxStepper } from "./shell/FxStepper";
 import { nudgeShape } from "./modes/frames/model";
 import { useSession } from "./store/useSession";
 import { newSession, type ModeId, type Session } from "./store/session";
@@ -104,6 +105,7 @@ export function App() {
           <button className="mode-btn" aria-label={`${def.name}. Go to another part of the app`} aria-expanded={tool === "modes" && snap !== "hidden"} onClick={() => (tool === "modes" && snap !== "hidden" ? close() : open("modes"))}><Icon id="modes" />{def.name}</button>
           {!barHidden && snap === "hidden" && bar !== "draw" && bar !== "pick" && <button className="mode-btn" onClick={() => setBarHidden(true)}>Hide tools</button>}
         </div>
+        {bar === "shape" && !barHidden && snap === "hidden" && !f.selMask && !f.blackout && <FxStepper f={f} busy={busy} onChange={(frames) => update({ frames })} onOpen={() => onItem("media")} />}
         {barHidden && bar !== "draw" ? <Fab onClick={() => setBarHidden(false)} left={focusRight} />
           : <Toolbar bar={bar} tool={snap === "hidden" ? null : tool} busy={busy} empty={!f.surfaces.length} canUndo={canUndo} canRedo={canRedo} onItem={onItem} onNudge={onNudge} />}
       </>}
