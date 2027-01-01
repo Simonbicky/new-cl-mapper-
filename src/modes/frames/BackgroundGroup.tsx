@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+import { onWebcam, setMirror, startWebcam, webcam } from "../../media/webcam";
 import { MediaPicker } from "../../media/MediaPicker";
 import { Group, Row, Seg, Toggle } from "../../shell/ui";
 import type { FramesState } from "../../store/session";
@@ -9,12 +11,18 @@ type Bg = NonNullable<FramesState["bg"]>;
 export function BackgroundGroup({ session, update, toast }: ModeProps) {
   const f = session.frames, bg: Bg = f.bg ?? { kind: "none" };
   const set = (p: Partial<Bg>) => update({ frames: { ...f, bg: { ...bg, ...p } } });
-  const saved = loadSavedScenes();
+  const saved = loadSavedScenes(), cam = useSyncExternalStore(onWebcam, webcam);
   return (
-    <Group title="Background" tip="What sits behind your shapes. None keeps it black for projecting. Photo or 3D scene lets you design over a picture of the place, or one of your Scene-tab stages and rooms.">
-      <Seg value={bg.kind} onChange={(kind) => set({ kind, scene: bg.scene ?? "mine" })} options={[{ id: "none", label: "None" }, { id: "photo", label: "Photo" }, { id: "scene", label: "3D scene" }]} />
+    <Group title="Background" tip="What sits behind your shapes. None keeps it black for projecting. Camera shows what this device's camera (a laptop's webcam, or a phone's) sees right now. Photo or 3D scene lets you design over a picture of the place, or one of your Scene-tab stages and rooms.">
+      <Seg value={bg.kind} onChange={(kind) => set({ kind, scene: bg.scene ?? "mine" })} options={[{ id: "none", label: "None" }, { id: "photo", label: "Photo" }, { id: "camera", label: "Camera" }, { id: "scene", label: "3D scene" }]} />
+      {bg.kind === "camera" && <>
+        {cam.cams.length > 1 && <Row label="Camera"><select className="sel" aria-label="Camera" value={cam.id ?? ""} onChange={(e) => startWebcam(e.target.value)}>{cam.cams.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Row>}
+        <Toggle label="Mirror" tip="Flips the picture left to right. Leave it off when the camera points at the wall you're projecting on." value={cam.mirror} onChange={setMirror} />
+        {cam.status === "error" && <p className="warn">{cam.message}</p>}
+        <p className="note">Live from this device's camera. Nothing is recorded or sent anywhere.</p>
+      </>}
       {bg.kind === "photo" && <MediaPicker value={bg.photoId} onPick={(photoId) => set({ photoId })} accept="image/*,video/*" toast={toast} />}
-      {bg.kind === "photo" && bg.photoId && <Row label="Fit" tip="Fill covers the stage and trims the edges. Fit shows the whole picture (Camera Snap uses this, so its shapes sit exactly on the photo)."><Seg value={bg.fit ?? "fill"} onChange={(fit) => set({ fit })} options={[{ id: "fit", label: "Fit" }, { id: "fill", label: "Fill" }]} /></Row>}
+      {(bg.kind === "camera" || (bg.kind === "photo" && bg.photoId)) && <Row label="Fit" tip="Fill covers the stage and trims the edges. Fit shows the whole picture (Camera Snap uses this, so its shapes sit exactly on the photo)."><Seg value={bg.fit ?? "fill"} onChange={(fit) => set({ fit })} options={[{ id: "fit", label: "Fit" }, { id: "fill", label: "Fill" }]} /></Row>}
       {bg.kind === "scene" && <>
         <Row label="Scene" tip="My scene is whatever you've built in the Scene tab (under More). The others are ready-made rooms and stages.">
           <select className="sel" value={bg.scene ?? "mine"} onChange={(e) => set({ scene: e.target.value })}>

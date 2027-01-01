@@ -49,7 +49,7 @@ export type FramesState = {
   ruler?: boolean;
   /** Shapes picked for Line up, and whether taps on the stage pick them. */
   pick?: string[]; picking?: boolean;
-  bg?: { kind: "none" | "photo" | "scene"; photoId?: string; fit?: "fit" | "fill"; scene?: string; view?: "audience" | "front" | "side" | "top"; inPerform?: boolean };
+  bg?: { kind: "none" | "photo" | "camera" | "scene"; photoId?: string; fit?: "fit" | "fill"; scene?: string; view?: "audience" | "front" | "side" | "top"; inPerform?: boolean };
 };
 
 export type GhostState = {

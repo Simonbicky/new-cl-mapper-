@@ -18,6 +18,7 @@ import { mapSurface, surfaceMap, surfaceOutline } from "./warp";
 import { drawnSurface, duplicate } from "./model";
 import { liftFor } from "../../shell/snap";
 import { Loupe } from "./Loupe";
+import { CameraBackdrop } from "../../media/CameraBackdrop";
 import { MediaView } from "../../media/MediaPicker";
 
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -283,7 +284,7 @@ export function FramesStage(props: ModeProps) {
   return (
     <div ref={ref} className="stage frames-stage" style={lift ? { transform: `translateY(${-lift}px)`, "--lift": `${lift}px` } as React.CSSProperties : undefined} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onPointerDownCapture={fingerDown} onPointerDown={stageDown}>
       {f.bg && f.bg.kind !== "none" && (editing || f.bg.inPerform) && (
-        f.bg.kind === "photo" ? f.bg.photoId && <div className="map-bg"><MediaView id={f.bg.photoId} fit={f.bg.fit ?? "fill"} /></div> : <SceneBackdrop props={props} />
+        f.bg.kind === "camera" ? <CameraBackdrop fit={f.bg.fit ?? "fill"} /> : f.bg.kind === "photo" ? f.bg.photoId && <div className="map-bg"><MediaView id={f.bg.photoId} fit={f.bg.fit ?? "fill"} /></div> : <SceneBackdrop props={props} />
       )}
       {f.surfaces.map((s) => (
         <SurfaceView key={s.id} s={s} W={W} H={H} test={f.test} editing={editing} selected={s.id === sel?.id} picked={!!f.picking && !!f.pick?.includes(s.id)} selCell={f.selCell} bpm={session.fx.bpm} onDown={(e) => begin(e, s, null)} />

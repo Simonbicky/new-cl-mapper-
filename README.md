@@ -29,6 +29,7 @@ Phone-first projection mapping app for Simon Byrne's Minor Project (DkIT, MA Cre
 - **Real frame size** (Map → Add): measure the projection once (two lines on the wall, with a tape) and frames come out at their real size. Measure again after moving the projector, changing its zoom or turning the phone.
 - **Resize a whole shape**: drag the ⤢ button above it, pinch with two fingers, or use Smaller and Bigger in Warp. **More → Size · Everything** resizes every shape together.
 - **Try effects quickly**: once a shape has an effect, the ▲ ▼ arrows above the toolbar step through the rest, keeping its colour and settings.
+- **Camera backdrop** (Map → Backdrop → Camera): the laptop webcam or phone camera, live behind your shapes. Off in Perform unless **Show in Perform** is on.
 - **Loop**: per video, plus **Loop all videos** (Map → Show, or Live → Output). With loop off a video holds its last frame.
 
 ## Built-in ghosts

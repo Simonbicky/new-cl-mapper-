@@ -349,6 +349,8 @@ details.more[open] { padding-bottom: 8px; }
 
 /* map: background and quick delete */
 .map-bg { position: absolute; inset: 0; pointer-events: none; }
+.cam-start { pointer-events: auto; position: absolute; left: 50%; top: calc(64px + var(--safe-t)); transform: translateX(-50%); width: max-content; max-width: 86vw; min-height: 44px; padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--accent); font-size: 14px; line-height: 1.4; }
+.cam-start b { color: var(--accent); }
 .map-bg .stage { position: absolute; }
 .sel-tools { position: absolute; z-index: 8; transform: translate(-50%, -50%); display: flex; gap: 6px; }
 .sel-tools button { width: 40px; height: 40px; border-radius: 50%; background: rgba(20, 22, 27, 0.85); border: 1px solid var(--line); font-size: 17px; display: grid; place-items: center; box-shadow: 0 4px 14px rgba(0,0,0,0.5); }
