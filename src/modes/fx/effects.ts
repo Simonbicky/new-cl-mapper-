@@ -24,7 +24,7 @@ export function effectAlpha(e: Effect, beat: number, index: number, level = 1): 
 export const compositeFor = (b: Blend | undefined): GlobalCompositeOperation =>
   b === "add" ? "lighter" : b === "multiply" ? "multiply" : b === "normal" ? "source-over" : "screen";
 
-export const EFFECTS: { id: EffectId; label: string; group: string; tip: string }[] = [
+export const EFFECTS: { id: EffectId; label: string; group: string; tip: string; /** What it starts with. */ color?: string }[] = [
   { id: "wash", label: "Colour wash", group: "Colour", tip: "A steady fill of one colour." },
   { id: "breathe", label: "Breathe", group: "Colour", tip: "The colour slowly fades up and down, every 4 beats." },
   { id: "rainbow", label: "Rainbow", group: "Colour", tip: "A moving rainbow across the shape." },
@@ -37,26 +37,47 @@ export const EFFECTS: { id: EffectId; label: string; group: string; tip: string 
   { id: "spotlight", label: "Spotlight", group: "Light", tip: "A soft round light that wanders around the shape." },
   { id: "scanner", label: "Scanner beams", group: "Light", tip: "Two moving-head beams fanning up from the bottom." },
   { id: "outline", label: "Edge glow", group: "Light", tip: "A glowing line traced round the edge, with a light running round it. Great on real picture frames." },
+  { id: "lasers", label: "Lasers", group: "Light", tip: "Two fans of laser beams from the bottom corners.", color: "#39ff6a" },
+  { id: "disco", label: "Disco ball", group: "Light", tip: "Spots from a mirror ball sliding round the room.", color: "#f5b04c" },
+  { id: "candle", label: "Candle", group: "Light", tip: "One warm, flickering candle flame. Lovely in a small frame.", color: "#ff8a2e" },
   { id: "stripes", label: "Stripes", group: "Pattern", tip: "Diagonal stripes sliding across." },
   { id: "checker", label: "Checkerboard", group: "Pattern", tip: "Squares that swap on every beat." },
   { id: "spiral", label: "Spiral", group: "Pattern", tip: "A turning hypnotic spiral." },
   { id: "tunnel", label: "Tunnel", group: "Pattern", tip: "Rings flying out from the middle." },
   { id: "ripple", label: "Ripples", group: "Pattern", tip: "Rings spreading like drops on water." },
+  { id: "kaleido", label: "Kaleidoscope", group: "Pattern", tip: "Turning mirrored shapes in lots of colours.", color: "#f5b04c" },
+  { id: "vortex", label: "Vortex", group: "Pattern", tip: "Points of light swirling into the middle.", color: "#8e6bff" },
+  { id: "hex", label: "Hex grid", group: "Pattern", tip: "Honeycomb tiles lighting up in waves.", color: "#00e5ff" },
+  { id: "matrix", label: "Code rain", group: "Pattern", tip: "Columns of falling characters.", color: "#39ff6a" },
   { id: "fire", label: "Fire", group: "Nature", tip: "Flickering flames from the bottom." },
   { id: "smoke", label: "Smoke", group: "Nature", tip: "Soft drifting smoke, rising slowly. Lovely for ghosts." },
   { id: "snow", label: "Snow", group: "Nature", tip: "Falling snowflakes." },
   { id: "rain", label: "Rain", group: "Nature", tip: "Falling rain streaks." },
   { id: "bubbles", label: "Bubbles", group: "Nature", tip: "Bubbles rising up." },
   { id: "starfield", label: "Starfield", group: "Nature", tip: "Flying through stars." },
+  { id: "aurora", label: "Northern lights", group: "Nature", tip: "Soft curtains of light drifting across.", color: "#46e08a" },
+  { id: "water", label: "Water light", group: "Nature", tip: "Light rippling on the bottom of a pool.", color: "#3ec8ff" },
+  { id: "fireflies", label: "Fireflies", group: "Nature", tip: "Small lights wandering and glowing in the dark.", color: "#ffe98a" },
+  { id: "embers", label: "Embers", group: "Nature", tip: "Sparks floating up from a fire.", color: "#ff7a2e" },
+  { id: "lava", label: "Lava lamp", group: "Nature", tip: "Slow, glowing blobs rising and sinking.", color: "#ff5a1f" },
+  { id: "petals", label: "Falling petals", group: "Nature", tip: "Petals drifting down. Good for weddings.", color: "#ff9fbb" },
+  { id: "meteors", label: "Shooting stars", group: "Nature", tip: "A night sky with shooting stars.", color: "#8fb8ff" },
   { id: "sparkle", label: "Sparkle", group: "Party", tip: "Twinkling points of light." },
   { id: "confetti", label: "Confetti", group: "Party", tip: "Coloured confetti falling. Ignores the colour you pick." },
   { id: "glitch", label: "Glitch", group: "Party", tip: "Digital glitch bars." },
+  { id: "fireworks", label: "Fireworks", group: "Party", tip: "Rockets going up and bursting.", color: "#f5b04c" },
+  { id: "hearts", label: "Hearts", group: "Party", tip: "Hearts floating up, beating in time.", color: "#ff4d7d" },
+  { id: "wisps", label: "Little ghosts", group: "Ghosts", tip: "Small ghosts drifting up and fading away.", color: "#dff2ff" },
+  { id: "eyes", label: "Watching eyes", group: "Ghosts", tip: "Pairs of eyes that open, look around and blink.", color: "#ffd23e" },
+  { id: "bats", label: "Bats", group: "Ghosts", tip: "Bats flapping across.", color: "#a99bd6" },
+  { id: "static", label: "TV static", group: "Ghosts", tip: "An old television with no signal.", color: "#dfe8ff" },
   { id: "bars", label: "EQ bars", group: "Sound", tip: "Bars that bounce with the music (tap the mic first)." },
+  { id: "scope", label: "Sound wave", group: "Sound", tip: "A glowing wave that grows with the music (tap the mic first).", color: "#00e5ff" },
   { id: "text", label: "Text", group: "Content", tip: "Your own words: scrolling, waving, typing out and more, in ten fonts." },
   { id: "media", label: "Video / photo", group: "Content", tip: "A clip or photo as part of the effect stack." },
 ];
 export const makeEffect = (id: EffectId, color = "#f5b04c", extra: Partial<Effect> = {}): Effect =>
-  ({ id, color, speed: 1, intensity: id === "wash" ? 0.6 : 1, text: id === "text" ? "VERTIGO" : undefined, react: id === "bars", blend: id === "media" ? "normal" : undefined, ...extra });
+  ({ id, color, speed: 1, intensity: id === "wash" ? 0.6 : 1, text: id === "text" ? "VERTIGO" : undefined, react: id === "bars" || id === "scope", blend: id === "media" ? "normal" : undefined, ...extra });
 
 /** One-tap stacks of effects for common moments in a set. */
 export const LOOKS: { name: string; effects: () => Effect[] }[] = [

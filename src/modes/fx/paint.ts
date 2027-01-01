@@ -1,3 +1,4 @@
+import { MORE, type MoreId } from "./moreFx";
 import { paintText } from "./textFx";
 // Draws one effect inside a shape. Shared by the FX tab and the Frames tab.
 import type { Effect, Pt } from "../../store/session";
@@ -246,6 +247,8 @@ export function paint(ctx: CanvasRenderingContext2D, s: { points: Pt[] }, e: Eff
     }
   } else if (e.id === "text") {
     paintText(ctx, b, e, t);
+  } else if (e.id in MORE) {
+    MORE[e.id as MoreId]({ ctx, b, e, t, level });
   } else if (EXTRA[e.id]) {
     EXTRA[e.id]!({ ctx, b, e, t, a, pts: s.points, W, H, level, index });
   } else {

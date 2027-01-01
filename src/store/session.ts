@@ -78,7 +78,9 @@ export type SceneState = { preset: string; items: SceneItem[]; sel?: string; add
 
 export type EffectId = "wash" | "strobe" | "pulse" | "chase" | "sweep" | "sparkle" | "text" | "rainbow" | "scanner" | "fire" | "glitch" | "bars" | "media"
   | "plasma" | "tunnel" | "spiral" | "stripes" | "checker" | "starfield" | "snow" | "rain" | "smoke" | "bubbles"
-  | "spotlight" | "outline" | "lightning" | "breathe" | "confetti" | "ripple";
+  | "spotlight" | "outline" | "lightning" | "breathe" | "confetti" | "ripple"
+  | "lasers" | "aurora" | "disco" | "kaleido" | "vortex" | "hex" | "matrix" | "water" | "fireflies" | "embers" | "lava" | "petals" | "meteors"
+  | "fireworks" | "hearts" | "wisps" | "eyes" | "bats" | "candle" | "static" | "scope";
 export type Blend = "screen" | "add" | "multiply" | "normal";
 export type FontId = "modern" | "poster" | "elegant" | "classic" | "script" | "hand" | "type" | "neon" | "spooky" | "gothic";
 export type TextMove = "scroll" | "still" | "pulse" | "bounce" | "wave" | "type" | "words" | "fade" | "zoom" | "flicker" | "glitch";

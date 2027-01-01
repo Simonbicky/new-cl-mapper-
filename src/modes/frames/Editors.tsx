@@ -97,7 +97,7 @@ function ColourEditor({ c, onChange, advanced }: { c: ColourFill; onChange: (c: 
 function EffectsEditor({ effects, onChange, advanced, props }: { effects: Effect[]; onChange: (e: Effect[]) => void; advanced: boolean; props: ModeProps }) {
   const [adding, setAdding] = useState(!effects.length);
   const groups = [...new Set(EFFECTS.map((e) => e.group))];
-  const add = (id: EffectId) => { onChange([...effects, makeEffect(id, id === "snow" || id === "starfield" || id === "sparkle" ? "#ffffff" : "#f5b04c")]); setAdding(false); };
+  const add = (id: EffectId) => { onChange([...effects, makeEffect(id, EFFECTS.find((x) => x.id === id)?.color ?? (id === "snow" || id === "starfield" || id === "sparkle" ? "#ffffff" : "#f5b04c"))]); setAdding(false); };
   return (
     <>
       {effects.map((e, i) => (
