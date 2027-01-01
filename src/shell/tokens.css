@@ -505,3 +505,12 @@ button.cue-num { width: 40px; height: 40px; background: var(--accent); color: va
 .edit-wall small { display: block; margin-top: 2px; font-weight: 400; font-size: 13px; color: var(--muted); }
 @media (max-height: 500px) { .remote-stage .stage-loupe { top: 0; } .remote-stage .stage-loupe.left { left: -130px; } .remote-stage .stage-loupe.right { right: -130px; } }
 .remote-app .stop-btn { height: 120px; }
+.midi-last { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 8px 0; font-size: 14px; }
+.midi-last b { animation: midi-hit 0.6s; border-radius: 6px; }
+@keyframes midi-hit { from { background: var(--accent); color: var(--accent-ink); } }
+.midi-row { display: flex; align-items: center; gap: 8px; min-height: 52px; border-bottom: 1px solid var(--line); }
+.midi-row span { flex: 1; min-width: 0; }
+.midi-row small { display: block; color: var(--muted); font-size: 12px; }
+.midi-row.on span { color: var(--accent); }
+.midi-help { padding-left: 20px; } .midi-help li { margin: 4px 0; }
+@media (prefers-reduced-motion: reduce) { .midi-last b { animation: none; } }

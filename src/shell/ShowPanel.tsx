@@ -5,6 +5,7 @@ import { Btn, Group, Toggle, setTipsOn, tipsOn } from "./ui";
 import { withDefaults } from "../store/useSession";
 import { download, exportShow, importShow } from "../store/exchange";
 import { useRef } from "react";
+import { OfflineGroup } from "../offline/OfflineGroup";
 
 type Props = { session: Session; replace: (s: Session) => void; startBlank: () => void; update: (p: Partial<Session>) => void; seed: (m: ModeId) => Session; toast: (m: string) => void };
 
@@ -27,6 +28,7 @@ export function ShowPanel({ session, replace, startBlank, update, seed, toast }:
       <Group title="Move a show between devices" tip="Export saves this show and every video and photo it uses into one file. Import it on another phone, tablet or laptop (AirDrop, email, Google Drive, a USB stick…).">
         <ExportImport session={session} replace={replace} toast={toast} />
       </Group>
+      <OfflineGroup />
       <Group title="Help">
         <TipsToggle />
       </Group>

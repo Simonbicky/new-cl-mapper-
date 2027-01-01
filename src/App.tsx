@@ -21,6 +21,7 @@ import { useProjector } from "./live/projector";
 import { isPhone } from "./media/webcam";
 import { LivePanel } from "./live/LivePanel";
 import { ExitPerform } from "./shell/ExitPerform";
+import { whenFirstSaved } from "./offline/offline";
 import { LoopContext, useLoops } from "./media/useLoops";
 
 export const seed = (m: ModeId): Session => Object.assign(newSession(m), ...MODES.map((d) => d.seed?.() ?? {}));
@@ -43,6 +44,7 @@ export function App() {
   const projecting = useProjector();
   const live = useLive(session, update, perform, { undo, redo, canUndo, canRedo });
   useLoops(session);
+  useEffect(() => whenFirstSaved(() => toast("Saved on this device. It now opens with no internet.")), [toast]);
 
   useEffect(() => { if (session) setTab((t) => (t === "show" || t === "live" ? t : session.mode)); }, [session?.mode]);
   useEffect(() => { localStorage.setItem("tf-advanced", advanced ? "1" : "0"); }, [advanced]);

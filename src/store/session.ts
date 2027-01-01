@@ -113,6 +113,9 @@ export type Cue = {
   /** A combined cue: these steps play in turn, each with its own fade and time. */
   steps?: Cue[];
 };
+/** What a MIDI message does, and the message. Channels count from 1. */
+export type MidiDo = { act: "go" | "back" | "stop" | "hold" | "blackout" } | { act: "cue" | "scene"; id: string };
+export type MidiBind = { type: "note" | "pc" | "cc"; ch: number; num: number; do: MidiDo };
 /** A saved list of cues, kept apart from the list being worked on. (Not the 3D scene.) */
 export type CueScene = { id: string; name: string; cues: Cue[]; loop?: boolean };
 /** Applies to the whole picture when performing or in the output window. */
@@ -125,6 +128,7 @@ export type Session = {
   scenes?: CueScene[]; /** The scene GO, Back and cueIdx are working through; none means the cue list. */ playing?: string;
   /** The scene the working cues came from, so changes can be saved back to it. */ opened?: string;
    output?: OutputSettings; snap?: boolean;
+  midi?: MidiBind[]; /** false: program numbers don't pick cues by themselves. */ midiPrograms?: false;
   /** Looping: the setting for every video, and videos that differ from it (by library id). */
   loopAll?: boolean; loops?: Record<string, boolean>;
 };

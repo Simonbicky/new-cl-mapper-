@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Btn, Group, NumberIn, Row, Seg, Slider, Toggle } from "../shell/ui";
 import type { Cue, OutputSettings, Session } from "../store/session";
 import { captureCue, cuesIn, isStopped } from "./cues";
+import { MidiGroup } from "./MidiGroup";
 import { ScenesGroup } from "./ScenesGroup";
 import { ProjectorPanel } from "./ProjectorPanel";
 import { remoteLink } from "./remote";
@@ -89,12 +90,7 @@ export function LivePanel({ session, update, live, advanced, toast }: { session:
 
       <RemoteGroup live={live} toast={toast} />
 
-      <Group title="MIDI">
-        <div className="soon">
-          <b>Coming soon</b>
-          <p className="note">Fire cues from MIDI: Stage Traxx 4 on your gig phone or the Behringer Wing sends a note or program change, and the visuals change with the backing track — no hands needed. (Web MIDI works in Chrome and Edge on a laptop; iPhone Safari doesn't support it yet, so it will start on the laptop.)</p>
-        </div>
-      </Group>
+      <MidiGroup session={session} update={update} midi={live.midi} />
     </>
   );
 }

@@ -8,6 +8,8 @@ import { applyCue, autoNext, cuesIn, isStopped, loops, stepIdx, stepOf, stopped 
 import { editsOf, newCode, safeEdits, startHost, type HostStatus, type RemoteCmd } from "./remote";
 import { addFromRemote, awayLibrary } from "./awayLibrary";
 import { stageAspect } from "./projector";
+import { findCue } from "./midi";
+import { useMidi } from "./useMidi";
 
 export const DEFAULT_OUTPUT: OutputSettings = { flipH: false, flipV: false, rotate: 0, brightness: 1 };
 export const outputOf = (s: Session) => ({ ...DEFAULT_OUTPUT, ...s.output });
@@ -73,6 +75,14 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   const go = useCallback(() => { const s = cur.current, n = s ? cuesIn(s).length : 0; if (n) goto(stepIdx(s!.cueIdx, n, 1)); }, [goto]);
   const back = useCallback(() => { const s = cur.current, n = s ? cuesIn(s).length : 0; if (n) goto(stepIdx(s!.cueIdx, n, -1)); }, [goto]);
   const blackout = useCallback((on: boolean) => { const s = cur.current; if (s) update({ frames: { ...s.frames, blackout: on } }); }, [update]);
+
+  const midi = useMidi(cur, update, (d) => {
+    const s = cur.current; if (!s) return;
+    if (d.act === "cue") { const f = findCue(s, d.id); if (f) goto(f.idx, 0, f.playing); }
+    else if (d.act === "scene") { if (s.scenes?.some((x) => x.id === d.id)) goto(0, 0, d.id); }
+    else if (d.act === "blackout") blackout(!s.frames.blackout);
+    else ({ go, back, stop, hold })[d.act]();
+  });
 
   // keyboard, Bluetooth page-turner pedals and presentation clickers (they send these keys)
   useEffect(() => {
@@ -151,6 +161,6 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   }, [session?.cues, session?.scenes, session?.playing, session?.cueIdx, session?.frames.blackout, session?.output, session?.name, perform.on, status.remotes, auto]);
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
-  return { go, back, goto, stop, hold, cancel, auto, blackout, remote: { on: remoteOn, setOn: setRemoteOn, code, newCode: () => setCode(newCode()), status } };
+  return { go, back, goto, stop, hold, cancel, auto, blackout, midi, remote: { on: remoteOn, setOn: setRemoteOn, code, newCode: () => setCode(newCode()), status } };
 }
 export type Live = ReturnType<typeof useLive>;
