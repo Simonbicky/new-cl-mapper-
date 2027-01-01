@@ -102,16 +102,23 @@ export type Cue = {
   ghostMediaId?: string;
   /** Seconds to play before moving on by itself; empty or 0 waits for GO. */
   hold?: number;
+  /** "stop": fade to black when its time is up, instead of moving on. */
+  end?: "stop";
   /** A combined cue: these steps play in turn, each with its own fade and time. */
   steps?: Cue[];
 };
+/** A saved list of cues, kept apart from the list being worked on. (Not the 3D scene.) */
+export type CueScene = { id: string; name: string; cues: Cue[]; loop?: boolean };
 /** Applies to the whole picture when performing or in the output window. */
 export type OutputSettings = { flipH: boolean; flipV: boolean; rotate: 0 | 90 | 180 | 270; brightness: number; /** Shape outlines on the projector while lining up. */ guides?: boolean };
 
 export type Session = {
   id: string; name: string; mode: ModeId; updated: number;
   frames: FramesState; ghost: GhostState; scene: SceneState; fx: FxState; railway: RailwayState;
-  cues?: Cue[]; cueIdx?: number; cueLoop?: boolean; output?: OutputSettings; snap?: boolean;
+  cues?: Cue[]; cueIdx?: number; cueLoop?: boolean;
+  scenes?: CueScene[]; /** The scene GO, Back and cueIdx are working through; none means the cue list. */ playing?: string;
+  /** The scene the working cues came from, so changes can be saved back to it. */ opened?: string;
+   output?: OutputSettings; snap?: boolean;
   /** Looping: the setting for every video, and videos that differ from it (by library id). */
   loopAll?: boolean; loops?: Record<string, boolean>;
 };

@@ -3,7 +3,7 @@ import { PRESETS } from "../scene/presets";
 
 export type SavedScene = { name: string; scene: SceneState };
 export const BG_SCENES = [
-  { id: "mine", label: "My scene (Scene tab)" },
+  { id: "mine", label: "My 3D scene" },
   { id: "liveBand", label: "Live band stage" },
   { id: "ardee", label: "Ardee platform" },
   { id: "threeFrames", label: "Three Frames room" },

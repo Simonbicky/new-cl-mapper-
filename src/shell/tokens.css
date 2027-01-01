@@ -476,3 +476,8 @@ details.more[open] { padding-bottom: 8px; }
 .wall-guides polygon.on { stroke: var(--accent); stroke-width: 3; }
 .wall-guides i { position: absolute; z-index: 21; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 3px solid var(--accent); }
 .wall-guides i.on { background: #fff; }
+
+.count-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.count-row.playing { margin: 4px 0 8px; font-size: 14px; } .count-row span { min-width: 0; overflow-wrap: anywhere; }
+button.cue-num { width: 40px; height: 40px; background: var(--accent); color: var(--accent-ink); font-size: 14px; }
+.cue-name { cursor: pointer; }

@@ -8,9 +8,9 @@ const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I mix-ups
 export const newCode = () => Array.from({ length: 5 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join("");
 export const remoteLink = (code: string) => `${location.origin}${location.pathname}#remote=${code}`;
 
-export type RemoteState = { name: string; cues: string[]; idx: number; blackout: boolean; brightness: number; performing: boolean };
+export type RemoteState = { name: string; cues: string[]; idx: number; blackout: boolean; brightness: number; performing: boolean; timed?: "on" | "held"; scenes?: { id: string; name: string }[]; playing?: string };
 export type RemoteCmd =
-  | { cmd: "go" } | { cmd: "back" } | { cmd: "stop" } | { cmd: "cue"; idx: number }
+  | { cmd: "go" } | { cmd: "back" } | { cmd: "stop" } | { cmd: "hold" } | { cmd: "scene"; id: string | null } | { cmd: "cue"; idx: number }
   | { cmd: "blackout"; on: boolean } | { cmd: "bright"; v: number } | { cmd: "perform"; on: boolean };
 export type HostStatus = { state: "starting" | "ready" | "error"; remotes: number; message?: string };
 
