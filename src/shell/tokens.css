@@ -488,3 +488,6 @@ button.cue-num { width: 40px; height: 40px; background: var(--accent); color: va
 .webcam-count { position: relative; font-size: 140px; font-weight: 800; color: #fff; text-shadow: 0 0 24px #000, 0 0 6px #000; }
 .webcam-wait { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 420px; text-align: center; line-height: 1.45; }
 .snapcam footer .sel { flex: none; } .snapcam:has(.webcam-view) footer { width: min(520px, 100%); margin: 0 auto; }
+
+.chip-grid.stations { grid-template-columns: repeat(3, 1fr); } .stations .chip { padding: 5px 5px 8px; justify-content: flex-end; } .stations img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; }
+.note a { color: var(--accent); }

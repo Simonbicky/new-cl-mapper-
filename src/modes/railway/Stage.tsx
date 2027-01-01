@@ -1,8 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MediaView } from "../../media/MediaPicker";
 import type { Passenger, RailwayState } from "../../store/session";
 import type { ModeProps } from "../types";
-import { drawPlatform } from "./platform";
+import { drawPlatform, isArdee } from "./platform";
 
 export function RailwayStage({ session, update, perform, setFocusRight }: ModeProps) {
   const r = session.railway;
@@ -50,11 +50,11 @@ export function RailwayStage({ session, update, perform, setFocusRight }: ModePr
       <canvas ref={canvas} className="railway-bg" style={{ opacity: r.showBackdrop && !r.backdropId ? 1 : 0 }} />
       {r.showBackdrop && r.backdropId && <MediaView id={r.backdropId} fit="fill" className="railway-photo" />}
       {r.passengers.map((p) => (
-        <div key={p.id} className={`passenger ${p.id === sel?.id ? "sel" : ""}`} onPointerDown={(e) => down(e, p)}
+        <Body key={p.id} natural={isArdee(r.backdropId) && r.showBackdrop} className={`passenger ${p.id === sel?.id ? "sel" : ""}`} onPointerDown={(e) => down(e, p)}
           style={{ left: `${p.x * 100}%`, top: `${p.feet * 100}%`, height: `${p.scale * 100}%`, mixBlendMode: boxOutput ? "normal" : "screen",
             transform: `translate(-50%, -100%)${boxOutput && p.flip ? " scaleY(-1)" : ""}` }}>
           <MediaView id={p.mediaId} fit="fit" />
-        </div>
+        </Body>
       ))}
     </div>
       {!perform && !r.passengers.length && (
@@ -63,4 +63,18 @@ export function RailwayStage({ session, update, perform, setFocusRight }: ModePr
       {!perform && boxOutput && <div className="view-tag">Ghosts only — for the phone under the pane</div>}
     </div>
   );
+}
+
+/** A passenger's box. natural: as wide as the clip itself, so a wide clip (a porter with his trolley) stands at full height instead of being shrunk into a tall box. */
+function Body({ natural, style, children, ...rest }: { natural: boolean } & React.ComponentProps<"div">) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [ratio, setRatio] = useState<number>();
+  useEffect(() => {
+    const el = ref.current!;
+    const read = () => { const m = el.querySelector("video, img"); const w = m instanceof HTMLVideoElement ? m.videoWidth : (m as HTMLImageElement | null)?.naturalWidth, h = m instanceof HTMLVideoElement ? m.videoHeight : (m as HTMLImageElement | null)?.naturalHeight; if (w && h) setRatio(w / h); };
+    read();
+    for (const t of ["loadedmetadata", "load"]) el.addEventListener(t, read, true); // these don't bubble, so listen on the way down
+    return () => { for (const t of ["loadedmetadata", "load"]) el.removeEventListener(t, read, true); };
+  }, []);
+  return <div ref={ref} {...rest} style={{ ...style, ...(natural && ratio ? { aspectRatio: ratio } : {}) }}>{children}</div>;
 }

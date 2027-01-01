@@ -4,6 +4,7 @@ import { live, LIVE_ID } from "../../media/live";
 import { LiveSettingsPanel, MediaPicker } from "../../media/MediaPicker";
 import { WebcamShot } from "../../media/WebcamShot";
 import { isPhone } from "../../media/webcam";
+import { libUrl } from "../../media/library";
 import { makePhotoGhost } from "../../media/photoGhost";
 import { Btn, Group, Row, Seg, Slider, Toggle } from "../../shell/ui";
 import { addMedia } from "../../store/db";
@@ -11,7 +12,7 @@ import { download } from "../../store/exchange";
 import { uid, type Passenger, type RailwayState, type Spot } from "../../store/session";
 import type { ModeProps } from "../types";
 import { ACTION_LABELS, bodyPrompt, geminiPrompt, type Action } from "./gemini";
-import { SPOTS } from "./platform";
+import { changeStation, isArdee, spotsFor, STATIONS } from "./platform";
 
 const SPOT_FOR: Record<Action, Spot> = { walk: "walk", wave: "door", bench: "bench", tip: "edge" };
 
@@ -20,6 +21,7 @@ async function copy(text: string) { try { await navigator.clipboard.writeText(te
 export function RailwayPanel({ session, update, advanced, toast }: ModeProps) {
   const r = session.railway;
   const set = (p: Partial<RailwayState>) => update({ railway: { ...session.railway, ...p } });
+  const SPOTS = spotsFor(r.backdropId);
   const sel = r.passengers.find((p) => p.id === r.sel);
   const patch = (p: Partial<Passenger>) => sel && set({ passengers: r.passengers.map((x) => (x.id === sel.id ? { ...x, ...p } : x)) });
   const [selfie, setSelfie] = useState<File | null>(null);
@@ -67,7 +69,18 @@ export function RailwayPanel({ session, update, advanced, toast }: ModeProps) {
 
   return (
     <>
-      <Group title="Become a 1920s passenger" tip="Take a selfie — just your face is fine. Gemini dresses you as a 1920s passenger with a full body, then turns that picture into a video. Bring the video back and you appear on the old Ardee platform as a ghost.">
+      <Group title="Station" tip="What your ghosts appear in front of. The two Ardee ones are the real station.">
+        <div className="chip-grid stations">
+          {STATIONS.map((x) => <button key={x.label} className={`chip ${r.showBackdrop && r.backdropId === x.id ? "on" : ""}`} aria-pressed={r.showBackdrop && r.backdropId === x.id} onClick={() => set(changeStation(r, x.id))}>
+            {x.id && <img src={libUrl(x.id)!.url} alt="" />}{x.label}</button>)}
+        </div>
+        {isArdee(r.backdropId) && <p className="note">Based on <a href="https://www.geograph.org.uk/photo/3023061" target="_blank" rel="noreferrer">Ardee station (1974)</a> © Albert Bridge, <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noreferrer">CC BY-SA 2.0</a>. Edited. Credit it in your video.</p>}
+        <Toggle label="Show the station" value={r.showBackdrop} onChange={(v) => set({ showBackdrop: v })}
+          tip="On: ghosts at the station, for the pitch. Off: ghosts only, on black — what the phone under the pane in your box should play." />
+        <details className="more"><summary>Use your own photo</summary><MediaPicker value={r.backdropId} onPick={(id) => set(changeStation(r, id))} accept="image/*" toast={toast} /></details>
+      </Group>
+
+      <Group title="Become a 1920s passenger" tip="Take a selfie — just your face is fine. Gemini dresses you as a 1920s passenger with a full body, then turns that picture into a video. Bring the video back and you appear at the old Ardee station as a ghost.">
         <div className="steps">
           <div className={`step ${selfie ? "done" : ""}`}>
             <b>1</b><span>Take a selfie<small>Just your face is fine</small></span>
@@ -120,13 +133,6 @@ export function RailwayPanel({ session, update, advanced, toast }: ModeProps) {
 
       <Group title="Add a ghost from the library" tip="Put any ghost clip you already have (porter, bench lady…) on the platform.">
         <MediaPicker value={undefined} onPick={(id) => id && addPassenger(id, "walk")} accept="video/*,image/*" toast={toast} />
-      </Group>
-
-      <Group title="Platform">
-        <Toggle label="Show the station" value={r.showBackdrop} onChange={(v) => set({ showBackdrop: v })}
-          tip="On: ghosts over the old Ardee platform, for the pitch. Off: ghosts only, on black — what the phone under the pane in your box should play." />
-        <p className="note">Use your own Ardee photo as the station:</p>
-        <MediaPicker value={r.backdropId} onPick={(id) => set({ backdropId: id })} accept="image/*" toast={toast} />
       </Group>
 
       {webcam && <WebcamShot title="Take your selfie" onPhoto={setSelfie} onClose={() => setWebcam(false)} />}

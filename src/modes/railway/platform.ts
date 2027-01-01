@@ -8,6 +8,25 @@ export const SPOTS: Record<Spot, { label: string; x: number; feet: number; scale
   edge: { label: "Platform edge", x: 0.58, feet: 0.88, scale: 0.6 },
 };
 
+/** The real station: based on "Ardee station (1974)" © Albert Bridge, CC BY-SA 2.0 (see public/library/CREDITS.txt). */
+export const STATIONS: { id: string | undefined; label: string }[] = [
+  { id: "lib:ardee-night.jpg", label: "Ardee by night" }, { id: "lib:ardee-1974.jpg", label: "Ardee, old photo" }, { id: undefined, label: "Drawing" },
+];
+/** The same places on the real station, sized to its doors and platform. */
+const PHOTO_SPOTS: typeof SPOTS = {
+  door: { label: "Station windows", x: 0.25, feet: 0.61, scale: 0.26 },
+  walk: { label: "Passenger platform", x: 0.91, feet: 0.85, scale: 0.34 },
+  bench: { label: "Goods shed", x: 0.54, feet: 0.57, scale: 0.21 },
+  edge: { label: "Platform edge", x: 0.9, feet: 0.98, scale: 0.46 },
+};
+export const isArdee = (id?: string) => !!id && STATIONS.some((s) => s.id === id);
+export const spotsFor = (backdropId?: string) => (isArdee(backdropId) ? PHOTO_SPOTS : SPOTS);
+/** Change the station. Anyone still standing on a marked spot moves to the same one there; anyone dragged elsewhere stays. */
+export function changeStation(r: RailwayState, backdropId?: string): Partial<RailwayState> {
+  const a = spotsFor(r.backdropId), b = spotsFor(backdropId);
+  return { backdropId, showBackdrop: true, passengers: r.passengers.map((p) => { const s = a[p.spot], n = b[p.spot]; return p.x === s.x && p.feet === s.feet ? { ...p, x: n.x, feet: n.feet, scale: p.scale === s.scale ? n.scale : p.scale } : p; }) };
+}
+
 export const railwayDefaults = (): RailwayState => ({ showBackdrop: true, passengers: [], action: "walk" });
 
 /** A dusk view of a small 1920s GNR platform, drawn so the mode works before any backdrop photo is added. */

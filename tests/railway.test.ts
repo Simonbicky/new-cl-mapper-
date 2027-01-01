@@ -34,3 +34,13 @@ describe("face-only selfie", () => {
   });
   it("second ask animates the picture Gemini just made", () => expect(geminiPrompt("wave").toLowerCase()).toContain("this picture"));
 });
+
+import { changeStation, spotsFor, STATIONS } from "../src/modes/railway/platform";
+describe("station backdrops", () => {
+  it("ready-made ones are in the app", () => { for (const s of STATIONS) if (s.id) expect(Object.keys(import.meta.glob("../public/library/*.jpg"))).toContain(`../public/library/${s.id.slice(4)}`); });
+  it("people on a marked spot move with the station, dragged ones stay", () => {
+    const at = spotsFor(undefined).walk, mk = (id: string, x: number) => ({ id, mediaId: "m", spot: "walk" as const, x, feet: at.feet, scale: at.scale, flip: true });
+    const r = { showBackdrop: false, action: "walk" as const, passengers: [mk("a", at.x), mk("b", 0.11)] }, n = changeStation(r, STATIONS[0].id);
+    expect(n.passengers![0]).toMatchObject(({ x: spotsFor(STATIONS[0].id).walk.x })); expect(n.passengers![1]).toBe(r.passengers[1]); expect(n.showBackdrop).toBe(true);
+  });
+});
