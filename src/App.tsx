@@ -3,10 +3,10 @@ import { Fab } from "./shell/Fab";
 import { Sheet, useViewportH } from "./shell/Sheet";
 import { usePerform } from "./shell/perform";
 import { sheetTop, type Snap } from "./shell/snap";
-import { barFor, LABEL, toolStillFits, type BarItem, type ToolId } from "./shell/tools";
+import { BAR, barFor, LABEL, toolStillFits, type BarItem, type ToolId } from "./shell/tools";
 import { Icon, Toolbar } from "./shell/Toolbar";
 import { FxStepper } from "./shell/FxStepper";
-import { nudgeShape } from "./modes/frames/model";
+import { keepBox, nudgeShape } from "./modes/frames/model";
 import { useSession } from "./store/useSession";
 import { newSession, type ModeId, type Session } from "./store/session";
 import { MODES } from "./modes";
@@ -17,6 +17,9 @@ import { useLive, outputOf } from "./live/useLive";
 import { Guides } from "./live/Guides";
 import { OutputWrap } from "./live/OutputWrap";
 import { BandPanel } from "./live/BandPanel";
+import { CueDeck } from "./live/CueDeck";
+import { EnergyFader, HitPads } from "./live/HitPads";
+import { useDesk } from "./shell/useDesk";
 import { ProjectorPanel } from "./live/ProjectorPanel";
 import { useProjector } from "./live/projector";
 import { isPhone } from "./media/webcam";
@@ -47,7 +50,7 @@ export function App() {
   const [busy, setBusy] = useState(false);
   const vh = useViewportH();
   const perform = usePerform();
-  const projecting = useProjector();
+  const projecting = useProjector(), deskSet = useDesk(), desk = deskSet.on && !perform.on;
   const live = useLive(session, update, perform, { undo, redo, canUndo, canRedo, play });
   useLoops(session);
   useEffect(() => whenFirstSaved(() => toast("Saved on this device. It now opens with no internet.")), [toast]);
@@ -65,14 +68,17 @@ export function App() {
   useEffect(() => { if (songUp && innerWidth < 620) setSnap("full"); }, [songUp]);
   useEffect(() => { if (session) tidySongs(session); }, [!session]);
   const bar = session ? barFor(session) : "idle";
-  useCloseOnDoubleTap(snap !== "hidden" && !perform.on && bar !== "draw" && bar !== "pick", close);
+  useCloseOnDoubleTap(snap !== "hidden" && !desk && !perform.on && bar !== "draw" && bar !== "pick", close);
   // letting go of a shape closes its tools, and picking one closes the Add and Backdrop panels
   useEffect(() => { if (tool && snap !== "hidden" && !toolStillFits(tool, bar)) close(); }, [tool, bar, snap]);
 
   if (!session) return <div className="stage" />;
   const def = MODES.find((m) => m.id === session.mode)!;
+  const f0 = session.frames;
   const open = (t: ToolId) => { setTool(t); setSnap(snap === "full" ? "full" : "peek"); setBarHidden(false); };
-  const props = { session, update, live, advanced, perform: perform.on, toast, setFocusRight, setBusy, section: tool, sheetTop: snap === "peek" ? sheetTop(snap, vh) : undefined,
+  // on a laptop something is always open: what was picked, or what suits what's selected
+  const shut = snap === "hidden" || !tool, shown: ToolId | null = !desk || !shut ? tool : bar === "shape" || bar === "corner" || bar === "draw" ? (f0.maskDraft ? "mask" : f0.sel ? "media" : "add") : bar === "other" ? "panel" : f0.surfaces.length ? "more" : "add";
+  const props = { session, update, live, advanced, perform: perform.on, toast, setFocusRight, setBusy, section: shown, sheetTop: snap === "peek" && !desk ? sheetTop(snap, vh) : undefined,
     openSheet: () => open(session.band?.placing ? "band" : session.mode === "frames" ? "more" : "panel"), peekSheet: close, closeSheet: close };
   const panelDef = tab === "show" || tab === "live" ? null : MODES.find((m) => m.id === tab)!;
 
@@ -95,34 +101,85 @@ export function App() {
     if (i === "perform") { close(); perform.enter(); playEverything(); return; }
     if (i === "cancel") return update({ frames: { ...f, shapeDraft: undefined, maskDraft: undefined } });
     if (i === "corner-done") return update({ frames: { ...f, selCorner: undefined } });
-    if (tool === i && snap !== "hidden") return close();
+    if (tool === i && snap !== "hidden" && !desk) return close();
     if (tab === "show" || tab === "live") setTab(session.mode);
     open(i as ToolId);
   };
   const onNudge = (dx: number, dy: number) => {
     const s = f.surfaces.find((x) => x.id === f.sel);
     if (s?.locked) return toast("This shape is locked. Unlock it in More, with Advanced on.");
-    if (s) update({ frames: { ...f, surfaces: f.surfaces.map((x) => (x.id === s.id ? nudgeShape(x, f.selCorner, dx, dy) : x)) } });
+    if (s) update({ frames: { ...f, surfaces: keepBox(f.surfaces, f.surfaces.map((x) => (x.id === s.id ? nudgeShape(x, f.selCorner, dx, dy) : x))) } });
   };
   const litNow = litCue(session), nCues = (session.cues?.length ?? 0) + (session.scenes ?? []).reduce((a, x) => a + x.cues.length, 0);
   const onAddCue = () => { const r = addLook(session, takeThumb(session)); update(r.change); toast(`Saved as ${r.cue.name} in “${r.page.name}”`); };
-  const cuesOpen = snap !== "hidden" && tool === "panel" && tab === "live"; // the cue screen needs the room
+  const cuesOpen = !desk && snap !== "hidden" && tool === "panel" && tab === "live"; // the cue screen needs the room
   const tabs: { id: ModeId | "show" | "live"; name: string; note: string }[] = [
     ...MODES.map((m) => ({ id: m.id, name: m.name, note: MODE_NOTE[m.id] ?? "" })),
     { id: "live", name: "Cues", note: "Scenes, GO, projector, remote and MIDI" }, { id: "show", name: "Shows", note: "Save, open and start new shows" },
   ];
-  const title = tool === "panel" ? tabs.find((t) => t.id === tab)?.name ?? def.name : tool ? LABEL[tool] : "Controls";
+  const title = shown === "panel" ? (tab === "live" && desk ? "Output and remote" : tabs.find((t) => t.id === tab)?.name ?? def.name) : shown ? LABEL[shown] : "Controls";
+
+  const body = <>
+        {shown === "modes" && <div className="mode-list">
+          <button className="new-blank" onClick={onBlank}><b>＋ New blank session</b><small>Saves this one first</small></button>
+          {tabs.filter((t) => !MORE_TABS.includes(t.id as ModeId)).map((t) => <button key={t.id} className={t.id === session.mode ? "on" : ""} aria-current={t.id === session.mode ? "page" : undefined} onClick={() => pickTab(t.id)}><b>{t.name}</b><small>{t.note}</small></button>)}
+          <button onClick={() => { if (session.mode !== "frames") { update({ mode: "frames" }); setTab("frames"); } open("band"); }}><b>Band</b><small>Names, drummer, hit pads, dancefloor, break</small></button>
+          <button className={MORE_TABS.includes(session.mode) ? "on" : ""} onClick={() => open("progress")}><b>In progress ›</b><small>Ghost planner, Railway and 3D scene</small></button>
+        </div>}
+        {shown === "progress" && <div className="mode-list">
+          <p className="note wide">Still being built. Have a look around, but expect rough edges.</p>
+          {tabs.filter((t) => MORE_TABS.includes(t.id as ModeId)).map((t) => <button key={t.id} className={t.id === session.mode ? "on" : ""} aria-current={t.id === session.mode ? "page" : undefined} onClick={() => pickTab(t.id)}><b>{t.name}</b><small>{t.note}</small></button>)}
+          <button className="wide" onClick={() => open("modes")}><b>‹ Back to the menu</b></button>
+        </div>}
+        {shown === "band" && <BandPanel session={session} update={update} live={live} advanced={advanced} toast={toast} close={close} pads={!desk} />}
+        {shown === "projector" && <ProjectorPanel session={session} update={update} toast={toast} />}
+        <div hidden={shown === "modes" || shown === "band" || shown === "progress" || shown === "projector"}>
+          {panelDef ? <panelDef.Panel {...props} /> : tab === "live" ? <LivePanel deck={!desk} session={session} update={update} live={live} advanced={advanced} toast={toast} /> : <ShowPanel session={session} replace={replace} startBlank={onBlank} update={update} seed={seed} toast={toast} />}
+        </div>
+  </>;
+  const place = shut ? (session.mode === "frames" ? "map" : "progress") : shown === "band" ? "band" : shown === "panel" && (tab === "live" || tab === "show") ? tab : shown === "projector" ? "live" : shown === "modes" || shown === "progress" ? "progress" : session.mode === "frames" ? "map" : "progress";
+  const toMap = () => { if (session.mode !== "frames") update({ mode: "frames" }); setTab("frames"); setSnap("hidden"); setTool(null); };
+  const tools = session.mode === "frames" ? BAR[bar === "corner" || bar === "draw" && f0.sel ? "shape" : bar === "shape" ? "shape" : "idle"].filter((i) => !["undo", "redo", "perform"].includes(i)) : [];
+  const goPerform = () => { close(); perform.enter(); playEverything(); };
 
   return (
     <LoopContext value={{ session, update }}>
-    <div className={perform.on ? "perform" : ""}>
-      <OutputWrap o={outputOf(session)} active={perform.on} blackout={session.frames.blackout}>
+    <div className={perform.on ? "perform" : desk ? "desk" : ""}>
+      <OutputWrap o={outputOf(session)} active={perform.on} blackout={session.frames.blackout} box={desk ? deskSet.box(session.mode === "frames") : undefined}>
         <ErrorBoundary resetKey={session.mode}><def.Stage {...props} /></ErrorBoundary>
         {perform.on && session.output?.guides && session.mode === "frames" && !session.frames.ruler && <Guides s={session} />}
       </OutputWrap>
       {perform.on && <ExitPerform awake={perform.awake} onExit={perform.exit} />}
       {perform.on && <div className="perform-hint">Double-tap, Esc or ✕ to exit</div>}
-      {!perform.on && <>
+      {desk && <>
+        <aside className="desk-left" aria-label="Controls">
+          <nav className="desk-places" aria-label="Parts of the app">
+            <button className={place === "map" ? "on" : ""} aria-pressed={place === "map"} onClick={toMap}>Map</button>
+            <button className={place === "band" ? "on" : ""} aria-pressed={place === "band"} onClick={() => { if (session.mode !== "frames") { update({ mode: "frames" }); setTab("frames"); } open("band"); }}>Band</button>
+            <button className={place === "live" ? "on" : ""} aria-pressed={place === "live"} onClick={() => pickTab("live")}>Output</button>
+            <button className={place === "show" ? "on" : ""} aria-pressed={place === "show"} onClick={() => pickTab("show")}>Shows</button>
+            <button className={place === "progress" ? "on" : ""} aria-pressed={place === "progress"} aria-label="More parts of the app" onClick={() => open("progress")}>•••</button>
+          </nav>
+          {place === "map" && <div className="desk-tools" role="toolbar" aria-label={f0.sel ? "Shape tools" : "Tools"}>{tools.map((i) => <button key={i} className={shown === i ? "on" : ""} aria-pressed={shown === i} onClick={() => onItem(i)}><Icon id={i} />{LABEL[i]}</button>)}</div>}
+          <div className="sheet-head"><h2>{title}</h2><button className={`adv-btn ${advanced ? "on" : ""}`} role="switch" aria-checked={advanced} onClick={() => setAdvanced(!advanced)} title="Show every setting">{advanced ? "Advanced ✓" : "Advanced"}</button></div>
+          <div className="sheet-body" key={shown ?? ""}>{body}</div>
+        </aside>
+        <div className="desk-bar" role="toolbar" aria-label="Picture">
+          <button disabled={!canUndo} onClick={undo}><Icon id="undo" />Undo</button><button disabled={!canRedo} onClick={redo}><Icon id="redo" />Redo</button>
+          {bar === "shape" && !f.selMask && !f.blackout && <FxStepper f={f} busy={false} onChange={(frames) => update({ frames })} onOpen={() => open("media")} />}
+          {(bar === "corner" || bar === "draw") && <Toolbar hide={["undo"]} bar={bar} tool={null} busy={false} empty={false} canUndo={canUndo} canRedo={canRedo} onItem={onItem} onNudge={onNudge} />}
+          <span className="gap" />
+          <button onClick={() => deskSet.set(false)} title="The picture fills the window, with menus that open over it">Big picture</button>
+          <button className={f.blackout ? "warn-on" : ""} aria-pressed={f.blackout} onClick={() => live.blackout(!f.blackout)}>Blackout</button>
+          <button className={projecting ? "lit" : ""} onClick={() => open("projector")}><Icon id="projector" />{projecting ? "Projector on" : "Projector"}</button>
+          <button className="main" onClick={goPerform}><Icon id="perform" />Perform</button>
+        </div>
+        <section className="desk-bottom" aria-label="Show controls">
+          <div className="desk-deck">{litNow?.changed && <button className="mode-btn upd" onClick={() => { update(updateLook(session, litNow.page.id, litNow.cue.id, takeThumb(session))); toast(`${litNow.cue.name} updated to what's on screen`); }}>⟳ Update {litNow.cue.name}</button>}<CueDeck session={session} update={update} live={live} toast={toast} /></div>
+          <div className="desk-play"><HitPads hit={live.pad} solo={!!session.band?.solo} onSolo={() => live.setBand({ solo: !session.band?.solo })} /><EnergyFader value={session.band?.energy ?? 0.5} onChange={(energy) => live.setBand({ energy })} /></div>
+        </section>
+      </>}
+      {!perform.on && !desk && <>
         <div className={`topbar ${busy ? "busy" : ""} ${snap !== "hidden" ? "panel-open" : ""}`}>
           <button className="mode-btn" aria-label={`${def.name}. Go to another part of the app`} aria-expanded={tool === "modes" && snap !== "hidden"} onClick={() => ((tool === "modes" || tool === "progress") && snap !== "hidden" ? close() : open("modes"))}><Icon id="modes" />{def.name}</button>
           {!barHidden && bar !== "draw" && bar !== "pick" && session.mode === "frames" && (snap === "hidden" || tab !== "live") && <div className="cue-quick">
@@ -131,13 +188,14 @@ export function App() {
             <button className="mode-btn add-cue" disabled={!f.surfaces.length} onClick={onAddCue}>＋ Add to cues</button>
           </div>}
           {!isPhone() && !barHidden && snap === "hidden" && bar !== "draw" && bar !== "pick" && <button className={`mode-btn to-right ${projecting ? "live-on" : ""}`} onClick={() => open("projector")}><Icon id="projector" />{projecting ? "Projector on" : "Projector"}</button>}
+          {deskSet.fits && snap === "hidden" && <button className="mode-btn" onClick={() => deskSet.set(true)}>Show panels</button>}
           {!barHidden && snap === "hidden" && bar !== "draw" && bar !== "pick" && <button className="mode-btn" onClick={() => setBarHidden(true)}>Hide tools</button>}
         </div>
         {bar === "shape" && !barHidden && snap === "hidden" && !f.selMask && !f.blackout && <FxStepper f={f} busy={busy} onChange={(frames) => update({ frames })} onOpen={() => onItem("media")} />}
         {barHidden && bar !== "draw" ? <Fab onClick={() => setBarHidden(false)} left={focusRight} />
           : !cuesOpen && <Toolbar bar={bar} tool={snap === "hidden" ? null : tool} busy={busy} empty={!f.surfaces.length} canUndo={canUndo} canRedo={canRedo} onItem={onItem} onNudge={onNudge} />}
       </>}
-      <Sheet snap={snap} onSnap={(s) => (s === "hidden" ? close() : setSnap(s))} label={title} wide={tool === "panel" && tab === "live"} header={
+      {!desk && <Sheet snap={snap} onSnap={(s) => (s === "hidden" ? close() : setSnap(s))} label={title} wide={tool === "panel" && tab === "live"} header={
         <div className="sheet-head">
           <h2>{title}</h2>
           {cuesOpen && <><button className="adv-btn" disabled={!canUndo} onPointerDown={(e) => e.stopPropagation()} onClick={undo}>Undo</button><button className="adv-btn" onPointerDown={(e) => e.stopPropagation()} onClick={() => { close(); perform.enter(); playEverything(); }}>▶ Perform</button></>}
@@ -146,23 +204,8 @@ export function App() {
           <button className="icon-btn" aria-label="Close" onPointerDown={(e) => e.stopPropagation()} onClick={close}>✕</button>
         </div>
       }>
-        {tool === "modes" && <div className="mode-list">
-          <button className="new-blank" onClick={onBlank}><b>＋ New blank session</b><small>Saves this one first</small></button>
-          {tabs.filter((t) => !MORE_TABS.includes(t.id as ModeId)).map((t) => <button key={t.id} className={t.id === session.mode ? "on" : ""} aria-current={t.id === session.mode ? "page" : undefined} onClick={() => pickTab(t.id)}><b>{t.name}</b><small>{t.note}</small></button>)}
-          <button onClick={() => { if (session.mode !== "frames") { update({ mode: "frames" }); setTab("frames"); } open("band"); }}><b>Band</b><small>Names, drummer, hit pads, dancefloor, break</small></button>
-          <button className={MORE_TABS.includes(session.mode) ? "on" : ""} onClick={() => open("progress")}><b>In progress ›</b><small>Ghost planner, Railway and 3D scene</small></button>
-        </div>}
-        {tool === "progress" && <div className="mode-list">
-          <p className="note wide">Still being built. Have a look around, but expect rough edges.</p>
-          {tabs.filter((t) => MORE_TABS.includes(t.id as ModeId)).map((t) => <button key={t.id} className={t.id === session.mode ? "on" : ""} aria-current={t.id === session.mode ? "page" : undefined} onClick={() => pickTab(t.id)}><b>{t.name}</b><small>{t.note}</small></button>)}
-          <button className="wide" onClick={() => open("modes")}><b>‹ Back to the menu</b></button>
-        </div>}
-        {tool === "band" && <BandPanel session={session} update={update} live={live} advanced={advanced} toast={toast} close={close} />}
-        {tool === "projector" && <ProjectorPanel session={session} update={update} toast={toast} />}
-        <div hidden={tool === "modes" || tool === "band" || tool === "progress" || tool === "projector"}>
-          {panelDef ? <panelDef.Panel {...props} /> : tab === "live" ? <LivePanel session={session} update={update} live={live} advanced={advanced} toast={toast} /> : <ShowPanel session={session} replace={replace} startBlank={onBlank} update={update} seed={seed} toast={toast} />}
-        </div>
-      </Sheet>
+        {body}
+      </Sheet>}
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
     </div>
     </LoopContext>

@@ -40,6 +40,8 @@ export type Surface = {
   mesh?: { cols: number; rows: number; pts: Pt[] };
   /** The real frame's size in cm, when the shape was made from one. */
   real?: { w: number; h: number };
+  /** One side of a 3D box: which box, and which way it faces. Sides of a box move together. */
+  box?: string; face?: "front" | "top" | "left" | "right";
 };
 export type FramesState = {
   surfaces: Surface[]; test: boolean; blackout: boolean; sel?: string; selCorner?: number;
@@ -88,7 +90,7 @@ export type EffectId = "wash" | "strobe" | "pulse" | "chase" | "sweep" | "sparkl
   | "plasma" | "tunnel" | "spiral" | "stripes" | "checker" | "starfield" | "snow" | "rain" | "smoke" | "bubbles"
   | "spotlight" | "outline" | "lightning" | "breathe" | "confetti" | "ripple"
   | "lasers" | "aurora" | "disco" | "kaleido" | "vortex" | "hex" | "matrix" | "water" | "fireflies" | "embers" | "lava" | "petals" | "meteors"
-  | "burst" | "dance"
+  | "burst" | "dance" | "facet" | "trace" | "hollow" | "blocks" | "lines"
   | "fireworks" | "hearts" | "wisps" | "eyes" | "bats" | "candle" | "static" | "scope";
 export type Blend = "screen" | "add" | "multiply" | "normal";
 export type FontId = "modern" | "poster" | "elegant" | "classic" | "script" | "hand" | "type" | "neon" | "spooky" | "gothic";

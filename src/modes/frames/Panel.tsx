@@ -7,7 +7,8 @@ import { ContentEditor, LayoutGrid, LayoutIcon, MaskEditor, ShapeGrid, ShapeIcon
 import { applyLayout, LAYOUTS, surfaceContent } from "./layouts";
 import { BackgroundGroup } from "./BackgroundGroup";
 import { RemoteGroup } from "../../live/LivePanel";
-import { addSurface, blank, duplicate, nudgeShape } from "./model";
+import { addBox, addSurface, blank, BOX_LOOKS, dressBox, duplicate, keepBox, nudgeShape } from "./model";
+import { outAspect } from "../../live/projector";
 import { MicButton, TapButton } from "../fx/Panel";
 import { shapeLabel } from "./shapes";
 import { makeMesh, meshCorners } from "./mesh";
@@ -30,7 +31,7 @@ export function FramesPanel(props: ModeProps) {
   const section = props.section ?? "more";
   // a newly picked shape or tool: jump back to the top so its settings are in view
   useEffect(() => { document.querySelector(".sheet-body")?.scrollTo({ top: 0, behavior: "smooth" }); }, [f.sel, section]);
-  const replace = (next: Surface) => set({ surfaces: f.surfaces.map((s) => (s.id === next.id ? next : s)) });
+  const replace = (next: Surface) => set({ surfaces: keepBox(f.surfaces, f.surfaces.map((s) => (s.id === next.id ? next : s))) });
   const patch = (p: Partial<Surface>) => sel && replace({ ...sel, ...p });
   const idx = sel ? f.surfaces.indexOf(sel) : -1;
   const cellIdx = sel?.cells?.findIndex((c) => c.id === f.selCell) ?? -1;
@@ -61,6 +62,10 @@ export function FramesPanel(props: ModeProps) {
         <div className="btns"><Btn kind="primary" onClick={() => setSnapping(true)}>📷 Camera Snap</Btn></div>
         <p className="note">Photograph the frame and a shape is fitted to its four corners.</p>
         {!isAway() && <RealSizeGroup toast={toast} onMeasure={() => { set({ ruler: true, sel: undefined, selCorner: undefined, selCell: undefined, selMask: undefined }); props.closeSheet?.(); }} surfaces={f.surfaces} onAdd={(list) => { set({ surfaces: [...f.surfaces, ...list], sel: list[0].id, selCell: undefined, selMask: undefined, selCorner: undefined }); props.peekSheet?.(); }} />}
+      </Group>
+      <Group title="Add · 3D box" tip="Three sides of a box seen from a corner. Drag each corner dot onto the same corner of a real box: sides that share a corner move together. Drag a side to move the whole box.">
+        <div className="btns"><Btn kind="primary" onClick={() => { const next = addBox(f, outAspect()); set({ ...next, sel: next.surfaces.at(-1)!.id, selCell: undefined, selMask: undefined, selCorner: undefined }); props.peekSheet?.(); }}>⬗ Add a 3D box</Btn></div>
+        <p className="note">Coloured sides, white outlines and moving light, ready to line up with a real box.</p>
       </Group>
       <Group title="Add · Shapes" tip="Adds a shape to the map. Drag its amber corner dots onto a real object so the picture fits it exactly.">
         <div className="chip-grid small">
@@ -95,6 +100,10 @@ export function FramesPanel(props: ModeProps) {
 
       {section === "media" && sel && (
         <>
+          {sel.box && <Group title="Whole box" tip="Changes all three sides together. Below, you can change just this side.">
+            <div className="chip-grid tiny">{BOX_LOOKS.map((l) => <button key={l.name} className="chip" onClick={() => set({ surfaces: dressBox(f.surfaces, sel.box!, l.effects) })}>{l.name}</button>)}</div>
+            <Row label="Box colour"><label className="swatch" style={{ background: sel.content?.effects?.[0]?.color ?? "#ff3b6b" }}><input type="color" aria-label="Box colour" value={sel.content?.effects?.[0]?.color ?? "#ff3b6b"} onChange={(e) => set({ surfaces: f.surfaces.map((s) => (s.box === sel.box && s.content?.effects ? { ...s, content: { ...s.content, effects: s.content.effects.map((x, i) => (i ? x : { ...x, color: e.target.value })) } } : s)) })} /></label></Row>
+          </Group>}
           <Group title={target ? `Shows · ${target.label}` : "Shows"} tip="Media plays a clip or photo. Colour projects a solid colour or a blend. Effects are animated lighting and patterns. Off keeps it dark.">
             {sel.cells && <>
               <div className="grid-label">Choose a window</div>

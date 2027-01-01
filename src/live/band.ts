@@ -6,11 +6,13 @@ import { listen } from "./bus";
 export const KIT = { x: 0.5, y: 0.78, w: 0.26, h: 0.4 };
 export const C1 = "#f5b04c", C2 = "#ff9fb8";
 
-let cur: Band = {}, biggest: string | undefined;
+let cur: Band = {}, biggest: string | undefined, order = new Map<string, number>();
 const area = (s: Surface) => { const [a, b, c, d] = s.corners; return Math.abs((a.x * b.y - b.x * a.y) + (b.x * c.y - c.x * b.y) + (c.x * d.y - d.x * c.y) + (d.x * a.y - a.x * d.y)) / 2; };
 /** The largest shape: on a gig that's the backdrop. */
 export const backdropOf = (list: Surface[]): Surface | undefined => list.reduce<Surface | undefined>((m, s) => (!m || area(s) > area(m) ? s : m), undefined);
-export function setBand(b: Band | undefined, surfaces: Surface[]) { cur = b ?? {}; biggest = backdropOf(surfaces)?.id; }
+export function setBand(b: Band | undefined, surfaces: Surface[]) { cur = b ?? {}; biggest = backdropOf(surfaces)?.id; order = new Map(surfaces.map((s, i) => [s.id, i])); }
+/** A shape's place in the list, so Chase runs from one shape to the next. */
+export const orderOf = (id: string) => order.get(id) ?? 0;
 export const band = () => cur;
 export const isBackdrop = (id: string) => id === biggest;
 

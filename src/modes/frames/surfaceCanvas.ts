@@ -2,8 +2,10 @@
 // WarpSurface then bends it onto the shape's outline.
 import type { Content, ShapeId, Surface } from "../../store/session";
 import { clipEl, mediaEl, paint } from "../fx/paint";
+import { bloom } from "../fx/shaderFx";
+import { setFace } from "../fx/boxFx";
 import { setKitAt } from "../fx/bandFx";
-import { band, breakLeft, dress, isBackdrop } from "../../live/band";
+import { band, breakLeft, dress, isBackdrop, orderOf } from "../../live/band";
 import { paintBreak, paintPads } from "../../live/pads";
 import { defaultColour } from "./Content";
 import { surfaceContent } from "./layouts";
@@ -32,6 +34,8 @@ function colourFill(ctx: Ctx, c: NonNullable<Content["colour"]>, w: number, h: n
   g.addColorStop(0, c.a); g.addColorStop(1, c.b); return g;
 }
 
+/** A plain colour, or someone's own picture, is left exactly as it is. */
+const FLAT = new Set(["wash", "media", "breathe", "pulse", "strobe", "chase", "rainbow", "static", "checker", "stripes", "facet", "hollow", "blocks", "dance"]);
 /** The drummer's place in the picture being painted, in its pixels. */
 let kit: Pt | null = null;
 function drawContent(ctx: Ctx, owner: string, c: Content, shape: ShapeId | "frame", x: number, y: number, w: number, h: number, beat: number, index: number, level: number, bands: number[], editing: boolean, outline?: Pt[]) {
@@ -48,6 +52,7 @@ function drawContent(ctx: Ctx, owner: string, c: Content, shape: ShapeId | "fram
     setKitAt(kit && { x: kit.x - x, y: kit.y - y });
     c.effects.forEach((e, i) => paint(l, { points: outline ?? polys(shape)[0] }, dress(e, i), beat, index, w, h, level, bands));
     ctx.drawImage(layer, 0, 0, w, h);
+    if (c.effects.some((e) => !FLAT.has(e.id))) bloom(ctx, layer, w, h, c.effects.some((e) => e.id === "text") ? 0.55 : 1);
   }
   else if (c.kind === "media" && c.mediaId) {
     const el = clipEl(owner, c.mediaId, c.clip);
@@ -85,6 +90,7 @@ function maskFor(s: Surface, w: number, h: number): HTMLImageElement | null {
 export const maskReady = (s: Surface) => !waiting.has(s.id);
 
 export function paintSurface(ctx: Ctx, s: Surface, w: number, h: number, beat: number, level: number, bands: number[], test: boolean, editing: boolean, drummer: Pt | null = null) {
+  setFace(s.face);
   kit = drummer && { x: drummer.x * w, y: drummer.y * h };
   ctx.clearRect(0, 0, w, h);
   if (test) {
@@ -98,10 +104,10 @@ export function paintSurface(ctx: Ctx, s: Surface, w: number, h: number, beat: n
   } else if (s.kind === "frame") {
     const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, "#3b2f25"); g.addColorStop(1, "#1c1611");
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-    drawContent(ctx, s.id, surfaceContent(s), "rect", w * 0.06, h * 0.06, w * 0.88, h * 0.88, beat, 0, level, bands, editing);
+    drawContent(ctx, s.id, surfaceContent(s), "rect", w * 0.06, h * 0.06, w * 0.88, h * 0.88, beat, orderOf(s.id), level, bands, editing);
     ctx.globalCompositeOperation = "destination-over"; ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h); ctx.globalCompositeOperation = "source-over";
   } else {
-    drawContent(ctx, s.id, surfaceContent(s), s.kind, 0, 0, w, h, beat, 0, level, bands, editing, s.outline);
+    drawContent(ctx, s.id, surfaceContent(s), s.kind, 0, 0, w, h, beat, orderOf(s.id), level, bands, editing, s.outline);
     // solid black behind the content, inside the shape only
     ctx.save(); shapePath(ctx, s.kind, w, h, s.outline); ctx.globalCompositeOperation = "destination-over"; ctx.fillStyle = "#000"; ctx.fill("evenodd"); ctx.restore();
   }

@@ -17,7 +17,7 @@ import { isAway } from "../../store/db";
 import { mediaTrouble, onTrouble } from "../fx/paint";
 import { meshCorners } from "./mesh";
 import { mapSurface, surfaceMap, surfaceOutline } from "./warp";
-import { drawnSurface, duplicate } from "./model";
+import { drawnSurface, duplicate, keepBox } from "./model";
 import { liftFor } from "../../shell/snap";
 import { Loupe } from "./Loupe";
 import { DrummerLight, KitRing } from "./Drummer";
@@ -113,7 +113,7 @@ export function FramesStage(props: ModeProps) {
   const ref = useRef<HTMLDivElement>(null);
   const { w: W, h: H } = useStageSize(ref);
   const f = session.frames;
-  const set = (p: Partial<FramesState>) => update({ frames: { ...session.frames, ...p } });
+  const set = (p: Partial<FramesState>) => update({ frames: { ...session.frames, ...p, ...(p.surfaces ? { surfaces: keepBox(session.frames.surfaces, p.surfaces) } : {}) } });
   const drag = useRef<Drag | null>(null);
   /** The corner or grid point under the finger, shown magnified. */
   const [zoom, setZoom] = useState<{ kind: "corner" | "mesh"; i: number } | null>(null);
@@ -219,7 +219,7 @@ export function FramesStage(props: ModeProps) {
       if (!s || s.locked) return;
       const p = toFrac(e);
       let dx = p.x - d.start.x, dy = p.y - d.start.y;
-      const targets = f.surfaces.filter((x) => x.id !== d.id).flatMap((x) => x.corners);
+      const targets = f.surfaces.filter((x) => x.id !== d.id && !(x.box && x.box === s.box)).flatMap((x) => x.corners);
       let g: Guides | null = null;
       if (snapOn && d.corner !== null) {
         const sp = snapPoint({ x: d.orig[d.corner].x + dx, y: d.orig[d.corner].y + dy }, targets, W, H);

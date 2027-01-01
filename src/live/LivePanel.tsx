@@ -9,13 +9,13 @@ import { LoopAllToggle } from "../media/useLoops";
 import { ExitFadeToggle } from "../shell/ExitPerform";
 
 
-export function LivePanel({ session, update, live, advanced, toast }: { session: Session; update: (p: Partial<Session>) => void; live: Live; advanced: boolean; toast: (m: string) => void }) {
+export function LivePanel({ session, update, live, advanced, toast, deck = true }: { /** Off where the cues are already on screen. */ deck?: boolean; session: Session; update: (p: Partial<Session>) => void; live: Live; advanced: boolean; toast: (m: string) => void }) {
   const o = outputOf(session);
   const setO = (p: Partial<OutputSettings>) => update({ output: { ...o, ...p } });
 
   return (
     <>
-      <CueDeck session={session} update={update} live={live} toast={toast} />
+      {deck && <CueDeck session={session} update={update} live={live} toast={toast} />}
       <Group title="Output" tip="Changes the whole picture, for a projector that's on the ceiling, behind a screen, or too bright. Only applies in Perform and the output window, so editing stays the right way round.">
         <Toggle label="Mirror left–right" tip="For rear projection, or a projector behind the screen." value={o.flipH} onChange={(v) => setO({ flipH: v })} />
         <Toggle label="Flip upside down" tip="For a projector hanging from the ceiling." value={o.flipV} onChange={(v) => setO({ flipV: v })} />

@@ -14,17 +14,20 @@ export function bandLevels(spec: Uint8Array, n: number): number[] {
 
 // kick drum: everything above it is filtered off, then listened to on its own
 let lowEnd: AnalyserNode | null = null, kickTimer = 0;
-const low = new Float32Array(1024), kicks = new Set<(v: number) => void>();
+const low = new Float32Array(8192), kicks = new Set<(v: number) => void>();
 let sense = 0.5;
 export const setKickSense = (v = 0.5) => { sense = v; };
 /** Told each time the mic hears a kick, with how hard it was (0–1). */
 export const onKick = (fn: (v: number) => void) => { kicks.add(fn); return () => { kicks.delete(fn); }; };
 function hearKicks(ac: AudioContext, src: AudioNode) {
   const cut = () => { const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 85; f.Q.value = 0.7; return f; };
-  const a = cut(), b = cut(); lowEnd = ac.createAnalyser(); lowEnd.fftSize = 1024;
+  const a = cut(), b = cut(); lowEnd = ac.createAnalyser(); lowEnd.fftSize = low.length;
   src.connect(a).connect(b).connect(lowEnd);
-  const find = kickFinder();
-  kickTimer = window.setInterval(() => { if (!lowEnd) return; lowEnd.getFloatTimeDomainData(low); const v = find(rms(low), performance.now(), sense); if (v) kicks.forEach((f) => f(v)); }, 12);
+  // a busy picture can hold this up, so each time it goes through everything heard since the last, a hundredth of a second at a time
+  const find = kickFinder(), step = Math.round(ac.sampleRate / 100); let upTo = ac.currentTime;
+  kickTimer = window.setInterval(() => { if (!lowEnd) return; const now = ac.currentTime, fresh = Math.min(low.length, Math.floor((now - upTo) * ac.sampleRate)), n = Math.floor(fresh / step); if (n < 1) return; lowEnd.getFloatTimeDomainData(low);
+    for (let i = 0; i < n; i++) { const from = low.length - fresh + i * step, v = find(rms(low.subarray(Math.max(0, from - step), from + step)), (upTo + (i * step) / ac.sampleRate) * 1000, sense); if (v) kicks.forEach((f) => f(v)); }
+    upTo = now - (fresh - n * step) / ac.sampleRate; }, 12);
 }
 
 let analyser: AnalyserNode | null = null;

@@ -46,6 +46,14 @@ Phone-first projection mapping app for Simon Byrne's Minor Project (DkIT, MA Cre
 - **Edit from the phone remote** (Edit the projection): the same shapes, tools and effects, changing the wall as you go. Photos and videos added on the remote are sent to the show device. Camera Snap there measures from the projector's lit picture.
 - **Loop**: per video, plus **Loop all videos** (Map → Show, or Live → Output). With loop off a video holds its last frame.
 
+## Laptop layout
+
+On a screen at least 1000 × 600, controls stay open down the left (Map, Band, Output, Shows) and along the bottom (cues, GO, hit pads, energy), with the picture top right in its true shape. **Big picture** goes back to the full-window stage; **Show panels** returns. Phones keep the full-screen stage.
+
+## 3D boxes
+
+**Add › Add a 3D box** makes the top and two sides of a box. Sides that share a corner move together. **Media › Whole box** dresses all three: colour with moving light and a white outline that draws itself, hollow, moving blocks, light lines, chase or strobe.
+
 ## Band (top-left menu)
 
 For a live wedding band in front of a backdrop.

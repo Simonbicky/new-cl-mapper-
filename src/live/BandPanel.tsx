@@ -29,7 +29,7 @@ let lastKick = 0;
 const kickSubs = (f: () => void) => onKick(() => { lastKick = performance.now(); f(); setTimeout(f, 160); });
 const MicLight = () => { const lit = useSyncExternalStore(kickSubs, () => performance.now() - lastKick < 150); return <span className={`kick-light ${lit ? "on" : ""}`}>Kick</span>; };
 
-export function BandPanel({ session, update, live, advanced, toast, close }: { session: Session; update: (p: Partial<Session>) => void; live: Live; advanced: boolean; toast: (m: string) => void; close: () => void }) {
+export function BandPanel({ session, update, live, advanced, toast, close, pads = true }: { /** Off where the pads are already on screen. */ pads?: boolean; session: Session; update: (p: Partial<Session>) => void; live: Live; advanced: boolean; toast: (m: string) => void; close: () => void }) {
   const b: Band = session.band ?? {}, set = (p: Partial<Band>) => update({ band: { ...b, ...p } });
   const mic = useSyncExternalStore(onMic, micOn), left = breakLeft(b), [mins, setMins] = useState(20);
   useSecond(!!b.breakEnd);
@@ -37,12 +37,12 @@ export function BandPanel({ session, update, live, advanced, toast, close }: { s
   const photos = b.photos ?? [];
   return (
     <>
-      <Group title="Play along" tip="Hit pads throw something big over whatever is showing, only where your shapes are. On a laptop, keys 1 to 5 are the pads and 6 is the solo light. They are on the phone remote too, and MIDI can play them.">
+      {pads && <Group title="Play along" tip="Hit pads throw something big over whatever is showing, only where your shapes are. On a laptop, keys 1 to 5 are the pads and 6 is the solo light. They are on the phone remote too, and MIDI can play them.">
         <HitPads hit={live.pad} solo={!!b.solo} onSolo={() => live.setBand({ solo: !b.solo })} />
         <div className="grid-label">Energy</div>
         <EnergyFader value={b.energy ?? 0.5} onChange={(energy) => live.setBand({ energy })} />
         <p className="note">Speed, brightness and colour together, for the whole show. Effects that land on the beat stay on it.</p>
-      </Group>
+      </Group>}
 
       <Group title="This wedding" tip="Fill this in once per wedding. Any text with {names} or {date} in it changes everywhere, cues included.">
         <Row label="First name"><input className="name-in" aria-label="First name" placeholder="Aoife" value={b.a ?? ""} onChange={(e) => set({ a: e.target.value })} /></Row>

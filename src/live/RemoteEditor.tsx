@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LoopContext } from "../media/useLoops";
 import { FramesPanel } from "../modes/frames/Panel";
 import { FramesStage } from "../modes/frames/Stage";
-import { nudgeShape } from "../modes/frames/model";
+import { keepBox, nudgeShape } from "../modes/frames/model";
 import { ErrorBoundary } from "../shell/ErrorBoundary";
 import { FxStepper } from "../shell/FxStepper";
 import { Sheet, useViewportH } from "../shell/Sheet";
@@ -92,7 +92,7 @@ export function RemoteEditor({ send, subscribe, ok, performing, onBack }: { send
   const onNudge = (dx: number, dy: number) => {
     const s = f.surfaces.find((x) => x.id === f.sel);
     if (s?.locked) return toast("This shape is locked. Unlock it in More, with Advanced on.");
-    if (s) edit({ frames: { ...f, surfaces: f.surfaces.map((x) => (x.id === s.id ? nudgeShape(x, f.selCorner, dx, dy) : x)) } });
+    if (s) edit({ frames: { ...f, surfaces: keepBox(f.surfaces, f.surfaces.map((x) => (x.id === s.id ? nudgeShape(x, f.selCorner, dx, dy) : x))) } });
   };
   const fx = bar === "shape" && snap === "hidden" && !f.selMask;
   return (
