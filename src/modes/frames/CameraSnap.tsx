@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Seg } from "../../shell/ui";
+import { WebcamShot } from "../../media/WebcamShot";
+import { isPhone } from "../../media/webcam";
 import { addMedia } from "../../store/db";
 import type { FramesState, Pt, Quad, Surface } from "../../store/session";
 import { detectFrames, grayFrom, type Gray } from "./detect";
@@ -34,6 +36,7 @@ export function CameraSnap({ f, set, toast, onClose }: { f: FramesState; set: (p
   const cam = useRef<HTMLInputElement>(null), lib = useRef<HTMLInputElement>(null), area = useRef<HTMLDivElement>(null);
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [busy, setBusy] = useState(false);
+  const [webcam, setWebcam] = useState(false);
   const [guesses, setGuesses] = useState<Quad[]>([]);
   const [gi, setGi] = useState(0);
   const [q, setQ] = useState<Quad>(START);
@@ -146,7 +149,7 @@ export function CameraSnap({ f, set, toast, onClose }: { f: FramesState; set: (p
         )}
         {!photo && (
           <div className="snap-start">
-            <button className="btn primary big" disabled={busy} onClick={() => cam.current?.click()}>{busy ? "Looking for corners…" : "📷 Take a photo"}</button>
+            <button className="btn primary big" disabled={busy} onClick={() => (isPhone() ? cam.current?.click() : setWebcam(true))}>{busy ? "Looking for corners…" : "📷 Take a photo"}</button>
             <button className="btn" disabled={busy} onClick={() => lib.current?.click()}>Choose a photo</button>
           </div>
         )}
@@ -166,6 +169,7 @@ export function CameraSnap({ f, set, toast, onClose }: { f: FramesState; set: (p
           </div>
         </>}
       </footer>}
+      {webcam && <WebcamShot title="Photograph your frame" mirror={false} onPhoto={load} onClose={() => setWebcam(false)} />}
       <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { load(e.target.files?.[0]); e.target.value = ""; }} />
       <input ref={lib} type="file" accept="image/*" hidden onChange={(e) => { load(e.target.files?.[0]); e.target.value = ""; }} />
     </div>, document.body);

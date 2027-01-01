@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { bakeGhost } from "../../media/bakeGhost";
-import { live } from "../../media/live";
-import { MediaPicker } from "../../media/MediaPicker";
+import { live, LIVE_ID } from "../../media/live";
+import { LiveSettingsPanel, MediaPicker } from "../../media/MediaPicker";
+import { WebcamShot } from "../../media/WebcamShot";
+import { isPhone } from "../../media/webcam";
 import { makePhotoGhost } from "../../media/photoGhost";
 import { Btn, Group, Row, Seg, Slider, Toggle } from "../../shell/ui";
 import { addMedia } from "../../store/db";
@@ -20,8 +22,9 @@ export function RailwayPanel({ session, update, advanced, toast }: ModeProps) {
   const sel = r.passengers.find((p) => p.id === r.sel);
   const patch = (p: Partial<Passenger>) => sel && set({ passengers: r.passengers.map((x) => (x.id === sel.id ? { ...x, ...p } : x)) });
   const [selfie, setSelfie] = useState<File | null>(null);
+  const [webcam, setWebcam] = useState(false);
   const [busy, setBusy] = useState<{ f: number; label: string } | null>(null);
-  const shot = useRef<HTMLInputElement>(null), back = useRef<HTMLInputElement>(null);
+  const shot = useRef<HTMLInputElement>(null), file = useRef<HTMLInputElement>(null), back = useRef<HTMLInputElement>(null);
   const selfieUrl = useMemo(() => (selfie ? URL.createObjectURL(selfie) : null), [selfie]);
   useEffect(() => () => { if (selfieUrl) URL.revokeObjectURL(selfieUrl); }, [selfieUrl]);
 
@@ -66,8 +69,9 @@ export function RailwayPanel({ session, update, advanced, toast }: ModeProps) {
         <div className="steps">
           <div className={`step ${selfie ? "done" : ""}`}>
             <b>1</b><span>Take a selfie<small>Just your face is fine</small></span>
-            <Btn kind={selfie ? undefined : "primary"} onClick={() => shot.current?.click()}>{selfie ? "Retake" : "Camera"}</Btn>
+            <Btn kind={selfie ? undefined : "primary"} onClick={() => (isPhone() ? shot.current?.click() : setWebcam(true))}>{selfie ? "Retake" : "Camera"}</Btn>
           </div>
+          <div className="btns"><Btn onClick={() => file.current?.click()}>Use a photo you already have</Btn></div>
           {selfieUrl && <img className="selfie" src={selfieUrl} alt="Your selfie" />}
           <Row label="What you do" tip="The movement Gemini gives your ghost. It also picks where you stand on the platform.">
             <select className="sel" value={r.action} onChange={(e) => set({ action: e.target.value as Action })}>
@@ -91,6 +95,13 @@ export function RailwayPanel({ session, update, advanced, toast }: ModeProps) {
         <div className="btns"><Btn onClick={instant} disabled={!selfie}>No signal? Instant ghost from the selfie</Btn></div>
       </Group>
 
+      <Group title="Be on the platform live" tip="Your camera cuts you out of the room and puts you on the platform as a ghost, moving as you move. Nothing is recorded. It needs the internet the first time.">
+        <p className="note">Your camera puts you on the platform right now, moving as you move. A plain wall behind you works best.</p>
+        <div className="btns"><Btn kind="primary" onClick={() => { const on = r.passengers.find((p) => p.mediaId === LIVE_ID); if (on) set({ sel: on.id }); else addPassenger(LIVE_ID, "door"); }}>📹 Appear live</Btn></div>
+      </Group>
+
+      {sel?.mediaId === LIVE_ID && <Group title="Live camera"><LiveSettingsPanel /></Group>}
+
       {sel && (
         <Group title="This passenger" tip="Drag them on the stage to move them. Their feet should sit on the platform.">
           <Row label="Stand"><Seg value={sel.spot} onChange={(v) => patch({ spot: v, x: SPOTS[v].x, feet: SPOTS[v].feet, scale: SPOTS[v].scale })}
@@ -112,7 +123,9 @@ export function RailwayPanel({ session, update, advanced, toast }: ModeProps) {
         <MediaPicker value={r.backdropId} onPick={(id) => set({ backdropId: id })} accept="image/*" toast={toast} />
       </Group>
 
-      <input ref={shot} type="file" accept="image/*" capture="user" hidden onChange={(e) => { setSelfie(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+      {webcam && <WebcamShot title="Take your selfie" onPhoto={setSelfie} onClose={() => setWebcam(false)} />}
+      <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setSelfie(f); e.target.value = ""; }} />
+      <input ref={shot} type="file" accept="image/*" capture="user" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setSelfie(f); e.target.value = ""; }} />
       <input ref={back} type="file" accept="video/*" hidden onChange={(e) => { bringBack(e.target.files?.[0]); e.target.value = ""; }} />
       {busy && (
         <div className="making" role="status"><div className="making-card"><b>{busy.label}</b><div className="bar"><span style={{ width: `${Math.round(busy.f * 100)}%` }} /></div><small>Keep the app open.</small></div></div>

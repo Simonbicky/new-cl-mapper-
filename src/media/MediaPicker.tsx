@@ -178,7 +178,7 @@ function FileView({ id, fit = "fit", style, className }: { id?: string; fit?: "f
     : <img className={className} src={m.url} style={s} alt="" draggable={false} />;
 }
 
-function LiveSettingsPanel() {
+export function LiveSettingsPanel() {
   const [, rerender] = useReducer((x: number) => x + 1, 0);
   useEffect(() => onLive(rerender), []);
   const s = live.settings;

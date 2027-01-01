@@ -481,3 +481,10 @@ details.more[open] { padding-bottom: 8px; }
 .count-row.playing { margin: 4px 0 8px; font-size: 14px; } .count-row span { min-width: 0; overflow-wrap: anywhere; }
 button.cue-num { width: 40px; height: 40px; background: var(--accent); color: var(--accent-ink); font-size: 14px; }
 .cue-name { cursor: pointer; }
+
+/* webcam photo */
+.webcam-view { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; }
+.webcam-view video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: 14px; }
+.webcam-count { position: relative; font-size: 140px; font-weight: 800; color: #fff; text-shadow: 0 0 24px #000, 0 0 6px #000; }
+.webcam-wait { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 420px; text-align: center; line-height: 1.45; }
+.snapcam footer .sel { flex: none; } .snapcam:has(.webcam-view) footer { width: min(520px, 100%); margin: 0 auto; }

@@ -1,3 +1,4 @@
+import { cameraMessage, openCamera } from "./webcam";
 import type { ImageSegmenter } from "@mediapipe/tasks-vision";
 import { cropFor, easeBox, ghostify, LOOKS, personBox, smoothMask, type Box, type GhostLook } from "./ghostify";
 
@@ -45,18 +46,20 @@ export async function loadSegmenter(mode: "VIDEO" | "IMAGE" = "VIDEO"): Promise<
 export async function startLive() {
   if (live.status === "on" || live.status === "starting") return;
   emit("starting", "Starting camera…");
+  let stage: "camera" | "model" = "camera";
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: live.settings.facing, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    stream = (await openCamera({ facing: live.settings.facing, size: { width: { ideal: 640 }, height: { ideal: 480 } } })).stream;
     video.srcObject = stream;
     await video.play();
+    stage = "model";
     emit("starting", "Loading the cut-out model…");
     seg ??= await loadSegmenter();
     emit("on");
     loop();
   } catch (e) {
     stop();
-    const denied = e instanceof DOMException && (e.name === "NotAllowedError" || e.name === "SecurityError");
-    emit("error", denied ? "Camera blocked — allow it in Settings › Safari › Camera, then tap again." : "Couldn't start the live ghost. Check the connection (first use downloads the model) and tap to retry.");
+    const name = e instanceof DOMException ? e.name : "";
+    emit("error", stage === "camera" ? cameraMessage(name) : "The camera works, but the part that cuts you out didn't load. Check the internet (it downloads the first time), then tap to retry.");
   }
 }
 

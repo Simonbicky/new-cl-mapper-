@@ -30,39 +30,43 @@ export const frontIn = (cams: Cam[]) => cams.find((c) => /front|facetime|built-?
 export const facingNow = (): Facing => state.facing ?? (isPhone() ? "environment" : "user");
 
 let users = 0, timer = 0, ask = 0;
-const drop = (s: MediaStream | null) => s?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
+export const drop = (s: MediaStream | null) => s?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
 
 const listCams = async (): Promise<Cam[]> => (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput").map((d, i) => ({ id: d.deviceId, name: d.label || `Camera ${i + 1}` }));
 
-export async function startWebcam() {
-  const mine = ++ask; // only the latest request counts
-  drop(state.stream);
-  set({ status: "starting", message: "Starting camera…", stream: null });
-  const size = { width: { ideal: 1920 }, height: { ideal: 1080 } }, facing = facingNow();
+/** Open one camera: a named one if it's still there, otherwise by which way it faces. Used by everything that needs a camera. */
+export async function openCamera({ pick, facing, size = { width: { ideal: 1920 }, height: { ideal: 1080 } } }: { pick?: string; facing: Facing; size?: MediaTrackConstraints }): Promise<{ stream: MediaStream; cams: Cam[]; id?: string }> {
   const open = (video: MediaTrackConstraints) => navigator.mediaDevices.getUserMedia({ video: { ...size, ...video }, audio: false });
   const byFacing = () => open({ facingMode: { ideal: facing } });
   let stream: MediaStream | null = null;
   try {
-    if (state.pick) {
-      try { stream = await open({ deviceId: { exact: state.pick } }); }
+    if (pick) {
+      try { stream = await open({ deviceId: { exact: pick } }); }
       catch (e) { if (!["NotFoundError", "OverconstrainedError"].includes((e as Error).name)) throw e; } // unplugged, or the browser renamed it
     }
     const picked = !!stream;
     stream ??= await byFacing();
-    if (mine !== ask) return drop(stream);
     let cams = await listCams(); // names only come once allowed
-    const now = stream.getVideoTracks()[0].getSettings();
-    const front = frontIn(cams);
+    const now = stream.getVideoTracks()[0].getSettings(), front = frontIn(cams);
     if (!picked && facing === "user" && now.facingMode !== "user" && front && front.id !== now.deviceId) {
       drop(stream); stream = null; // the browser gave us another camera: ask for the front one by name
       stream = await open({ deviceId: { exact: front.id } }).catch(byFacing);
       cams = await listCams();
     }
+    return { stream, cams, id: stream.getVideoTracks()[0].getSettings().deviceId };
+  } catch (e) { drop(stream); throw e; }
+}
+
+export async function startWebcam() {
+  const mine = ++ask; // only the latest request counts
+  drop(state.stream);
+  set({ status: "starting", message: "Starting camera…", stream: null });
+  try {
+    const { stream, cams, id } = await openCamera({ pick: state.pick, facing: facingNow() });
     if (mine !== ask) return drop(stream);
-    const track = stream.getVideoTracks()[0];
-    track.onended = () => set({ status: "error", message: "The camera stopped. Try again.", stream: null });
-    set({ status: "on", message: "", stream, cams, id: track.getSettings().deviceId });
-  } catch (e) { drop(stream); if (mine === ask) set({ status: "error", message: cameraMessage((e as Error)?.name), stream: null }); }
+    stream.getVideoTracks()[0].onended = () => set({ status: "error", message: "The camera stopped. Try again.", stream: null });
+    set({ status: "on", message: "", stream, cams, id });
+  } catch (e) { if (mine === ask) set({ status: "error", message: cameraMessage((e as Error)?.name), stream: null }); }
 }
 /** Front or back. */
 export function setFacing(facing: Facing) { set({ facing, pick: undefined }); keep(); return startWebcam(); }
