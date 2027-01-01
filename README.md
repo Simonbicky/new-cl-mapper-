@@ -27,6 +27,7 @@ Phone-first projection mapping app for Simon Byrne's Minor Project (DkIT, MA Cre
 - **Camera Snap** (Map → Add): photograph a real frame and a shape is fitted to its corners. **Real frame size** makes 6×4 in and other sizes at true proportions.
 - **Line up shapes**: align, space evenly, make the same size.
 - **Real frame size** (Map → Add): measure the projection once (two lines on the wall, with a tape) and frames come out at their real size. Measure again after moving the projector, changing its zoom or turning the phone.
+- **Resize a whole shape**: drag the ⤢ button above it, pinch with two fingers, or use Smaller and Bigger in Warp. **More → Size · Everything** resizes every shape together.
 - **Loop**: per video, plus **Loop all videos** (Map → Show, or Live → Output). With loop off a video holds its last frame.
 
 ## Built-in ghosts

@@ -1,9 +1,9 @@
 // Real frame sizes: shapes made at the true proportions of a physical frame, before any warping.
-import type { Quad, Surface } from "../../store/session";
+import type { Pt, Quad, Surface } from "../../store/session";
 import { makeMesh } from "./mesh";
 import { makeSurface, rect } from "./model";
 import type { Wall } from "./wall";
-import { boundsOf, mapSurface } from "./warp";
+import { boundsOf, mapSurface, surfaceOutline } from "./warp";
 
 export type Unit = "in" | "cm";
 export type Arrange = "single" | "across" | "stacked";
@@ -50,10 +50,28 @@ export function resizeReal(s: Surface, w: number, h: number, W: number, H: numbe
   return { ...s, corners, real: { w, h }, mesh: s.mesh && makeMesh(corners, s.mesh.cols + 1) };
 }
 
-/** Bigger or smaller about the middle, keeping proportions and any warp. */
-export function scaleSurface(s: Surface, k: number): Surface {
-  const b = boundsOf(s.corners), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
-  return mapSurface(s, (p) => ({ x: cx + (p.x - cx) * k, y: cy + (p.y - cy) * k }));
+/** Keep a resize sensible: never too small to pick up again, never more than three stages across. */
+function limit(pts: Pt[], k: number): number {
+  const b = boundsOf(pts), size = Math.max(b.x1 - b.x0, b.y1 - b.y0);
+  return Math.min(Math.max(1, 3 / size), Math.max(Math.min(1, 0.04 / size), k));
+}
+
+/** Bigger or smaller about the middle, keeping proportions and any warp. `move` also slides it (two-finger pinch). */
+export function scaleSurface(s: Surface, k: number, move: Pt = { x: 0, y: 0 }): Surface {
+  if (s.locked) return s;
+  const pts = surfaceOutline(s), b = boundsOf(pts), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, q = limit(pts, k);
+  // the middle stays on the stage, so a shape can't be lost off the edge
+  const on = (v: number, d: number) => Math.min(Math.max(1, v), Math.max(Math.min(0, v), v + d));
+  const nx = on(cx, move.x), ny = on(cy, move.y);
+  return mapSurface(s, (p) => ({ x: nx + (p.x - cx) * q, y: ny + (p.y - cy) * q }));
+}
+
+/** Everything on the map bigger or smaller together, keeping the spacing in scale. Locked shapes stay put. */
+export function scaleAll(list: Surface[], k: number): Surface[] {
+  const pts = list.filter((s) => !s.locked).flatMap(surfaceOutline);
+  if (!pts.length) return list;
+  const b = boundsOf(pts), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, q = limit(pts, k);
+  return list.map((s) => (s.locked ? s : mapSurface(s, (p) => ({ x: cx + (p.x - cx) * q, y: cy + (p.y - cy) * q }))));
 }
 
 /** Bring a frame that was added by size to its true size on the wall, about its middle, keeping any warp. */

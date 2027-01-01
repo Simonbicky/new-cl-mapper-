@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Btn, Group, NumberIn, Row, Seg } from "../../shell/ui";
 import type { Surface } from "../../store/session";
-import { FRAME_SIZES, fromCm, realFrames, resizeReal, scaleSurface, toCm, type Arrange, type Unit } from "./sizing";
+import { FRAME_SIZES, fromCm, realFrames, resizeReal, toCm, type Arrange, type Unit } from "./sizing";
 import { currentWall, loadWall, saveWall, wallFromLines, type Wall } from "./wall";
 
 const loadUnit = (): Unit => (localStorage.getItem("tf-unit") === "cm" ? "cm" : "in");
@@ -77,10 +77,8 @@ export function FitToSize({ s, onChange }: { s: Surface; onChange: (s: Surface) 
       <SizePicker {...z} />
       <div className="btns">
         <Btn kind="primary" disabled={s.locked} onClick={() => onChange(resizeReal(s, z.size.w, z.size.h, window.innerWidth, window.innerHeight, currentWall()))}>Set to {words(z.size.w, z.size.h, z.unit)}</Btn>
-        <Btn disabled={s.locked} onClick={() => onChange(scaleSurface(s, 1 / 1.05))}>Smaller</Btn>
-        <Btn disabled={s.locked} onClick={() => onChange(scaleSurface(s, 1.05))}>Bigger</Btn>
       </div>
-      <p className="note">Set squares the shape up at that size, so do it before you warp the corners. Smaller and Bigger keep the shape as it is.</p>
+      <p className="note">Set squares the shape up at that size, so do it before you warp the corners.</p>
     </details>
   );
 }
@@ -111,4 +109,9 @@ export function MeasureGroup({ surfaces, onSave, onCancel }: { surfaces: Surface
       </div>
     </Group>
   );
+}
+
+/** Smaller / Bigger for a whole shape, or for everything at once. */
+export function ResizeRow({ label, tip, disabled, onScale }: { label: string; tip: string; disabled?: boolean; onScale: (k: number) => void }) {
+  return <Row label={label} tip={tip}><div className="btns"><Btn disabled={disabled} onClick={() => onScale(1 / 1.05)}>− Smaller</Btn><Btn disabled={disabled} onClick={() => onScale(1.05)}>＋ Bigger</Btn></div></Row>;
 }

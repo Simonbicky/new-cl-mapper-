@@ -11,8 +11,8 @@ import { MicButton, TapButton } from "../fx/Panel";
 import { shapeLabel } from "./shapes";
 import { makeMesh, meshCorners } from "./mesh";
 import { setCorners } from "./warp";
-import { RealSizeGroup, FitToSize, MeasureGroup } from "./SizeGroup";
-import { toTrueSize } from "./sizing";
+import { RealSizeGroup, FitToSize, MeasureGroup, ResizeRow } from "./SizeGroup";
+import { scaleAll, scaleSurface, toTrueSize } from "./sizing";
 import { LineUpGroup } from "./LineUpGroup";
 import { CameraSnap } from "./CameraSnap";
 import { LoopAllToggle } from "../../media/useLoops";
@@ -137,6 +137,7 @@ export function FramesPanel(props: ModeProps) {
               <div className="chip-grid small"><button className={`chip ${sel.kind === "frame" && !sel.outline ? "on" : ""}`} onClick={() => patch({ kind: "frame", outline: undefined })}><ShapeIcon id="rect" />Picture frame</button></div>
               <ShapeGrid value={sel.outline ? undefined : sel.kind} onPick={(kind) => patch({ kind, outline: undefined })} />
             </details>
+            <ResizeRow label="Whole shape" tip="Changes the size of the whole shape and its picture together, keeping any warp. On the stage you can also drag the ⤢ button, or pinch with two fingers." disabled={sel.locked} onScale={(k) => replace(scaleSurface(sel, k))} />
             <FitToSize s={sel} onChange={replace} />
             <Row label="Mesh warp" tip="For curved or uneven surfaces (a pillar, an arch, a drum, a bumpy wall). Adds a grid of points you drag to bend the picture onto the surface. Off uses the 4 corners.">
               <Seg value={sel.mesh ? String(sel.mesh.cols + 1) : "off"} onChange={(v) => patch(v === "off" ? { mesh: undefined, corners: sel.mesh ? meshCorners(sel.mesh) : sel.corners } : { mesh: makeMesh(sel.mesh ? meshCorners(sel.mesh) : sel.corners, +v) })}
@@ -193,6 +194,7 @@ export function FramesPanel(props: ModeProps) {
       )}
 
       {section === "more" && <>
+        {f.surfaces.length > 1 && <Group title="Size · Everything"><ResizeRow label="All shapes" tip="Makes every shape on the map bigger or smaller together, with the gaps in scale. Locked shapes stay as they are." onScale={(k) => set({ surfaces: scaleAll(f.surfaces, k) })} /></Group>}
         {sel && <>
           <div className="sel-head">
             <b>{sel.name}</b>
