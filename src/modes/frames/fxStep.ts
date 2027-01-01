@@ -3,8 +3,8 @@ import type { Content, Effect, FramesState } from "../../store/session";
 import { EFFECTS } from "../fx/effects";
 import { surfaceContent } from "./layouts";
 
-/** What the arrows go through. Strobe is left out so nobody lands on it by surprise; text and video need setting up. All three stay in the menu. */
-export const STEPS = EFFECTS.filter((e) => !["strobe", "text", "media"].includes(e.id)).map((e) => e.id);
+/** What the arrows go through. Text and video need setting up first, so they stay in the menu. */
+export const STEPS = EFFECTS.filter((e) => !["text", "media"].includes(e.id)).map((e) => e.id);
 
 /** The next or previous effect, round and round. Colour, speed, strength and the rest are kept. */
 export function nextEffect(e: Effect, dir: 1 | -1): Effect {

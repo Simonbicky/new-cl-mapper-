@@ -13,8 +13,9 @@ describe("stepping through effects", () => {
     for (const _ of STEPS) { seen.add(e.id); expect(nextEffect(nextEffect(e, 1), -1).id).toBe(e.id); e = nextEffect(e, 1); }
     expect(seen.size).toBe(STEPS.length); expect(e.id).toBe(STEPS[0]);
   });
-  it("never lands on strobe, and can leave it", () => {
-    expect(STEPS).not.toContain("strobe"); expect(nextEffect(makeEffect("strobe"), 1).id).toBe("chase"); expect(nextEffect(makeEffect("strobe"), -1).id).toBe("pulse");
+  it("includes strobe, skips text and video, and can leave them", () => {
+    expect(nextEffect(makeEffect("pulse"), 1).id).toBe("strobe"); expect(STEPS).not.toContain("text"); expect(STEPS).not.toContain("media");
+    expect(nextEffect(makeEffect("text"), 1).id).toBe("wash"); expect(nextEffect(makeEffect("text"), -1).id).toBe("bars");
   });
   it("changes only the top effect and keeps its settings", () => {
     const f = stepFx({ ...blank(), surfaces: [s], sel: "a" }, 1), e = f.surfaces[0].content!.effects!;
