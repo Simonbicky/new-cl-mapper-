@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
-import { onWebcam, setMirror, startWebcam, webcam } from "../../media/webcam";
+import { facingNow, isPhone, onWebcam, pickCamera, setFacing, setMirror, startWebcam, webcam, type Facing } from "../../media/webcam";
 import { MediaPicker } from "../../media/MediaPicker";
-import { Group, Row, Seg, Toggle } from "../../shell/ui";
+import { Btn, Group, Row, Seg, Toggle } from "../../shell/ui";
 import type { FramesState } from "../../store/session";
 import type { ModeProps } from "../types";
 import { BG_SCENES, loadSavedScenes } from "./background";
@@ -16,9 +16,10 @@ export function BackgroundGroup({ session, update, toast }: ModeProps) {
     <Group title="Background" tip="What sits behind your shapes. None keeps it black for projecting. Camera shows what this device's camera (a laptop's webcam, or a phone's) sees right now. Photo or 3D scene lets you design over a picture of the place, or one of your Scene-tab stages and rooms.">
       <Seg value={bg.kind} onChange={(kind) => set({ kind, scene: bg.scene ?? "mine" })} options={[{ id: "none", label: "None" }, { id: "photo", label: "Photo" }, { id: "camera", label: "Camera" }, { id: "scene", label: "3D scene" }]} />
       {bg.kind === "camera" && <>
-        {cam.cams.length > 1 && <Row label="Camera"><select className="sel" aria-label="Camera" value={cam.id ?? ""} onChange={(e) => startWebcam(e.target.value)}>{cam.cams.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Row>}
+        {isPhone() && <Row label="Which camera"><Seg value={cam.pick ? ("" as Facing) : facingNow()} onChange={setFacing} options={[{ id: "user", label: "Front" }, { id: "environment", label: "Back" }]} /></Row>}
+        {cam.cams.length > (isPhone() ? 2 : 0) && <Row label="Camera"><select className="sel" aria-label="Camera" value={cam.id ?? ""} onChange={(e) => pickCamera(e.target.value)}>{cam.cams.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Row>}
         <Toggle label="Mirror" tip="Flips the picture left to right. Leave it off when the camera points at the wall you're projecting on." value={cam.mirror} onChange={setMirror} />
-        {cam.status === "error" && <p className="warn">{cam.message}</p>}
+        {cam.status === "error" && <><p className="warn">{cam.message}</p><div className="btns"><Btn onClick={() => startWebcam()}>Try again</Btn></div></>}
         <p className="note">Live from this device's camera. Nothing is recorded or sent anywhere.</p>
       </>}
       {bg.kind === "photo" && <MediaPicker value={bg.photoId} onPick={(photoId) => set({ photoId })} accept="image/*,video/*" toast={toast} />}

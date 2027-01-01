@@ -1,16 +1,22 @@
 // A plain live camera picture for the backdrop (the live ghost in live.ts is separate: it cuts people out).
 type Status = "off" | "starting" | "on" | "error";
 export type Cam = { id: string; name: string };
+export type Facing = "user" | "environment";
+/** A phone or tablet, with a front and a back camera. */
+export const isPhone = () => typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
 const KEY = "tf-webcam"; // which camera, and mirroring, belong to this device rather than to a show
-const load = (): { id?: string; mirror: boolean } => { try { return { mirror: false, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return { mirror: false }; } };
+const load = (): { pick?: string; facing?: Facing; mirror: boolean } => { try { return { mirror: false, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return { mirror: false }; } };
 
-type Cams = { status: Status; message: string; stream: MediaStream | null; cams: Cam[]; id?: string; mirror: boolean };
+type Cams = { status: Status; message: string; stream: MediaStream | null; cams: Cam[]; mirror: boolean;
+  /** The camera in use. */ id?: string;
+  /** One chosen by name, which beats front/back. */ pick?: string;
+  facing?: Facing };
 let state: Cams = { status: "off", message: "", stream: null, cams: [], ...load() };
 const listeners = new Set<() => void>();
 const set = (p: Partial<Cams>) => { state = { ...state, ...p }; listeners.forEach((f) => f()); };
 export const webcam = () => state;
 export const onWebcam = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
-const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ id: state.id, mirror: state.mirror })); } catch { /* only forgets the choice */ } };
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ pick: state.pick, facing: state.facing, mirror: state.mirror })); } catch { /* only forgets the choice */ } };
 
 export const cameraMessage = (name: string) =>
   name === "NotAllowedError" || name === "SecurityError" ? "Camera blocked. Allow it for this site in your browser's settings, then try again."
@@ -18,31 +24,50 @@ export const cameraMessage = (name: string) =>
   : name === "NotReadableError" ? "Another app is using the camera. Close it, then try again."
   : "Couldn't start the camera. Try again.";
 
+/** The camera facing you, going by its name. Macs don't say which way a camera points, and may offer a nearby iPhone as well. */
+export const frontIn = (cams: Cam[]) => cams.find((c) => /front|facetime|built-?in|integrated|internal/i.test(c.name) && !/back|rear|desk view/i.test(c.name));
+/** Phones start on the back camera (to see the wall), laptops on the one facing you. */
+export const facingNow = (): Facing => state.facing ?? (isPhone() ? "environment" : "user");
+
 let users = 0, timer = 0, ask = 0;
 const drop = (s: MediaStream | null) => s?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
 
-export async function startWebcam(id = state.id) {
+const listCams = async (): Promise<Cam[]> => (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput").map((d, i) => ({ id: d.deviceId, name: d.label || `Camera ${i + 1}` }));
+
+export async function startWebcam() {
   const mine = ++ask; // only the latest request counts
   drop(state.stream);
   set({ status: "starting", message: "Starting camera…", stream: null });
-  const size = { width: { ideal: 1920 }, height: { ideal: 1080 } };
-  const open = (video: MediaTrackConstraints) => navigator.mediaDevices.getUserMedia({ video, audio: false });
+  const size = { width: { ideal: 1920 }, height: { ideal: 1080 } }, facing = facingNow();
+  const open = (video: MediaTrackConstraints) => navigator.mediaDevices.getUserMedia({ video: { ...size, ...video }, audio: false });
+  const byFacing = () => open({ facingMode: { ideal: facing } });
+  let stream: MediaStream | null = null;
   try {
-    let stream: MediaStream;
-    try { stream = await open(id ? { ...size, deviceId: { exact: id } } : { ...size, facingMode: { ideal: "environment" } }); }
-    catch (e) { // the saved camera has been unplugged: use whichever there is
-      if (!id || !["NotFoundError", "OverconstrainedError"].includes((e as Error).name)) throw e;
-      stream = await open(size);
+    if (state.pick) {
+      try { stream = await open({ deviceId: { exact: state.pick } }); }
+      catch (e) { if (!["NotFoundError", "OverconstrainedError"].includes((e as Error).name)) throw e; } // unplugged, or the browser renamed it
+    }
+    const picked = !!stream;
+    stream ??= await byFacing();
+    if (mine !== ask) return drop(stream);
+    let cams = await listCams(); // names only come once allowed
+    const now = stream.getVideoTracks()[0].getSettings();
+    const front = frontIn(cams);
+    if (!picked && facing === "user" && now.facingMode !== "user" && front && front.id !== now.deviceId) {
+      drop(stream); stream = null; // the browser gave us another camera: ask for the front one by name
+      stream = await open({ deviceId: { exact: front.id } }).catch(byFacing);
+      cams = await listCams();
     }
     if (mine !== ask) return drop(stream);
     const track = stream.getVideoTracks()[0];
     track.onended = () => set({ status: "error", message: "The camera stopped. Try again.", stream: null });
-    set({ status: "on", message: "", stream, id: track.getSettings().deviceId ?? id });
-    keep();
-    const all = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput"); // names only come once allowed
-    if (mine === ask) set({ cams: all.map((d, i) => ({ id: d.deviceId, name: d.label || `Camera ${i + 1}` })) });
-  } catch (e) { if (mine === ask) set({ status: "error", message: cameraMessage((e as Error)?.name), stream: null }); }
+    set({ status: "on", message: "", stream, cams, id: track.getSettings().deviceId });
+  } catch (e) { drop(stream); if (mine === ask) set({ status: "error", message: cameraMessage((e as Error)?.name), stream: null }); }
 }
+/** Front or back. */
+export function setFacing(facing: Facing) { set({ facing, pick: undefined }); keep(); return startWebcam(); }
+/** One camera by name. */
+export function pickCamera(pick: string) { set({ pick }); keep(); return startWebcam(); }
 export function stopWebcam() { ask++; drop(state.stream); set({ status: "off", message: "", stream: null }); }
 export function setMirror(mirror: boolean) { set({ mirror }); keep(); }
 
