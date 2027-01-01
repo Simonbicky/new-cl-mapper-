@@ -39,6 +39,8 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   }, [update]);
   /** Stop: no more automatic moves; the current look stays on. */
   const stop = useCallback(() => clearTimers(), []);
+  // a different show is open: a timed cue from the last one must not land on it
+  useEffect(() => clearTimers(), [session?.id]);
   const go = useCallback(() => { const s = cur.current; if (s?.cues?.length) goto(stepIdx(s.cueIdx, s.cues.length, 1)); }, [goto]);
   const back = useCallback(() => { const s = cur.current; if (s?.cues?.length) goto(stepIdx(s.cueIdx, s.cues.length, -1)); }, [goto]);
   const blackout = useCallback((on: boolean) => { const s = cur.current; if (s) update({ frames: { ...s.frames, blackout: on } }); }, [update]);

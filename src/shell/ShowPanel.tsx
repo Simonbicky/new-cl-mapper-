@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { deleteSession, listSessions } from "../store/db";
-import { newSession, uid, type ModeId, type Session } from "../store/session";
+import { uid, type ModeId, type Session } from "../store/session";
 import { Btn, Group, Toggle, setTipsOn, tipsOn } from "./ui";
 import { withDefaults } from "../store/useSession";
 import { download, exportShow, importShow } from "../store/exchange";
 import { useRef } from "react";
 
-type Props = { session: Session; replace: (s: Session) => void; update: (p: Partial<Session>) => void; seed: (m: ModeId) => Session; toast: (m: string) => void };
+type Props = { session: Session; replace: (s: Session) => void; startBlank: () => void; update: (p: Partial<Session>) => void; seed: (m: ModeId) => Session; toast: (m: string) => void };
 
-export function ShowPanel({ session, replace, update, seed, toast }: Props) {
+export function ShowPanel({ session, replace, startBlank, update, seed, toast }: Props) {
   const [all, setAll] = useState<Session[]>([]);
   const refresh = () => listSessions().then((l) => setAll(l.sort((a, b) => b.updated - a.updated)));
   useEffect(() => { refresh(); }, [session.id]);
@@ -18,7 +18,7 @@ export function ShowPanel({ session, replace, update, seed, toast }: Props) {
       <Group title="This show">
         <div className="row"><input className="name-in" value={session.name} onChange={(e) => update({ name: e.target.value })} aria-label="Show name" /></div>
         <div className="btns">
-          <Btn kind="primary" onClick={() => { replace(newSession(session.mode)); toast("New blank show"); }}>New blank</Btn>
+          <Btn kind="primary" onClick={startBlank}>New blank session</Btn>
           <Btn onClick={() => { replace(seed(session.mode)); toast("New show from the starter layout"); }}>New from starter</Btn>
           <Btn onClick={() => { replace({ ...structuredClone(session), id: uid(), name: session.name + " copy", updated: Date.now() }); toast("Duplicated"); }}>Duplicate</Btn>
         </div>

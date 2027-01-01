@@ -124,3 +124,15 @@ export function newSession(mode: ModeId = "frames"): Session {
     railway: { showBackdrop: true, passengers: [], action: "walk" },
   };
 }
+
+/** Nothing has been made in this show yet, so there is nothing worth saving before starting again. Unsure counts as "not blank". */
+export function isBlank(s: Session): boolean {
+  const body = ({ id: _i, name: _n, mode: _m, updated: _u, ...rest }: Session) => JSON.stringify(rest);
+  return body(s) === body(newSession());
+}
+
+/** An empty show on the Map, named by date and time so it is easy to find in Saved shows. */
+export function blankSession(now = new Date()): Session {
+  const when = now.toLocaleString("en-IE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+  return { ...newSession("frames"), name: `Show ${when}` };
+}

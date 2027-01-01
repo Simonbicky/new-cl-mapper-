@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { lastSessionId, loadSession, saveSession } from "./db";
 import { loadInitial, makeSaver } from "./saver";
 import { History } from "./history";
-import { newSession, type ModeId, type Session } from "./session";
+import { blankSession, isBlank, newSession, type ModeId, type Session } from "./session";
 
 /** Fill in fields added to the app since a show was saved. */
 export function withDefaults(s: Session): Session {
@@ -49,9 +49,22 @@ export function useSession(seed: (mode: ModeId) => Session, toast: (m: string) =
     });
     bump((n) => n + 1);
   }, []);
-  const replace = useCallback((s: Session) => { history.current = new History<Session>(); setSession(s); bump((n) => n + 1); }, []);
+  // finish any waiting save first, or an edit made just before switching shows would be lost
+  const replace = useCallback((s: Session) => { saver.current.flush(); history.current = new History<Session>(); setSession(s); bump((n) => n + 1); }, []);
+  const cur = useRef(session);
+  cur.current = session;
+  /** Start clean. The current show is saved first; if that fails, it stays open. */
+  const startBlank = useCallback(async (): Promise<"new" | "already" | "failed"> => {
+    const s = cur.current;
+    if (!s) return "failed";
+    if (isBlank(s)) { if (s.mode !== "frames") replace({ ...s, mode: "frames" }); return "already"; }
+    saver.current.flush();
+    try { await saveSession(s); } catch { return "failed"; }
+    replace(blankSession());
+    return "new";
+  }, [replace]);
   const step = (dir: "undo" | "redo") => setSession((cur) => (cur ? history.current[dir](cur) ?? cur : cur));
   const undo = useCallback(() => { step("undo"); bump((n) => n + 1); }, []);
   const redo = useCallback(() => { step("redo"); bump((n) => n + 1); }, []);
-  return { session, update, replace, undo, redo, canUndo: history.current.canUndo, canRedo: history.current.canRedo };
+  return { session, update, replace, startBlank, undo, redo, canUndo: history.current.canUndo, canRedo: history.current.canRedo };
 }

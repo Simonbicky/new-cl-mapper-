@@ -25,7 +25,7 @@ const MODE_NOTE: Partial<Record<ModeId, string>> = { frames: "Fit pictures and v
 export function App() {
   const [toastMsg, setToast] = useState<string | null>(null);
   const toast = useCallback((m: string) => { setToast(m); setTimeout(() => setToast(null), 3500); }, []);
-  const { session, update, replace, undo, redo, canUndo, canRedo } = useSession(seed, toast);
+  const { session, update, replace, startBlank, undo, redo, canUndo, canRedo } = useSession(seed, toast);
   const [snap, setSnap] = useState<Snap>("hidden");
   const [tab, setTab] = useState<ModeId | "show" | "live">("frames");
   const [advanced, setAdvanced] = useState(() => localStorage.getItem("tf-advanced") === "1");
@@ -59,6 +59,12 @@ export function App() {
     if (t === "show" || t === "live") return open("panel");
     if (t !== session.mode) update({ mode: t });
     setSnap("hidden");
+  };
+  const onBlank = async () => {
+    const r = await startBlank();
+    if (r === "failed") return toast("Couldn't save this show, so it's still open. The device may be out of storage.");
+    setTab("frames"); setSnap("hidden"); setBarHidden(false);
+    toast(r === "new" ? "Blank session ready. Your last show is in Shows." : "This session is already blank.");
   };
   const f = session.frames;
   const onItem = (i: BarItem) => {
@@ -107,10 +113,11 @@ export function App() {
         </div>
       }>
         {tool === "modes" && <div className="mode-list">
+          <button className="new-blank" onClick={onBlank}><b>＋ New blank session</b><small>Saves this one first</small></button>
           {tabs.map((t) => <button key={t.id} className={t.id === session.mode ? "on" : ""} aria-current={t.id === session.mode ? "page" : undefined} onClick={() => pickTab(t.id)}><b>{t.name}</b><small>{t.note}</small></button>)}
         </div>}
         <div hidden={tool === "modes"}>
-          {panelDef ? <panelDef.Panel {...props} /> : tab === "live" ? <LivePanel session={session} update={update} live={live} advanced={advanced} toast={toast} /> : <ShowPanel session={session} replace={replace} update={update} seed={seed} toast={toast} />}
+          {panelDef ? <panelDef.Panel {...props} /> : tab === "live" ? <LivePanel session={session} update={update} live={live} advanced={advanced} toast={toast} /> : <ShowPanel session={session} replace={replace} startBlank={onBlank} update={update} seed={seed} toast={toast} />}
         </div>
       </Sheet>
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}

@@ -437,6 +437,7 @@ details.more[open] { padding-bottom: 8px; }
 .frames-stage { transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .mode-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 6px 0; }
 .mode-list button { min-height: 56px; padding: 8px 14px; text-align: left; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; }
+.mode-list .new-blank { grid-column: 1 / -1; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-style: dashed; border-color: var(--accent); }
 .mode-list button.on { border-color: var(--accent); }
 .mode-list b, .mode-list small { display: block; }
 .mode-list small { color: var(--muted); font-size: 13px; }

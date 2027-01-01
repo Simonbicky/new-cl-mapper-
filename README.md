@@ -22,7 +22,7 @@ Phone-first projection mapping app for Simon Byrne's Minor Project (DkIT, MA Cre
 - The button at the top left goes to Map, Railway Walk, Scene, Ghost, Live and Shows. **Hide tools** clears the stage.
 - **Simple / Advanced** switches between the basics and every setting.
 - **Perform** hides everything and keeps the screen awake. **Double-tap**, press **Esc** or tap **✕ Exit** to leave.
-- Shows and media save on the device. **Shows** tab: new blank, duplicate, open saved shows.
+- Shows and media save on the device. **New blank session** (top-left button, or **Shows**) saves the current show and starts clean. **Shows** tab: duplicate, open saved shows.
 
 - **Camera Snap** (Map → Add): photograph a real frame and a shape is fitted to its corners. **Real frame size** makes 6×4 in and other sizes at true proportions.
 - **Line up shapes**: align, space evenly, make the same size.
