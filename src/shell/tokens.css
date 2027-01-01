@@ -491,3 +491,5 @@ button.cue-num { width: 40px; height: 40px; background: var(--accent); color: va
 
 .chip-grid.stations { grid-template-columns: repeat(3, 1fr); } .stations .chip { padding: 5px 5px 8px; justify-content: flex-end; } .stations img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; }
 .note a { color: var(--accent); }
+.thumb-bad { display: grid; place-items: center; text-align: center; font-size: 12px; line-height: 1.3; color: var(--danger); padding-bottom: 18px; }
+.toast { z-index: 70; }

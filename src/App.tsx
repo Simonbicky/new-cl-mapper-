@@ -28,7 +28,7 @@ const MODE_NOTE: Partial<Record<ModeId, string>> = { frames: "Fit pictures and v
 
 export function App() {
   const [toastMsg, setToast] = useState<string | null>(null);
-  const toast = useCallback((m: string) => { setToast(m); setTimeout(() => setToast(null), 3500); }, []);
+  const toast = useCallback((m: string) => { setToast(m); setTimeout(() => setToast((now) => (now === m ? null : now)), Math.max(3500, m.length * 60)); /* long messages stay up long enough to read */ }, []);
   const { session, update, replace, startBlank, undo, redo, canUndo, canRedo } = useSession(seed, toast);
   const [snap, setSnap] = useState<Snap>("hidden");
   const [tab, setTab] = useState<ModeId | "show" | "live">("frames");

@@ -15,6 +15,7 @@ import { RealSizeGroup, FitToSize, MeasureGroup, ResizeRow } from "./SizeGroup";
 import { scaleAll, scaleSurface, toTrueSize } from "./sizing";
 import { LineUpGroup } from "./LineUpGroup";
 import { CameraSnap } from "./CameraSnap";
+import { isBackground, isBuiltIn } from "../../media/library";
 import { LoopAllToggle } from "../../media/useLoops";
 
 const CORNER = ["Top left", "Top right", "Bottom right", "Bottom left"];
@@ -46,7 +47,9 @@ export function FramesPanel(props: ModeProps) {
   // what the content editor is changing: one window, or the whole shape
   const target: { label: string; content: Content; set: (c: Content) => void } | null = !sel ? null
     : sel.cells ? (cell ? { label: `Window ${cellIdx + 1}`, content: cell.content, set: (content) => patchCell({ content }) } : null)
-    : { label: "Whole shape", content: surfaceContent(sel), set: (content) => patch({ content, mediaId: content.mediaId, fit: content.fit ?? sel.fit }) };
+    : { label: "Whole shape", content: surfaceContent(sel), set: (content) => patch({ content, mediaId: content.mediaId, fit: content.fit ?? sel.fit,
+        // a ghost going over a picture: let its black background disappear straight away
+        ...(content.mediaId !== sel.content?.mediaId && isBuiltIn(content.mediaId) && !isBackground(content.mediaId) && f.bg && f.bg.kind !== "none" ? { blend: "screen" as const } : {}) }) };
 
   const drawOwn = () => { if (f.shapeDraft) return set({ shapeDraft: undefined }); set({ shapeDraft: [], sel: undefined, selCell: undefined, selMask: undefined }); props.closeSheet?.(); };
   const [snapping, setSnapping] = useState(false);
@@ -99,6 +102,7 @@ export function FramesPanel(props: ModeProps) {
             </>}
             {target ? <ContentEditor content={target.content} onChange={target.set} advanced={advanced} props={props} />
               : <p className="note">Tap a window on the stage, or pick one above, to choose what it shows.</p>}
+            {target?.content.kind === "media" && target.content.mediaId && <Toggle label="See through the black" tip="Hides the black around a ghost, so it stands on whatever is behind it: a backdrop or another shape. Leave it off when projecting onto a real frame." value={sel.blend === "screen"} onChange={(v) => patch({ blend: v ? "screen" : "normal" })} />}
             {target && f.surfaces.length > 1 && (
               <div className="btns"><Btn onClick={() => {
                 const c = JSON.parse(JSON.stringify(target.content)) as Content;

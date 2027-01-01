@@ -13,6 +13,7 @@ import { insideShape, outerPolys, svgD } from "./shapes";
 import { snapMove, snapPoint, type Guides } from "./snapping";
 import { showsLive, WarpSurface } from "./WarpSurface";
 import { live, LIVE_ID, onLive, startLive } from "../../media/live";
+import { mediaTrouble, onTrouble } from "../fx/paint";
 import { meshCorners } from "./mesh";
 import { mapSurface, surfaceMap, surfaceOutline } from "./warp";
 import { drawnSurface, duplicate } from "./model";
@@ -52,12 +53,13 @@ export function geom(s: Surface, W: number, H: number) {
 function EditLabels({ s, W, H }: { s: Surface; W: number; H: number }) {
   const [, rerender] = useReducer((x: number) => x + 1, 0);
   useEffect(() => onLive(rerender), []);
+  useEffect(() => onTrouble(rerender), []);
   const at = surfaceMap(s);
   const span = (u0: number, u1: number, v: number) => { const a = at(u0, v), b = at(u1, v); return Math.hypot((b.x - a.x) * W, (b.y - a.y) * H); };
   const items = s.cells ? s.cells.map((c, i) => ({ c: c.content, p: at(c.x + c.w / 2, c.y + c.h / 2), room: span(c.x, c.x + c.w, c.y + c.h / 2), name: `Window ${i + 1}`, short: `${i + 1}` })) : [{ c: surfaceContent(s), p: at(0.5, 0.5), room: span(0, 1, 0.5), name: s.name, short: s.name.match(/\d+$/)?.[0] ?? "" }];
   return <>{items.map(({ c, p, name, short, room }, i) => {
     const cam = c.kind === "media" && c.mediaId === LIVE_ID;
-    const hint = cam ? (live.status === "on" ? null : live.message || "Tap to start the live ghost") : c.kind === "media" && !c.mediaId ? "Tap Media below" : c.kind === "effects" && !c.effects?.length ? "Tap Media to pick an effect" : null;
+    const hint = cam ? (live.status === "on" ? null : live.message || "Tap to start the live ghost") : c.kind === "media" && !c.mediaId ? "Tap Media below" : c.kind === "media" && mediaTrouble(c.mediaId) ? (mediaTrouble(c.mediaId) === "missing" ? "Not on this device" : "Can't open this file") : c.kind === "effects" && !c.effects?.length ? "Tap Media to pick an effect" : null;
     return hint && <text key={i} className="surface-label" x={p.x * W} y={p.y * H}><tspan x={p.x * W} dy={room > 160 ? "-0.2em" : 0}>{room > name.length * 9 ? name : short}</tspan>{room > 160 && <tspan className="small" x={p.x * W} dy="1.5em">{hint}</tspan>}</text>;
   })}</>;
 }

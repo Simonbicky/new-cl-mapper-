@@ -21,17 +21,24 @@ const bbox = (pts: Pt[], W: number, H: number) => {
 const rnd = (n: number) => { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); };
 
 // media inside shapes: one element per library item, kept playing
+/** Why something in a shape is showing nothing. */
+export type Trouble = "missing" | "unreadable";
+const troubles = new Map<string, Trouble>();
+const watching = new Set<() => void>();
+export const mediaTrouble = (id?: string) => (id ? troubles.get(id) : undefined);
+export const onTrouble = (f: () => void) => { watching.add(f); return () => { watching.delete(f); }; };
+const trouble = (id: string, t: Trouble) => { troubles.set(id, t); watching.forEach((f) => f()); };
 const mediaEls = new Map<string, HTMLVideoElement | HTMLImageElement | null>();
 export function mediaEl(id: string): HTMLVideoElement | HTMLImageElement | HTMLCanvasElement | null | undefined {
   if (id === LIVE_ID) { if (live.status === "off") { acquireLive(); startLive(); } return live.canvas; }
   if (mediaEls.has(id)) return mediaEls.get(id);
   mediaEls.set(id, null);
   mediaInfo(id).then((m) => {
-    if (!m) return;
+    if (!m) return trouble(id, "missing");
     const url = m.url;
     if (m.kind === "video") {
-      mediaEls.set(id, drawnVideo(url, id));
-    } else { const im = new Image(); im.src = url; mediaEls.set(id, im); }
+      const v = drawnVideo(url, id); v.addEventListener("error", () => trouble(id, "unreadable")); mediaEls.set(id, v);
+    } else { const im = new Image(); im.onerror = () => trouble(id, "unreadable"); im.src = url; mediaEls.set(id, im); }
   });
   return null;
 }

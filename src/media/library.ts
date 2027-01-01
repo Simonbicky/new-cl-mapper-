@@ -8,6 +8,8 @@ const VIDEO = /\.(mp4|mov|webm|m4v)$/i;
 type Entry = { file: string; name: string };
 const base = () => `${import.meta.env.BASE_URL}library/`;
 
+/** A built-in picture to put ghosts on, rather than a ghost. */
+export const isBackground = (id?: string) => isBuiltIn(id) && !VIDEO.test(id!);
 export const isBuiltIn = (id?: string) => !!id?.startsWith(PRE);
 /** The address of a built-in clip, or null for the person's own media. */
 export function libUrl(id: string): { url: string; kind: MediaInfo["kind"] } | null {

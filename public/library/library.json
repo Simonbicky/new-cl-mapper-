@@ -1,5 +1,7 @@
 [
   { "file": "bench-lady.mp4", "name": "Bench lady" },
   { "file": "porter-suitcases.mp4", "name": "Porter" },
-  { "file": "porter-cart.mp4", "name": "Cart man" }
+  { "file": "porter-cart.mp4", "name": "Cart man" },
+  { "file": "ardee-night.jpg", "name": "Ardee by night" },
+  { "file": "ardee-1974.jpg", "name": "Ardee, old photo" }
 ]

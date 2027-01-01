@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { facingNow, isPhone, onWebcam, pickCamera, setFacing, setMirror, startWebcam, webcam, type Facing } from "../../media/webcam";
+import { isBackground } from "../../media/library";
 import { MediaPicker } from "../../media/MediaPicker";
 import { Btn, Group, Row, Seg, Toggle } from "../../shell/ui";
 import type { FramesState } from "../../store/session";
@@ -22,7 +23,7 @@ export function BackgroundGroup({ session, update, toast }: ModeProps) {
         {cam.status === "error" && <><p className="warn">{cam.message}</p><div className="btns"><Btn onClick={() => startWebcam()}>Try again</Btn></div></>}
         <p className="note">Live from this device's camera. Nothing is recorded or sent anywhere.</p>
       </>}
-      {bg.kind === "photo" && <MediaPicker value={bg.photoId} onPick={(photoId) => set({ photoId })} accept="image/*,video/*" toast={toast} />}
+      {bg.kind === "photo" && <MediaPicker value={bg.photoId} onPick={(photoId) => set({ photoId, ...(isBackground(photoId) ? { inPerform: true } : {}) })} accept="image/*,video/*" toast={toast} />}
       {(bg.kind === "camera" || (bg.kind === "photo" && bg.photoId)) && <Row label="Fit" tip="Fill covers the stage and trims the edges. Fit shows the whole picture (Camera Snap uses this, so its shapes sit exactly on the photo)."><Seg value={bg.fit ?? "fill"} onChange={(fit) => set({ fit })} options={[{ id: "fit", label: "Fit" }, { id: "fill", label: "Fill" }]} /></Row>}
       {bg.kind === "scene" && <>
         <Row label="Scene" tip="My scene is whatever you've built in the 3D scene part of the app. The others are ready-made rooms and stages.">

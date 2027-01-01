@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { addMedia, deleteMedia, listMedia, mediaInfo, mediaUrl, MediaTooBig, setGhost, type MediaInfo } from "../store/db";
-import { builtIns, isBuiltIn } from "./library";
+import { builtIns, isBackground, isBuiltIn } from "./library";
+import { CantOpen, readable } from "./readable";
 import { trackVideo } from "./loop";
 import { LoopToggle } from "./useLoops";
 import { LIVE_ID, live, onLive, setLiveSettings } from "./live";
@@ -13,24 +14,28 @@ import { useReducer } from "react";
 
 export function useLibrary() {
   const [items, setItems] = useState<MediaInfo[]>([]);
-  const refresh = () => Promise.all([builtIns(), listMedia()]).then(([a, b]) => setItems([...a, ...b]));
+  const [loaded, setLoaded] = useState(false);
+  const refresh = () => Promise.all([builtIns(), listMedia().catch(() => [])]).then(([a, b]) => { setItems([...a, ...b]); setLoaded(true); });
   useEffect(() => { refresh(); }, []);
-  return { items, refresh };
+  return { items, loaded, refresh };
 }
 
 function Thumb({ m }: { m: MediaInfo }) {
   const [url, setUrl] = useState<string | null>(null);
+  const [bad, setBad] = useState(false);
   useEffect(() => { mediaUrl(m.id).then(setUrl); }, [m.id]);
   if (!url) return <div className="thumb-img" />;
+  if (bad) return <div className="thumb-img thumb-bad">Can't open<br />here</div>;
   return m.kind === "video"
-    ? <video className="thumb-img" src={url + "#t=0.5"} muted playsInline preload="metadata" />
-    : <img className="thumb-img" src={url} alt="" />;
+    ? <video className="thumb-img" src={url + "#t=0.5"} muted playsInline preload="metadata" onError={() => setBad(true)} />
+    : <img className="thumb-img" src={url} alt="" onError={() => setBad(true)} />;
 }
 
-export function MediaPicker({ value, onPick, accept = "image/*,video/*", toast }: {
+export function MediaPicker({ value, onPick, accept = "image/*,video/*", ghostsOnly, toast }: {
+  /** Leave out the built-in backgrounds. */ ghostsOnly?: boolean;
   value?: string; onPick: (id: string | undefined) => void; accept?: string; toast: (msg: string) => void;
 }) {
-  const { items, refresh } = useLibrary();
+  const { items, loaded, refresh } = useLibrary();
   const input = useRef<HTMLInputElement>(null);
   const photo = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -40,7 +45,7 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", toast }
     if (!file) return;
     setMaking({ f: 0, label: "Starting…" });
     try {
-      const clip = await makePhotoGhost(file, live.settings.look, (f, label) => setMaking({ f, label }));
+      const clip = await makePhotoGhost(await readable(file), live.settings.look, (f, label) => setMaking({ f, label }));
       const m = await addMedia(clip, true);
       await refresh();
       onPick(m.id);
@@ -72,10 +77,12 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", toast }
     setBusy(true);
     let last: string | undefined;
     for (const f of Array.from(files)) {
-      try { last = (await addMedia(f, ghost)).id; }
+      try { last = (await addMedia(await readable(f), ghost)).id; }
       catch (e) {
         toast(e instanceof MediaTooBig ? `${f.name} is too big (max 100 MB). Try a shorter or lower-quality clip.`
-          : `Couldn't save ${f.name} — the phone may be out of storage.`);
+          : e instanceof CantOpen ? e.message
+          : (e as Error)?.name === "QuotaExceededError" ? `Couldn't save ${f.name}. This device is out of storage.`
+          : `Couldn't save ${f.name}. If this is a private window, open the app in a normal one.`);
       }
     }
     setBusy(false);
@@ -83,8 +90,8 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", toast }
     if (last) onPick(last);
   };
 
-  const shown = items.filter((m) => accept.includes(m.kind));
-  const ghosts = shown.filter((m) => m.ghost || isBuiltIn(m.id)), own = shown.filter((m) => !ghosts.includes(m));
+  const shown = items.filter((m) => accept.includes(m.kind) && !(ghostsOnly && isBackground(m.id)));
+  const backs = shown.filter((m) => isBackground(m.id)), ghosts = shown.filter((m) => !backs.includes(m) && (m.ghost || isBuiltIn(m.id))), own = shown.filter((m) => !ghosts.includes(m) && !backs.includes(m));
   const ghostIn = useRef<HTMLInputElement>(null);
   const tile = (m: MediaInfo) => (
     <div key={m.id} className={`thumb ${m.id === value ? "on" : ""}`} onClick={() => onPick(m.id)}>
@@ -103,8 +110,10 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", toast }
           <button className="thumb add" onClick={() => ghostIn.current?.click()} disabled={busy}><span>＋ Add<br />ghosts</span></button>
         </div>
         {!ghosts.length && <p className="note">Your ready-to-use ghosts live here. Add your clips once (pick several together) and they're in every show on this device.</p>}
-        <div className="grid-label">Your media</div>
       </>}
+      {backs.length > 0 && <><div className="grid-label">Backgrounds for ghosts</div><div className="media-grid">{backs.map(tile)}</div></>}
+      {(accept.includes("video") || backs.length > 0) && <div className="grid-label">Your media</div>}
+      {loaded && value && value !== LIVE_ID && !selected && <p className="warn">This show uses media that isn't on this device. Photos and videos stay on the device you added them to. Upload it again here, or use Shows › Export on the other device and Import on this one.</p>}
       <div className="media-grid">
         <button className="thumb add" onClick={() => input.current?.click()} disabled={busy}>
           <span>{busy ? "Saving…" : "＋ Upload"}</span>

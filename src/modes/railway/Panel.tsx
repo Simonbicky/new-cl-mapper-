@@ -4,6 +4,7 @@ import { live, LIVE_ID } from "../../media/live";
 import { LiveSettingsPanel, MediaPicker } from "../../media/MediaPicker";
 import { WebcamShot } from "../../media/WebcamShot";
 import { isPhone } from "../../media/webcam";
+import { readable } from "../../media/readable";
 import { libUrl } from "../../media/library";
 import { makePhotoGhost } from "../../media/photoGhost";
 import { Btn, Group, Row, Seg, Slider, Toggle } from "../../shell/ui";
@@ -132,11 +133,11 @@ export function RailwayPanel({ session, update, advanced, toast }: ModeProps) {
       )}
 
       <Group title="Add a ghost from the library" tip="Put any ghost clip you already have (porter, bench lady…) on the platform.">
-        <MediaPicker value={undefined} onPick={(id) => id && addPassenger(id, "walk")} accept="video/*,image/*" toast={toast} />
+        <MediaPicker value={undefined} onPick={(id) => id && addPassenger(id, "walk")} accept="video/*,image/*" ghostsOnly toast={toast} />
       </Group>
 
       {webcam && <WebcamShot title="Take your selfie" onPhoto={setSelfie} onClose={() => setWebcam(false)} />}
-      <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setSelfie(f); e.target.value = ""; }} />
+      <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) readable(f).then(setSelfie, (x) => toast(x.message)); e.target.value = ""; }} />
       <input ref={shot} type="file" accept="image/*" capture="user" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setSelfie(f); e.target.value = ""; }} />
       <input ref={back} type="file" accept="video/*" hidden onChange={(e) => { bringBack(e.target.files?.[0]); e.target.value = ""; }} />
       {busy && (
