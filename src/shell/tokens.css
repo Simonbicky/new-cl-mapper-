@@ -514,3 +514,49 @@ button.cue-num { width: 40px; height: 40px; background: var(--accent); color: va
 .midi-row.on span { color: var(--accent); }
 .midi-help { padding-left: 20px; } .midi-help li { margin: 4px 0; }
 @media (prefers-reduced-motion: reduce) { .midi-last b { animation: none; } }
+
+/* cues as a grid of buttons, scenes as tabs */
+.mode-list .wide { grid-column: 1 / -1; min-height: 44px; } .mode-list p.wide { min-height: 0; margin: 0; }
+.cue-quick { display: flex; gap: 8px; margin-left: auto; }
+.cue-quick + .mode-btn.to-right { margin-left: 0; }
+.cue-quick small { background: var(--line); border-radius: 9px; padding: 1px 7px; font-size: 12px; }
+.cue-quick .add-cue { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); } .cue-quick .add-cue:disabled { opacity: 0.4; }
+.topbar.busy .cue-quick .add-cue { opacity: 0; }
+.deck { --gap: 10px; }
+.deck-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; position: sticky; top: -4px; z-index: 3; background: var(--panel); padding: 4px 0 8px; touch-action: pan-x; }
+.deck-tab { flex: none; height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; max-width: 200px; white-space: nowrap; overflow: hidden; }
+.deck-tab.sel { background: var(--text); color: #0d0f13; border-color: var(--text); }
+.deck-tab small { opacity: 0.65; font-size: 12px; } .deck-tab.new { border-style: dashed; color: var(--muted); }
+.deck-tab i { width: 8px; height: 8px; border-radius: 50%; background: #3fd06a; box-shadow: 0 0 8px #3fd06a; flex: none; }
+.deck-tab.drop { outline: 3px solid var(--accent); }
+.deck-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: var(--gap); }
+.cue-tile { position: relative; display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; background: var(--panel-2); border: 2px solid var(--line); border-bottom-color: var(--c); cursor: pointer; text-align: left; touch-action: pan-y; -webkit-touch-callout: none; }
+.cue-tile:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.cue-tile.on { border-color: var(--c); box-shadow: 0 0 0 1px var(--c), 0 0 22px color-mix(in srgb, var(--c) 45%, transparent); }
+.cue-tile.on .cue-label { background: var(--c); color: #0d0f13; }
+.cue-tile.next { border-style: dashed; border-color: var(--c); }
+.cue-tile.open { outline: 2px solid var(--text); } .cue-tile.lifted { opacity: 0.35; } .cue-tile.drop { outline: 3px solid var(--accent); }
+.cue-pic { position: relative; display: grid; place-items: center; aspect-ratio: 8 / 5; background: #000; }
+.cue-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none; pointer-events: none; }
+.cue-pic em { color: var(--muted); font-style: normal; font-size: 13px; }
+.cue-pic b, .cue-pic u { position: absolute; left: 6px; top: 6px; min-width: 22px; padding: 2px 6px; border-radius: 8px; background: rgba(8, 9, 12, 0.8); font-size: 12px; text-align: center; text-decoration: none; }
+.cue-pic u { left: auto; right: 6px; top: auto; bottom: 6px; }
+.cue-label { padding: 9px 40px 9px 10px; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cue-more { position: absolute; right: 0; bottom: 0; width: 40px; height: 40px; font-size: 20px; font-weight: 700; color: inherit; } .cue-tile.on .cue-more { color: #0d0f13; }
+.cue-tile.add { border: 2px dashed var(--line); align-items: center; justify-content: center; min-height: 116px; font-size: 14px; font-weight: 600; color: var(--muted); } .cue-tile.add span { font-size: 28px; line-height: 1.1; color: var(--accent); }
+.cue-bar { position: absolute; left: 0; right: 0; top: 0; height: 5px; background: rgba(0, 0, 0, 0.5); } .cue-bar span { display: block; height: 100%; background: var(--c); }
+.cue-drag { position: fixed; z-index: 99; pointer-events: none; width: 120px; transform: translate(-50%, -60%) rotate(-3deg); border-radius: 12px; overflow: hidden; background: var(--panel-2); border: 2px solid var(--accent); box-shadow: 0 12px 30px #000; font-size: 13px; font-weight: 600; } .cue-drag img { display: block; width: 100%; } .cue-drag span { display: block; padding: 6px 8px; }
+.deck-edit { margin: 10px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: #181b21; }
+.deck-colours { display: flex; gap: 6px; flex-wrap: wrap; } .deck-colours .sw { width: 30px; height: 30px; }
+.deck-go { position: sticky; bottom: -20px; z-index: 3; display: flex; gap: 8px; padding: 10px 0; margin-top: 8px; background: linear-gradient(transparent, var(--panel) 22%); }
+.deck-go .back-btn, .deck-go .stop-btn { width: 60px; height: 56px; flex: none; } .deck-go .go-btn { flex: 1; height: 56px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 12px; } .deck-go .go-btn small { font-size: 14px; font-weight: 600; letter-spacing: 0; margin-left: 6px; }
+.sheet.wide { max-width: 1120px; }
+@media (max-width: 620px) { .topbar { flex-wrap: wrap; } .cue-quick { order: 9; width: 100%; } .cue-quick .add-cue { margin-left: auto; } .cue-quick .upd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .deck-grid { grid-template-columns: repeat(3, 1fr); --gap: 8px; } .cue-label { font-size: 13px; padding-left: 8px; } }
+.toast { top: calc(66px + var(--safe-t)); }
+@media (max-width: 620px) { .toast { top: calc(118px + var(--safe-t)); } }
+@media (min-width: 760px) { /* room beside the tabs: GO goes up there, and the cues get the height */
+  .deck { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0; }
+  .deck > * { grid-column: 1 / -1; } .deck > .deck-tabs { grid-column: 1; grid-row: 1; }
+  .deck > .deck-go { grid-column: 2; grid-row: 1; position: sticky; top: -4px; bottom: auto; margin: 0; padding: 4px 0 8px 14px; background: var(--panel); }
+  .deck-go .back-btn, .deck-go .stop-btn { width: 48px; height: 44px; } .deck-go .go-btn { flex: none; width: 210px; height: 44px; font-size: 18px; }
+}

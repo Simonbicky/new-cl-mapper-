@@ -129,7 +129,7 @@ function EffectsEditor({ effects, onChange, advanced, props }: { effects: Effect
       ) : (
         <div className="btns"><Btn kind="primary" onClick={() => setAdding(true)}>＋ Add effect</Btn></div>
       )}
-      <p className="note">Effects stack: each one mixes over the one above. They keep time with the tempo below (shared with the FX tab).</p>
+      <p className="note">Effects stack: each one mixes over the one above. They keep time with the tempo below.</p>
       <div className="btns"><TapButton {...props} /><MicButton toast={props.toast} /></div>
     </>
   );

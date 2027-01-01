@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { sheetTop, snapFor, type Snap } from "./snap";
 
-type Props = { snap: Snap; onSnap: (s: Snap) => void; label: string; header: ReactNode; children: ReactNode };
+type Props = { snap: Snap; onSnap: (s: Snap) => void; label: string; wide?: boolean; header: ReactNode; children: ReactNode };
 
 export function useViewportH() {
   const [h, setH] = useState(window.innerHeight);
@@ -9,9 +9,11 @@ export function useViewportH() {
   return h;
 }
 
-export function Sheet({ snap, onSnap, label, header, children }: Props) {
+export function Sheet({ snap, onSnap, label, wide, header, children }: Props) {
   const vh = useViewportH();
   const [dragTop, setDragTop] = useState<number | null>(null);
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => { body.current?.scrollTo(0, 0); }, [label]); // a different panel starts at its top
   const start = useRef({ y: 0, top: 0, t: 0 });
 
   const down = (e: React.PointerEvent) => {
@@ -38,12 +40,12 @@ export function Sheet({ snap, onSnap, label, header, children }: Props) {
   // the panel is only as tall as the part you can see, so its last setting can always be scrolled to
   const height = vh - Math.min(top, sheetTop("peek", vh));
   return (
-    <section className="sheet" aria-label={label} style={{ height, transform: `translateY(${top}px)`, transition: dragTop === null ? undefined : "none" }} inert={snap === "hidden"}>
+    <section className={`sheet ${wide ? "wide" : ""}`} aria-label={label} style={{ height, transform: `translateY(${top}px)`, transition: dragTop === null ? undefined : "none" }} inert={snap === "hidden"}>
       <div className="sheet-grab" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <span className="grabber" />
         {header}
       </div>
-      <div className="sheet-body">{children}</div>
+      <div className="sheet-body" ref={body}>{children}</div>
     </section>
   );
 }

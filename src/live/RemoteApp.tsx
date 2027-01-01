@@ -36,7 +36,7 @@ export function RemoteApp({ code }: { code: string }) {
       {st?.timed && <div className="btns"><button className="btn" disabled={!ok} onClick={() => send({ cmd: "hold" })}>{st.timed === "held" ? "▶ Carry on" : "❚❚ Hold this look"}</button></div>}
       {st && st.blackout && st.idx < 0 && <p className="cue-next">Stopped. GO starts from the top.</p>}
       {st && st.cues.length > 0 && <p className="cue-next">Next: {((st.idx + 1) % st.cues.length) + 1}. {st.cues[(st.idx + 1) % st.cues.length]}</p>}
-      {st && !st.cues.length && <p className="note">No cues yet. Save some on the show phone (Live › Cues).</p>}
+      {st && !st.cues.length && <p className="note">No cues yet. Save some on the show phone (Cues).</p>}
       {!!st?.scenes?.length && <><div className="grid-label">Scenes</div><div className="chip-grid tiny">
         {st.scenes.map((x) => <button key={x.id} className={`chip ${x.id === st.playing ? "on" : ""}`} disabled={!ok} onClick={() => send({ cmd: "scene", id: x.id })}>▶ {x.name}</button>)}
         {st.playing && <button className="chip" disabled={!ok} onClick={() => send({ cmd: "scene", id: null })}>Back to the cue list</button>}

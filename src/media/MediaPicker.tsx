@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { addMedia, deleteMedia, isAway, listMedia, mediaInfo, mediaUrl, onAway, MediaTooBig, setGhost, type MediaInfo } from "../store/db";
-import { builtIns, isBackground, isBuiltIn } from "./library";
+import { TEST_CLIPS, builtIns, isBackground, isBuiltIn } from "./library";
 import { CantOpen, readable } from "./readable";
 import { trackVideo } from "./loop";
 import { LoopToggle } from "./useLoops";
@@ -91,7 +91,7 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", ghostsO
   };
 
   const shown = items.filter((m) => accept.includes(m.kind) && !(ghostsOnly && isBackground(m.id)));
-  const backs = shown.filter((m) => isBackground(m.id)), ghosts = shown.filter((m) => !backs.includes(m) && (m.ghost || isBuiltIn(m.id))), own = shown.filter((m) => !ghosts.includes(m) && !backs.includes(m));
+  const tests = shown.filter((m) => TEST_CLIPS.includes(m.id)), backs = shown.filter((m) => isBackground(m.id)), ghosts = shown.filter((m) => !backs.includes(m) && !tests.includes(m) && (m.ghost || isBuiltIn(m.id))), own = shown.filter((m) => !ghosts.includes(m) && !backs.includes(m) && !tests.includes(m));
   const ghostIn = useRef<HTMLInputElement>(null);
   const tile = (m: MediaInfo) => (
     <div key={m.id} className={`thumb ${m.id === value ? "on" : ""}`} onClick={() => onPick(m.id)}>
@@ -103,6 +103,7 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", ghostsO
   );
   return (
     <div className="media">
+      {tests.length > 0 && !ghostsOnly && <><div className="grid-label">Test clips</div><div className="media-grid">{tests.map(tile)}</div></>}
       {accept.includes("video") && <>
         <div className="grid-label">Ghosts</div>
         <div className="media-grid">

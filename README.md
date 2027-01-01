@@ -39,8 +39,8 @@ Phone-first projection mapping app for Simon Byrne's Minor Project (DkIT, MA Cre
 - **Ghost in 3D**: the ghost only shows through the glass, labels give each part's size, and the floor shows where people can stand. The viewer's view has a room light control.
 - **Clip** (Map → Media, for a video): where it starts and ends, its speed, and how late it runs, for each shape. **Spread them out** staggers every shape showing the same video.
 - **No internet needed**: the app saves itself on the device the first time it opens (Shows shows when it is done), with the built-in clips. The live camera cut-out is a separate 14 MB download there. On an iPhone, open it once from the Home Screen icon while online. The phone remote still needs internet.
-- **MIDI** (Live, in Chrome or Edge on a computer): program 1 plays cue 1, and so on. Or teach any note, program or control to do GO, Back, Stop, Hold, Blackout, a cue or a scene.
-- **Scenes** (Live): save the cue list as a scene, kept apart from the cues you are working on. Play a scene from there or from the phone remote, or open it to change it.
+- **MIDI** (Cues, in Chrome or Edge on a computer): program 1 plays cue 1, and so on. Or teach any note, program or control to do GO, Back, Stop, Hold, Blackout, a cue or a scene.
+- **Cues**: a grid of buttons with pictures, with scenes as tabs. Add to cues on the Map saves the look on screen. Tap a cue to play it, ⋯ for its settings, drag to reorder or onto a tab to move it.
 - **Railway station backdrops**: the real Ardee station by night, or as an old photo. Based on "Ardee station (1974)" © Albert Bridge, CC BY-SA 2.0, https://www.geograph.org.uk/photo/3023061. See `public/library/CREDITS.txt`.
 - **Edit from the phone remote** (Edit the projection): the same shapes, tools and effects, changing the wall as you go. Photos and videos added on the remote are sent to the show device. Camera Snap there measures from the projector's lit picture.
 - **Loop**: per video, plus **Loop all videos** (Map → Show, or Live → Output). With loop off a video holds its last frame.

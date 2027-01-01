@@ -105,6 +105,7 @@ export type RailwayState = { backdropId?: string; showBackdrop: boolean; passeng
 export type SurfaceLook = Pick<Surface, "id" | "content" | "mediaId" | "fit" | "opacity" | "brightness" | "mat" | "masks" | "soft"> & { cells?: { id: string; content: Content; shape: ShapeId }[] };
 export type Cue = {
   id: string; name: string; fade: number; mode: ModeId;
+  /** A small picture for its button, and the button's colour. */ thumb?: string; colour?: string;
   frames: { surfaces: SurfaceLook[]; blackout: boolean };
   fx: { id: string; effects: Effect[] }[];
   ghostMediaId?: string;
@@ -129,6 +130,7 @@ export type Session = {
   cues?: Cue[]; cueIdx?: number; cueLoop?: boolean;
   scenes?: CueScene[]; /** The scene GO, Back and cueIdx are working through; none means the cue list. */ playing?: string;
   /** The scene the working cues came from, so changes can be saved back to it. */ opened?: string;
+  /** The scene tab being looked at, and the first tab's name. */ page?: string; mainName?: string;
    output?: OutputSettings; snap?: boolean;
   midi?: MidiBind[]; /** false: program numbers don't pick cues by themselves. */ midiPrograms?: false;
   /** Looping: the setting for every video, and videos that differ from it (by library id). */
