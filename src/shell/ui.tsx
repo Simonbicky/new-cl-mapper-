@@ -32,7 +32,7 @@ export function Slider({ label, value, min, max, step = 0.01, unit = "", onChang
 }) {
   return (
     <Row label={label} tip={tip}>
-      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(+e.target.value)} />
+      <input type="range" aria-label={label} min={min} max={max} step={step} value={value} onChange={(e) => onChange(+e.target.value)} />
       <output>{format ? format(value) : `${+value.toFixed(2)}${unit}`}</output>
     </Row>
   );
@@ -50,7 +50,7 @@ export function Seg<T extends string>({ value, options, onChange }: { value: T; 
 
 export const Toggle = ({ label, value, onChange, tip }: { label: string; value: boolean; onChange: (v: boolean) => void; tip?: string }) => (
   <Row label={label} tip={tip}>
-    <button role="switch" aria-checked={value} className={`switch ${value ? "on" : ""}`} onClick={() => onChange(!value)}><span /></button>
+    <button role="switch" aria-label={label} aria-checked={value} className={`switch ${value ? "on" : ""}`} onClick={() => onChange(!value)}><span /></button>
   </Row>
 );
 
@@ -65,7 +65,7 @@ export const Group = ({ title, children, tip }: { title?: string; children: Reac
 export function NumberIn({ label, value, step = 1, unit, onChange, tip }: { label: string; value: number; step?: number; unit?: string; onChange: (v: number) => void; tip?: string }) {
   return (
     <Row label={label} tip={tip}>
-      <input className="num" type="number" inputMode="decimal" step={step} value={+value.toFixed(3)}
+      <input className="num" type="number" aria-label={label} inputMode="decimal" step={step} value={+value.toFixed(3)}
         onChange={(e) => Number.isFinite(+e.target.value) && onChange(+e.target.value)} />
       {unit && <span className="unit">{unit}</span>}
     </Row>

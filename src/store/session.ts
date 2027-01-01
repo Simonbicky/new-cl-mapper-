@@ -133,7 +133,6 @@ export type Session = {
   frames: FramesState; ghost: GhostState; scene: SceneState; fx: FxState; railway: RailwayState;
   cues?: Cue[]; cueIdx?: number; cueLoop?: boolean;
   scenes?: CueScene[]; /** The scene GO, Back and cueIdx are working through; none means the cue list. */ playing?: string;
-  /** The scene the working cues came from, so changes can be saved back to it. */ opened?: string;
   /** The scene tab being looked at, and the first tab's name. */ page?: string; mainName?: string; mainSong?: Song;
    output?: OutputSettings; snap?: boolean;
   midi?: MidiBind[]; /** What program numbers pick by themselves: cues unless set, scenes, or nothing. */ midiPrograms?: false | "scene";

@@ -91,7 +91,7 @@ function Line({ page, live, toast, dropAt, song, put, setup, setSetup, onFile, b
         <button className={`song-btn rec ${S.rec && mine ? "on" : ""}`} aria-pressed={S.rec && mine} disabled={!page.cues.length} onClick={() => { const on = !(S.rec && mine); S.setRec(on); if (on && !playing) { S.play(page.id).then(() => S.setRec(true)); } }}>● {S.rec && mine ? "Recording" : "Record"}</button>
         <span className="song-time"><b ref={time}>0:00.0</b> / {clock(song.dur)}</span>
         <span className="song-name">♪ {song.name}{silent ? " · silent" : ""}</span>
-        <button className="song-btn" disabled={zoom <= 1} onClick={() => setZoom(zoom / 2)} aria-label="Zoom out">−</button>
+        <button className="song-btn zoom" disabled={zoom <= 1} onClick={() => setZoom(zoom / 2)} aria-label="Zoom out">−</button>
         <button className="song-btn" disabled={zoom >= 16} onClick={() => setZoom(zoom * 2)} aria-label="Zoom in">＋</button>
         <button className="song-btn" aria-expanded={setup} aria-label="Song settings" onClick={() => setSetup(!setup)}>⋯</button>
       </div>

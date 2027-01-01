@@ -21,6 +21,7 @@ import { useProjector } from "./live/projector";
 import { isPhone } from "./media/webcam";
 import { LivePanel } from "./live/LivePanel";
 import { addLook, litCue, updateLook, viewed } from "./live/pages";
+import { tidySongs } from "./live/tidySongs";
 import { takeThumb } from "./live/thumb";
 import { useCloseOnDoubleTap } from "./shell/doubleTap";
 import { MORE_TABS } from "./modes/order";
@@ -35,7 +36,7 @@ const MODE_NOTE: Partial<Record<ModeId, string>> = { frames: "Fit pictures and v
 export function App() {
   const [toastMsg, setToast] = useState<string | null>(null);
   const toast = useCallback((m: string) => { setToast(m); setTimeout(() => setToast((now) => (now === m ? null : now)), Math.max(3500, m.length * 60)); /* long messages stay up long enough to read */ }, []);
-  const { session, update, replace, startBlank, undo, redo, canUndo, canRedo } = useSession(seed, toast);
+  const { session, update, play, replace, startBlank, undo, redo, canUndo, canRedo } = useSession(seed, toast);
   const [snap, setSnap] = useState<Snap>("hidden");
   const [tab, setTab] = useState<ModeId | "show" | "live">("frames");
   const [advanced, setAdvanced] = useState(() => localStorage.getItem("tfdemo-advanced") === "1");
@@ -46,7 +47,7 @@ export function App() {
   const vh = useViewportH();
   const perform = usePerform();
   const projecting = useProjector();
-  const live = useLive(session, update, perform, { undo, redo, canUndo, canRedo });
+  const live = useLive(session, update, perform, { undo, redo, canUndo, canRedo, play });
   useLoops(session);
   useEffect(() => whenFirstSaved(() => toast("Saved on this device. It now opens with no internet.")), [toast]);
 
@@ -58,6 +59,10 @@ export function App() {
   useEffect(() => { if (perform.on && session && (session.frames.ruler || session.output?.guides)) update({ frames: { ...session.frames, ruler: undefined }, ...(session.output ? { output: { ...session.output, guides: false } } : {}) }); }, [perform.on]);
 
   const close = () => { setSnap("hidden"); if (session) setTab(session.mode); };
+  // on a phone the timeline and the cue buttons only fit together with the panel fully open
+  const songUp = !!session && tab === "live" && tool === "panel" && snap !== "hidden" && !!viewed(session).song;
+  useEffect(() => { if (songUp && innerWidth < 620) setSnap("full"); }, [songUp]);
+  useEffect(() => { if (session) tidySongs(session); }, [!session]);
   const bar = session ? barFor(session) : "idle";
   useCloseOnDoubleTap(snap !== "hidden" && !perform.on && bar !== "draw" && bar !== "pick", close);
   // letting go of a shape closes its tools, and picking one closes the Add and Backdrop panels
@@ -72,7 +77,7 @@ export function App() {
 
   const pickTab = (t: ModeId | "show" | "live") => {
     setTab(t);
-    if (t === "show" || t === "live") { open("panel"); if (t === "live" && innerWidth < 620 && viewed(session).song) setSnap("full"); return; }
+    if (t === "show" || t === "live") return open("panel");
     if (t !== session.mode) update({ mode: t });
     setSnap("hidden");
   };
@@ -117,7 +122,7 @@ export function App() {
       {perform.on && <ExitPerform awake={perform.awake} onExit={perform.exit} />}
       {perform.on && <div className="perform-hint">Double-tap, Esc or ✕ to exit</div>}
       {!perform.on && <>
-        <div className={`topbar ${busy ? "busy" : ""}`}>
+        <div className={`topbar ${busy ? "busy" : ""} ${snap !== "hidden" ? "panel-open" : ""}`}>
           <button className="mode-btn" aria-label={`${def.name}. Go to another part of the app`} aria-expanded={tool === "modes" && snap !== "hidden"} onClick={() => ((tool === "modes" || tool === "progress") && snap !== "hidden" ? close() : open("modes"))}><Icon id="modes" />{def.name}</button>
           {!barHidden && bar !== "draw" && bar !== "pick" && session.mode === "frames" && (snap === "hidden" || tab !== "live") && <div className="cue-quick">
             <button className={`mode-btn ${litNow ? "live-on" : ""}`} aria-label="Open cues and scenes" onClick={() => pickTab("live")}>Cues{nCues > 0 && <small>{nCues}</small>}</button>

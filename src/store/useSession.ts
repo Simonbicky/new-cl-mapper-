@@ -32,7 +32,7 @@ export function useSession(seed: (mode: ModeId) => Session, toast: (m: string) =
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("pagehide", flush);
     window.addEventListener("pointerup", onUp);
-    return () => { document.removeEventListener("visibilitychange", onVis); window.removeEventListener("pagehide", flush); window.removeEventListener("pointerup", onUp); };
+    return () => { flush(); document.removeEventListener("visibilitychange", onVis); window.removeEventListener("pagehide", flush); window.removeEventListener("pointerup", onUp); };
   }, []);
 
   useEffect(() => {
@@ -41,12 +41,21 @@ export function useSession(seed: (mode: ModeId) => Session, toast: (m: string) =
     saver.current.schedule(session);
   }, [session]);
 
+  /** Something has been edited since the last cue played. */
+  const edited = useRef(false);
   const update = useCallback((patch: Partial<Session>) => {
+    edited.current = true;
     setSession((prev) => {
       if (!prev) return prev;
       history.current.record(prev);
       return { ...prev, ...patch, updated: Date.now() };
     });
+    bump((n) => n + 1);
+  }, []);
+  /** Changes made by playing the show. A run of cues is one undo step at most, so Undo gets back to real edits. */
+  const play = useCallback((patch: Partial<Session>) => {
+    const keep = edited.current; edited.current = false;
+    setSession((prev) => { if (!prev) return prev; if (keep) history.current.mark(prev); return { ...prev, ...patch, updated: Date.now() }; });
     bump((n) => n + 1);
   }, []);
   // finish any waiting save first, or an edit made just before switching shows would be lost
@@ -64,7 +73,7 @@ export function useSession(seed: (mode: ModeId) => Session, toast: (m: string) =
     return "new";
   }, [replace]);
   const step = (dir: "undo" | "redo") => setSession((cur) => (cur ? history.current[dir](cur) ?? cur : cur));
-  const undo = useCallback(() => { step("undo"); bump((n) => n + 1); }, []);
+  const undo = useCallback(() => { edited.current = false; step("undo"); bump((n) => n + 1); }, []);
   const redo = useCallback(() => { step("redo"); bump((n) => n + 1); }, []);
-  return { session, update, replace, startBlank, undo, redo, canUndo: history.current.canUndo, canRedo: history.current.canRedo };
+  return { session, update, play, replace, startBlank, undo, redo, canUndo: history.current.canUndo, canRedo: history.current.canRedo };
 }

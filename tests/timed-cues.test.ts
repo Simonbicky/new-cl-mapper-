@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.hoisted(() => { (globalThis as any).document ??= { createElement: () => ({ getContext: () => null, setAttribute() {}, addEventListener() {} }) }; });
-import { autoNext, captureCue, cuesIn, isSaved, isStopped, openScene, saveScene, sceneNote, stepOf, stopped } from "../src/live/cues";
+import { autoNext, captureCue, cuesIn, isStopped, stepOf, stopped } from "../src/live/cues";
 import { threeFrames } from "../src/modes/frames/model";
 import { newSession, type Cue } from "../src/store/session";
 
@@ -37,16 +37,9 @@ describe("timed cues", () => {
 
 describe("scenes", () => {
   const w = { ...s, cues: [cue("A", 5), cue("B", 10)], cueLoop: true };
-  it("a saved scene is its own copy, apart from the cues it came from", () => {
-    const x = saveScene(w, "Intro"); w.cues[0].frames.blackout = true; expect(x.cues[0].frames.blackout).toBe(false); w.cues[0].frames.blackout = false;
-    expect(x.cues.map((c) => c.name)).toEqual(["A", "B"]); expect(x.cues[0].id).not.toBe(w.cues[0].id); expect(x.loop).toBe(true); expect(sceneNote(x)).toBe("2 cues · 15s · loops");
-  });
   it("GO works through whichever is playing", () => {
-    const x = saveScene({ ...w, cues: [cue("S")] }, "Song"), t = { ...w, scenes: [x] };
-    expect(cuesIn(t)).toBe(w.cues); expect(cuesIn({ ...t, playing: x.id })[0].name).toBe("S"); expect(cuesIn({ ...t, playing: "gone" })).toEqual([]); expect(sceneNote(x)).toBe("1 cue · waits for GO · loops");
+    const x = { id: "x", name: "Song", cues: [cue("S")] }, t = { ...w, scenes: [x] };
+    expect(cuesIn(t)).toBe(w.cues); expect(cuesIn({ ...t, playing: x.id })[0].name).toBe("S"); expect(cuesIn({ ...t, playing: "gone" })).toEqual([]);
   });
-  it("knows when the working cues aren't saved, and opening one makes them match", () => {
-    const x = saveScene(w, "Intro"); expect(isSaved(w)).toBe(false); expect(isSaved({ ...w, scenes: [x] })).toBe(true); expect(isSaved({ ...w, cues: [cue("New")], scenes: [x] })).toBe(false); expect(isSaved({ ...w, cues: [] })).toBe(true);
-    const o = { ...w, scenes: [x], ...openScene(x) }; expect(isSaved(o)).toBe(true); expect(o.playing).toBeUndefined(); expect(o.cues![0].id).not.toBe(x.cues[0].id);
-  });
+
 });
