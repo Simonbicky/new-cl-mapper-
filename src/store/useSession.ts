@@ -2,13 +2,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { lastSessionId, loadSession, saveSession } from "./db";
 import { loadInitial, makeSaver } from "./saver";
 import { History } from "./history";
-import { blankSession, isBlank, newSession, type ModeId, type Session } from "./session";
+import { blankSession, isBlank, newSession, type Cue, type ModeId, type Session } from "./session";
 
-/** Fill in fields added to the app since a show was saved. */
+/** Parts of the app that have gone (FX, the 3D scene, Railway Walk) open on the Map instead. */
+const liveMode = (m: string): ModeId => (m === "ghost" ? "ghost" : "frames");
+const tidyCue = (c: Cue): Cue => ({ ...c, mode: liveMode(c.mode), ...(c.steps ? { steps: c.steps.map(tidyCue) } : {}) });
+/** Fill in fields added to the app since a show was saved, and let go of parts that have been taken out. */
 export function withDefaults(s: Session): Session {
-  const mode = (s.mode as string) === "fx" ? "frames" : s.mode; // FX tab merged into Map
-  const d = newSession(mode);
-  return { ...d, ...s, mode, frames: { ...d.frames, ...s.frames }, ghost: { ...d.ghost, ...s.ghost, fig: { ...d.ghost.fig, ...s.ghost?.fig } }, scene: { ...d.scene, ...s.scene }, fx: { ...d.fx, ...s.fx }, railway: { ...d.railway, ...s.railway } };
+  const mode = liveMode(s.mode), d = newSession(mode), bg = s.frames?.bg;
+  return {
+    ...d, ...s, mode, ghost: { ...d.ghost, ...s.ghost, fig: { ...d.ghost.fig, ...s.ghost?.fig } }, fx: { ...d.fx, ...s.fx },
+    frames: { ...d.frames, ...s.frames, ...((bg?.kind as string) === "scene" ? { bg: { ...bg!, kind: "none" as const } } : {}) },
+    ...(s.cues ? { cues: s.cues.map(tidyCue) } : {}), ...(s.scenes ? { scenes: s.scenes.map((x) => ({ ...x, cues: x.cues.map(tidyCue) })) } : {}),
+  };
 }
 
 export function useSession(seed: (mode: ModeId) => Session, toast: (m: string) => void) {

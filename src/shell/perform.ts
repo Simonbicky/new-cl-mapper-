@@ -24,15 +24,8 @@ export function usePerform() {
 
   useEffect(() => {
     if (!on) return;
-    let last: { t: number; x: number; y: number } | null = null, timer = 0, full = !!document.fullscreenElement;
+    let timer = 0, full = !!document.fullscreenElement;
     const wake = () => { setAwake(true); clearTimeout(timer); timer = window.setTimeout(() => setAwake(false), 4000); };
-    const onTap = (e: PointerEvent) => {
-      wake();
-      if ((e.target as Element | null)?.closest?.("[data-touch]")) { last = null; return; } // touching the light mustn't end the show: Exit and Esc still do
-      const tap = { t: performance.now(), x: e.clientX, y: e.clientY };
-      if (isDoubleTap(last, tap)) exit();
-      last = tap;
-    };
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && exit();
     // in full screen the browser keeps the first Esc for itself, so leaving full screen also leaves Perform
     const onFull = () => { if (document.fullscreenElement) full = true; else if (full) exit(); };
@@ -42,13 +35,13 @@ export function usePerform() {
     wake();
     document.addEventListener("visibilitychange", onVis);
     document.addEventListener("fullscreenchange", onFull);
-    window.addEventListener("pointerdown", onTap, true); // capture: shapes stop propagation
+    window.addEventListener("pointerdown", wake, true); // capture: shapes stop propagation
     window.addEventListener("pointermove", wake);
     window.addEventListener("keydown", onKey);
     return () => {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVis); document.removeEventListener("fullscreenchange", onFull);
-      window.removeEventListener("pointerdown", onTap, true); window.removeEventListener("pointermove", wake); window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", wake, true); window.removeEventListener("pointermove", wake); window.removeEventListener("keydown", onKey);
     };
   }, [on, exit]);
 

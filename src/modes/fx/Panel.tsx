@@ -3,7 +3,9 @@ import { useSyncExternalStore } from "react";
 import { Btn, Group, NumberIn, Row, Seg, Slider, Toggle } from "../../shell/ui";
 import { uid, type Effect, type EffectId, type FxShape, type FxState } from "../../store/session";
 import type { ModeProps } from "../types";
-import { EFFECTS, LOOKS, livebandPreset, makeEffect } from "./effects";
+import { EFFECTS, LOOKS, livebandPreset, makeEffect, RETIRED } from "./effects";
+import { FavButton } from "./FxPicker";
+import { Pic } from "../../shell/Pic";
 import { micOn, onMic, startMic, stopMic } from "./audio";
 import { isAway } from "../../store/db";
 import { fontOf, FONTS } from "./fonts";
@@ -20,7 +22,7 @@ export function MicButton({ toast }: { toast: (m: string) => void }) {
       if (on) { stopMic(); return toast("Mic off"); }
       const ok = await startMic();
       toast(ok ? "Listening — effects set to “Reacts to sound” now follow the band" : "Mic blocked — allow it in Settings › Safari › Microphone");
-    }} aria-pressed={on} aria-label={on ? "Turn the mic off" : "Turn the mic on, so effects follow the band"}>{on ? "🎤 Turn off" : "🎤 Turn on"}</button>
+    }} aria-pressed={on} aria-label={on ? "Turn the mic off" : "Turn the mic on, so effects follow the band"}><Pic id="mic" size={18} /> {on ? "Mic on" : "Mic off"}</button>
   );
 }
 
@@ -39,17 +41,18 @@ export function EffectRow({ e, i, n, advanced, toast, onChange, onRemove, onMove
     <div className="fx-effect">
       <div className="fx-effect-head">
         <label className="swatch" style={{ background: e.color }} aria-label="Colour"><input type="color" value={e.color} onChange={(ev) => onChange({ color: ev.target.value })} /></label>
-        <select className="sel" value={e.id} onChange={(ev) => onChange({ id: ev.target.value as EffectId, text: ev.target.value === "text" ? e.text ?? "VERTIGO" : e.text })}>
+        <select className="sel" value={e.id} onChange={(ev) => onChange({ id: ev.target.value as EffectId, text: ev.target.value === "text" ? e.text ?? "Your text" : e.text })}>
           {[...new Set(EFFECTS.map((x) => x.group))].map((g) => (
-            <optgroup key={g} label={g}>{EFFECTS.filter((x) => x.group === g).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>
+            <optgroup key={g} label={g}>{EFFECTS.filter((x) => x.group === g && (!RETIRED.has(x.id) || x.id === e.id)).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>
           ))}
         </select>
         {advanced && <><button className="icon-btn" disabled={i === 0} onClick={() => onMove(-1)} aria-label="Move up">↑</button><button className="icon-btn" disabled={i === n - 1} onClick={() => onMove(1)} aria-label="Move down">↓</button></>}
+        {e.id !== "media" && <FavButton id={e.id} />}
         <button className="icon-btn" onClick={onRemove} aria-label="Remove effect">✕</button>
       </div>
       {e.id === "media" && <MediaPicker value={e.mediaId} onPick={(id) => onChange({ mediaId: id })} toast={toast} />}
       {e.id === "text" && <Row label="Text"><input className="name-in" value={e.text ?? ""} onChange={(ev) => onChange({ text: ev.target.value })} /></Row>}
-      {e.id === "text" && <div className="chip-grid tiny" role="group" aria-label="Add from the Band page">{[["{names}", "＋ Their names"], ["{date}", "＋ The date"], ["{countdown}", "＋ Break clock"]].map(([w, l]) => <button key={w} className="chip" onClick={() => onChange({ text: !e.text?.trim() || e.text === "VERTIGO" ? w : `${e.text.trimEnd()} ${w}` })}>{l}</button>)}</div>}
+      {e.id === "text" && <div className="chip-grid tiny" role="group" aria-label="Add from the Band page">{[["{names}", "＋ Their names"], ["{date}", "＋ The date"], ["{countdown}", "＋ Break clock"]].map(([w, l]) => <button key={w} className="chip" onClick={() => onChange({ text: !e.text?.trim() || e.text === "Your text" ? w : `${e.text.trimEnd()} ${w}` })}>{l}</button>)}</div>}
       {e.id === "dance" && <DanceCamera />}
       {e.id === "burst" && <p className="note">Turn the mic on to hear the kick drum. Set where the drummer is in the menu, under <b>Band</b>.</p>}
       {e.id === "text" && <>

@@ -24,7 +24,7 @@ export function LineUpGroup({ f, set, closeSheet }: { f: FramesState; set: (p: P
   return (
     <Group title="Line up shapes" tip="Lines several shapes up with each other. It works on every shape unless you pick some. Locked shapes stay put, and the others line up with them.">
       <div className="pick-row">
-        {f.surfaces.map((s) => <button key={s.id} className={`pick ${on.includes(s) ? "on" : ""}`} aria-pressed={on.includes(s)} onClick={() => toggle(s.id)}>{s.locked ? "🔒 " : ""}{s.name}</button>)}
+        {f.surfaces.map((s) => <button key={s.id} className={`pick ${on.includes(s) ? "on" : ""}`} aria-pressed={on.includes(s)} onClick={() => toggle(s.id)}>{s.name}{s.locked ? " (locked)" : ""}</button>)}
       </div>
       <div className="btns">
         <Btn onClick={() => { set({ picking: true, pick: [], sel: undefined, selCell: undefined, selMask: undefined }); closeSheet?.(); }}>Pick on the stage</Btn>

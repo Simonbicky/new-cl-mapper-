@@ -1,9 +1,9 @@
 import { makeEffect } from "../fx/effects";
 import { uid, type Effect, type FramesState, type Quad, type Surface, type SurfaceKind } from "../../store/session";
 import { applyLayout, LAYOUTS } from "./layouts";
-import { setCorners } from "./warp";
+import { mapSurface, setCorners } from "./warp";
 import { shapeLabel } from "./shapes";
-import { isTri, keepRound, third } from "./solids";
+import { addSolid, isTri, keepRound, third } from "./solids";
 
 export const rect = (x: number, y: number, w: number, h: number): Quad => [
   { x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h },
@@ -15,20 +15,29 @@ export function makeSurface(kind: SurfaceKind, corners: Quad, name: string): Sur
 
 export const blank = (): FramesState => ({ surfaces: [], test: false, blackout: false });
 
-/** Three 6×4 portrait frames side by side. */
-export function threeFrames(): FramesState {
-  const w = 0.24, h = 0.42, gap = 0.06, x0 = (1 - (3 * w + 2 * gap)) / 2;
-  return {
-    ...blank(),
-    surfaces: [0, 1, 2].map((i) => makeSurface("frame", rect(x0 + i * (w + gap), 0.22, w, h), `Frame ${i + 1}`)),
-  };
+/** Three 6×4 portrait frames side by side, each already showing something. aspect: the picture's width ÷ height. */
+export function threeFrames(aspect = 16 / 9): FramesState {
+  const h = Math.min(0.56, (0.8 * aspect) / 2.3), w = (h * 2) / 3 / aspect, gap = w * 0.22, x0 = (1 - (3 * w + 2 * gap)) / 2, show = [makeEffect("aurora", "#46e08a"), makeEffect("starfield", "#ffffff"), makeEffect("water", "#3ec8ff")];
+  return { ...blank(), surfaces: [0, 1, 2].map((i) => ({ ...makeSurface("frame", rect(x0 + i * (w + gap), (1 - h) / 2, w, h), `Frame ${i + 1}`), ...fxOn([show[i]]) })) };
+}
+/** A bass drum with a drum either side, for lining up on a real kit. */
+export function drumKit(aspect = 16 / 9): FramesState {
+  const h = 0.44, w = h / aspect, bass = { ...makeSurface("circle", rect(0.5 - w / 2, 0.44, w, h), "Bass drum"), ...fxOn([makeEffect("burst", "#4aa8ff"), makeEffect("trace", "#ffffff")]) };
+  let f: FramesState = { ...blank(), surfaces: [bass] };
+  for (const side of [-1, 1]) {
+    const was = f.surfaces.length; f = addSolid(f, "cylinder", aspect); const made = f.surfaces.slice(was), pts = made.flatMap((s) => s.corners), mx = (Math.min(...pts.map((p) => p.x)) + Math.max(...pts.map((p) => p.x))) / 2, my = (Math.min(...pts.map((p) => p.y)) + Math.max(...pts.map((p) => p.y))) / 2;
+    const to = { x: 0.5 + side * w * 1.1, y: 0.66 }, k = 0.62, name = side < 0 ? "Left drum" : "Right drum";
+    f = { ...f, surfaces: [...f.surfaces.slice(0, was), ...made.map((s) => ({ ...mapSurface(s, (p) => ({ x: to.x + (p.x - mx) * k, y: to.y + (p.y - my) * k })), name: `${name} ${s.round === "lid" ? "top" : "side"}` }))] };
+  }
+  return f;
 }
 
 /** Adds a shape, optionally already split into windows. */
-export function addSurface(s: FramesState, kind: SurfaceKind, layout?: string): FramesState {
+/** aspect: the picture's width ÷ height, so a new circle is round on the wall and not an oval. */
+export function addSurface(s: FramesState, kind: SurfaceKind, layout?: string, aspect?: number): FramesState {
   const n = s.surfaces.length;
   const off = (n % 5) * 0.03;
-  const corners = layout ? rect(0.25 + off, 0.25 + off, 0.46, 0.4) : kind === "frame" ? rect(0.36 + off, 0.25 + off, 0.24, 0.36) : rect(0.33 + off, 0.3 + off, 0.3, 0.3);
+  const corners = layout ? rect(0.25 + off, 0.25 + off, 0.46, 0.4) : kind === "frame" ? rect(0.36 + off, 0.25 + off, 0.24, 0.36) : aspect && kind !== "rect" ? rect(0.5 - 0.21 / aspect + off, 0.29 + off, 0.42 / aspect, 0.42) : rect(0.33 + off, 0.3 + off, 0.3, 0.3);
   let surf = makeSurface(kind, corners, `${layout ? LAYOUTS.find((l) => l.id === layout)?.label ?? "Frame" : shapeLabel(kind)} ${n + 1}`);
   if (layout) surf = applyLayout(surf, layout);
   return { ...s, surfaces: [...s.surfaces, surf] };

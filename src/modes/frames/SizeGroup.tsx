@@ -1,7 +1,9 @@
+import { Pic } from "../../shell/Pic";
 import { useState } from "react";
 import { Btn, Group, NumberIn, Row, Seg } from "../../shell/ui";
 import type { Surface } from "../../store/session";
 import { FRAME_SIZES, fromCm, realFrames, resizeReal, toCm, type Arrange, type Unit } from "./sizing";
+import { pictureSize } from "../../live/projector";
 import { currentWall, loadWall, saveWall, wallFromLines, type Wall } from "./wall";
 
 const loadUnit = (): Unit => (localStorage.getItem("tf-unit") === "cm" ? "cm" : "in");
@@ -44,7 +46,7 @@ export function RealSizeGroup({ surfaces, onAdd, onMeasure, toast }: { surfaces:
   const [gap, setGap] = useState(z.unit === "in" ? 5.08 : 5); // 2 in or 5 cm
   return (
     <details className="more">
-      <summary>📐 Real frame size: {words(z.size.w, z.size.h, z.unit)}</summary>
+      <summary><Pic id="ruler" /> Real frame size: {words(z.size.w, z.size.h, z.unit)}</summary>
       <SizePicker {...z} />
       <div className="one-line"><Row label="Layout" tip="Single: one frame. Across: side by side. Stacked: one above the other. Each is its own shape, so you can warp them one by one."><Seg value={arrange} onChange={setArrange} options={[{ id: "single", label: "Single" }, { id: "across", label: "Across" }, { id: "stacked", label: "Stacked" }]} /></Row></div>
       {arrange !== "single" && <>
@@ -53,16 +55,16 @@ export function RealSizeGroup({ surfaces, onAdd, onMeasure, toast }: { surfaces:
       </>}
       {!wall && <p className="warn">{loadWall() ? "The screen has been turned or resized since you measured, so measure again." : "The app doesn't know how big your projection is yet. Measure it once and frames come out at their real size."}</p>}
       <div className="btns">
-        {!wall && <Btn kind="primary" onClick={onMeasure}>📏 Measure my projection</Btn>}
+        {!wall && <Btn kind="primary" onClick={onMeasure}>Measure my projection</Btn>}
         <Btn kind={wall ? "primary" : undefined} onClick={() => {
-          const list = realFrames({ ...z.size, arrange, count: +count, gap }, window.innerWidth, window.innerHeight, surfaces, wall);
+          const list = realFrames({ ...z.size, arrange, count: +count, gap }, pictureSize().W, pictureSize().H, surfaces, wall);
           if (list.some((s) => s.corners[0].x < 0 || s.corners[0].y < 0 || s.corners[2].x > 1 || s.corners[2].y > 1)) toast("That's bigger than your projected picture. Move the projector back, then measure again.");
           onAdd(list);
         }}>＋ Add {arrange === "single" ? "this frame" : `${count} ${arrange}`}{wall ? "" : " without measuring"}</Btn>
       </div>
       {wall ? <>
         <p className="note">Real size: your whole picture is {words(wall.across, wall.down, z.unit)} on the wall. Moved the projector or changed its zoom? Measure again.</p>
-        <div className="btns"><Btn onClick={onMeasure}>📏 Measure again</Btn></div>
+        <div className="btns"><Btn onClick={onMeasure}>Measure again</Btn></div>
       </> : <p className="note">Without measuring, the shape is right but the size isn't: drag the corners to fit.</p>}
     </details>
   );
@@ -73,10 +75,10 @@ export function FitToSize({ s, onChange }: { s: Surface; onChange: (s: Surface) 
   const z = useSize(s.real?.w, s.real?.h);
   return (
     <details className="more" key={s.id}>
-      <summary>📐 Real size{s.real ? `: ${words(s.real.w, s.real.h, z.unit)}` : ""}</summary>
+      <summary><Pic id="ruler" /> Real size{s.real ? `: ${words(s.real.w, s.real.h, z.unit)}` : ""}</summary>
       <SizePicker {...z} />
       <div className="btns">
-        <Btn kind="primary" disabled={s.locked} onClick={() => onChange(resizeReal(s, z.size.w, z.size.h, window.innerWidth, window.innerHeight, currentWall()))}>Set to {words(z.size.w, z.size.h, z.unit)}</Btn>
+        <Btn kind="primary" disabled={s.locked} onClick={() => onChange(resizeReal(s, z.size.w, z.size.h, pictureSize().W, pictureSize().H, currentWall()))}>Set to {words(z.size.w, z.size.h, z.unit)}</Btn>
       </div>
       <p className="note">Set squares the shape up at that size, so do it before you warp the corners.</p>
     </details>
@@ -88,7 +90,7 @@ export function MeasureGroup({ surfaces, onSave, onCancel }: { surfaces: Surface
   const [unit, setUnit] = useState<Unit>(loadUnit);
   const [a, setA] = useState(""), [b, setB] = useState("");
   const A = toCm(parseFloat(a.replace(",", ".")), unit), B = toCm(parseFloat(b.replace(",", ".")), unit), ok = A > 0 && B > 0;
-  const wall = ok ? wallFromLines(A, B, window.innerWidth, window.innerHeight) : null;
+  const wall = ok ? wallFromLines(A, B, pictureSize().W, pictureSize().H) : null;
   const odd = wall && Math.abs(wall.across / wall.down / wall.aspect - 1) > 0.15;
   const n = surfaces.filter((s) => s.real && !s.locked).length;
   const save = (resize: boolean) => { if (wall) { saveWall(wall); onSave(wall, resize); } };

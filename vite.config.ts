@@ -11,7 +11,7 @@ function offline(): Plugin {
     name: "offline", apply: "build",
     configResolved(c) { out = resolve(c.root, c.build.outDir); },
     closeBundle() {
-      const all = (readdirSync(out, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => relative(out, join(f.parentPath, f.name)).replaceAll("\\", "/")).filter((f) => f !== "sw.js" && !f.endsWith(".map")).sort();
+      const all = (readdirSync(out, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => relative(out, join(f.parentPath, f.name)).replaceAll("\\", "/")).filter((f) => f !== "sw.js" && !f.endsWith(".map") && !/^models\/(people|tap_to_cut)\./.test(f)).sort();
       const print = (b: Buffer | string) => createHash("sha256").update(b).digest("hex").slice(0, 12);
       const files = all.map((f) => [f.split("/").map(encodeURIComponent).join("/"), print(readFileSync(join(out, f)))]);
       const src = readFileSync(resolve("src/offline/sw.js"), "utf8");

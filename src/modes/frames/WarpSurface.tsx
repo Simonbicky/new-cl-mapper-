@@ -45,7 +45,7 @@ function moving(s: Surface): boolean {
   });
 }
 
-export function WarpSurface({ s, W, H, test, bpm, editing, calm }: { calm?: Sensory; s: Surface; W: number; H: number; test: boolean; bpm: number; editing: boolean }) {
+export function WarpSurface({ s, W, H, test, bpm, editing, calm, light }: { /** Adds to what's behind it, the way a projector does, so its black parts show the cloth. */ light?: boolean; calm?: Sensory; s: Surface; W: number; H: number; test: boolean; bpm: number; editing: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const props = useRef({ s, W, H, test, bpm, editing });
   props.current = { s, W, H, test, bpm, editing };
@@ -92,5 +92,5 @@ export function WarpSurface({ s, W, H, test, bpm, editing, calm }: { calm?: Sens
     loop();
     return () => cancelAnimationFrame(raf);
   }, []);
-  return <canvas ref={ref} className="warp" style={{ opacity: s.opacity, mixBlendMode: s.blend, filter: lookFilter(s.brightness, calm), transition: calm?.on ? "filter 0.8s ease" : undefined }} />;
+  return <canvas ref={ref} className="warp" style={{ opacity: s.opacity, mixBlendMode: light ? "screen" : s.blend, filter: lookFilter(s, calm), transition: calm?.on ? "filter 0.8s ease" : undefined }} />;
 }

@@ -2,6 +2,7 @@
 // The build (vite.config.ts) fills in FILES: [address, fingerprint] for everything the app is made of.
 const FILES = /*FILES*/[];
 const NAME = "tf-app-" + /*VERSION*/"dev", EXTRAS = "tf-extras";
+const BIG = /\/models\/(people|tap_to_cut)\.tflite$/; // kept after their first use, not up front
 const EXTRA_HOST = "https://cdn.jsdelivr.net/npm/@mediapipe/";
 const full = (p) => new URL(p, self.registration.scope).href;
 const key = (p, print) => full(p) + "?print=" + print;
@@ -61,7 +62,7 @@ async function page(req) {
 self.addEventListener("fetch", (e) => {
   const req = e.request, url = req.url.split("#")[0].split("?")[0];
   if (req.method !== "GET") return;
-  if (url.startsWith(EXTRA_HOST)) {
+  if (url.startsWith(EXTRA_HOST) || (url.startsWith(self.registration.scope) && BIG.test(url))) {
     e.respondWith((async () => { const c = await caches.open(EXTRAS), had = await c.match(url); if (had) return had; const r = await fetch(req); if (r.ok) c.put(url, r.clone()); return r; })());
     return;
   }

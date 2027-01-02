@@ -1,9 +1,8 @@
-import { mode as sceneMode } from "../scene";
-import { loadSavedScenes, resolveBgScene } from "./background";
 import { selToolsPos } from "./selTools";
 import { scaleSurface } from "./sizing";
+import { middleOf, nearAngle, turnShape } from "./turn";
 import { LINE_A, LINE_B } from "./wall";
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import type { FramesState, Mask, Pt, Quad, Surface } from "../../store/session";
 import type { ModeProps } from "../types";
 import { apply, homography } from "./homography";
@@ -13,7 +12,8 @@ import { insideShape, outerPolys, svgD } from "./shapes";
 import { snapMove, snapPoint, type Guides } from "./snapping";
 import { contentsOf, showsLive, WarpSurface } from "./WarpSurface";
 import { live, LIVE_ID, onLive, startLive } from "../../media/live";
-import { isPhone } from "../../media/webcam";
+import { isPhone, onWebcam, webcam } from "../../media/webcam";
+import { FrontLayer } from "./FrontLayer";
 import { isAway } from "../../store/db";
 import { mediaTrouble, onTrouble } from "../fx/paint";
 import { meshCorners } from "./mesh";
@@ -21,7 +21,10 @@ import { mapSurface, surfaceMap, surfaceOutline } from "./warp";
 import { copyOf, drawnSurface, keepBox } from "./model";
 import { isTri, seenEdge } from "./solids";
 import { liftFor } from "../../shell/snap";
+import { createPortal } from "react-dom";
 import { Mark } from "../../shell/Brand";
+import { Pic } from "../../shell/Pic";
+import { Starts } from "./Starts";
 import { Loupe } from "./Loupe";
 import { setBand } from "../../live/band";
 import { isSlow, setSensory } from "../../live/sensory";
@@ -31,6 +34,8 @@ import { CameraBackdrop } from "../../media/CameraBackdrop";
 import { MediaView } from "../../media/MediaPicker";
 
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
+/** An angle as −180 to 180. */
+const half = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
 const clamp01 = (v: number) => Math.min(1.2, Math.max(-0.2, v)); // a little past the edge is allowed for overscan
 
 function useStageSize(ref: React.RefObject<HTMLDivElement | null>) {
@@ -72,8 +77,8 @@ function EditLabels({ s, W, H }: { s: Surface; W: number; H: number }) {
   })}</>;
 }
 
-function SurfaceView({ s, calm, W, H, test, editing, selected, picked, selCell, bpm, onDown }: {
-  s: Surface; calm?: Sensory; W: number; H: number; test: boolean; editing: boolean; selected: boolean; picked: boolean; selCell?: string; bpm: number; onDown: (e: React.PointerEvent) => void;
+function SurfaceView({ s, light, calm, W, H, test, editing, selected, picked, selCell, bpm, onDown }: {
+  s: Surface; light: boolean; calm?: Sensory; W: number; H: number; test: boolean; editing: boolean; selected: boolean; picked: boolean; selCell?: string; bpm: number; onDown: (e: React.PointerEvent) => void;
 }) {
   const at = surfaceMap(s), px = (p: Pt) => { const q = at(p.x, p.y); return { x: q.x * W, y: q.y * H }; };
   const cell = selected ? s.cells?.find((c) => c.id === selCell) : undefined;
@@ -81,7 +86,7 @@ function SurfaceView({ s, calm, W, H, test, editing, selected, picked, selCell, 
   const area = () => svgD(outerPolys(s).map((r) => r.flatMap((p, i) => { const n = r[(i + 1) % r.length]; return Array.from({ length: s.mesh ? 12 : 1 }, (_, k) => ({ x: p.x + ((n.x - p.x) * k) / 12, y: p.y + ((n.y - p.y) * k) / 12 })); })), px);
   return (
     <>
-      <WarpSurface s={s} W={W} H={H} test={test} bpm={bpm} editing={editing} calm={calm} />
+      <WarpSurface s={s} light={light} W={W} H={H} test={test} bpm={bpm} editing={editing} calm={calm} />
       {editing && (
         <svg className="surface-hit" width={W} height={H}>
           <path data-shape={s.id} d={area()} fillRule="evenodd" className={picked ? "picked" : ""} onPointerDown={onDown} onClick={() => { if (!isAway() && showsLive(s) && live.status !== "on") startLive(); }} />
@@ -96,22 +101,16 @@ function SurfaceView({ s, calm, W, H, test, editing, selected, picked, selCell, 
 type Drag =
   /** The ⤢ button: up or right is bigger, down or left smaller. */
   | { kind: "scale"; start: Pt; orig: Surface }
-  | { kind: "pinch"; gap: number; mid: Pt; orig: Surface }
+  /** Zoomed in, and dragging the picture about. */
+  | { kind: "pan"; x: number; y: number }
+  | { kind: "pinch"; gap: number; mid: Pt; angle: number; twist: number; orig: Surface; list: Surface[] }
+  /** The round arrow: turns with the finger, as if on a dial round the shape. */
+  | { kind: "turn"; angle: number; by: number; about: Pt; orig: Surface; list: Surface[] }
   | { kind: "surface"; id: string; corner: number | null; start: Pt; orig: Quad }
   | { kind: "mask-move"; id: string; start: Pt; orig: Mask }
   | { kind: "mask-size"; id: string; orig: Mask }
   | { kind: "mask-pt"; id: string; i: number; orig: Mask }
   | { kind: "mesh-pt"; id: string; i: number; start: Pt; orig: Pt };
-
-const VIEW_N = { audience: 1, front: 2, top: 3, side: 4 } as const;
-/** The Scene tab's 3D renderer, drawn behind the shapes with a fixed camera and no touch. */
-function SceneBackdrop({ props }: { props: ModeProps }) {
-  const bg = props.session.frames.bg!;
-  const view = bg.view ?? "audience";
-  const scene = { ...resolveBgScene(bg.scene ?? "mine", props.session, loadSavedScenes()), sel: undefined, add: undefined, cam: { view, n: VIEW_N[view] } };
-  const noop = () => {};
-  return <div className="map-bg">{<sceneMode.Stage {...props} session={{ ...props.session, scene }} update={noop} perform backdrop setFocusRight={noop} />}</div>;
-}
 
 export function FramesStage(props: ModeProps) {
   const { session, update, perform, setFocusRight } = props;
@@ -128,10 +127,16 @@ export function FramesStage(props: ModeProps) {
   const dropped = useRef<string | undefined>(undefined);
   /** Size while resizing, as a share of where it started. */
   const [pct, setPct] = useState<number | null>(null);
+  /** How far it's turned, while turning. */
+  const [angle, setAngle] = useState<number | null>(null);
+  const dial = (p: Pt, c: Pt) => (Math.atan2((p.y - c.y) * H, (p.x - c.x) * W) * 180) / Math.PI;
   const [guides, setGuides] = useState<Guides | null>(null);
   setBand(session.band, f.surfaces, W && H ? W / H : undefined, session.fx.bpm); setSensory(session.sensory); // before the shapes paint
-  const snapOn = session.snap !== false;
   const editing = !perform;
+  const cam = useSyncExternalStore(onWebcam, webcam);
+  /** Previewing on a picture of the place: the projection lights it up, as it would a real cloth, instead of covering it. */
+  const onPhoto = !!f.bg?.front && f.bg.kind !== "none" && (editing || !!f.bg.inPerform);
+  const snapOn = session.snap !== false;
   const sel = editing ? f.surfaces.find((s) => s.id === f.sel) : undefined;
   const selMask = sel?.masks?.find((m) => m.id === f.selMask);
   const drafting = editing && !!sel && !!f.maskDraft;
@@ -188,7 +193,7 @@ export function FramesStage(props: ModeProps) {
     props.setBusy?.(true);
   };
 
-  const pinchNow = () => { const [a, b] = [...fingers.current.values()]; return { gap: Math.max(20, dist(a, b)), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }; };
+  const pinchNow = () => { const [a, b] = [...fingers.current.values()]; return { gap: Math.max(20, dist(a, b)), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, angle: (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI }; };
   const canPinch = editing && !selMask && !drafting && !f.picking && !f.shapeDraft && !f.blackout && !f.ruler;
   // runs before the shapes see the touch, so a second finger pinches instead of picking something else up
   const fingerDown = (e: React.PointerEvent) => {
@@ -200,7 +205,7 @@ export function FramesStage(props: ModeProps) {
     const on = sel ?? f.surfaces.find((s) => s.id === dropped.current);
     if (fingers.current.size > 2 || !canPinch || !on || on.locked) return;
     fingers.current.forEach((_, id) => { try { ref.current!.setPointerCapture(id); } catch { /* already lifted */ } });
-    drag.current = { kind: "pinch", ...pinchNow(), orig: on };
+    drag.current = { kind: "pinch", ...pinchNow(), twist: 0, orig: on, list: f.surfaces };
     setGuides(null); setZoom(null); setPct(1); props.setBusy?.(true);
   };
   const resize = (orig: Surface, k: number, by?: Pt) => {
@@ -213,11 +218,21 @@ export function FramesStage(props: ModeProps) {
     if (fingers.current.has(e.pointerId)) fingers.current.set(e.pointerId, toPx(e));
     const d = drag.current;
     if (!d) return;
+    if (d.kind === "pan") { const dx = e.clientX - d.x, dy = e.clientY - d.y; drag.current = { kind: "pan", x: e.clientX, y: e.clientY }; return props.onPan?.(dx, dy); }
     if (d.kind === "scale") { const p = toPx(e); return resize(d.orig, Math.exp((p.x - d.start.x - (p.y - d.start.y)) / 180)); }
     if (d.kind === "pinch") {
       if (fingers.current.size < 2) return;
-      const n = pinchNow();
-      return resize(d.orig, n.gap / d.gap, { x: (n.mid.x - d.mid.x) / W, y: (n.mid.y - d.mid.y) / H });
+      const n = pinchNow(), twist = half(n.angle - d.angle), k = { x: (n.mid.x - d.mid.x) / W, y: (n.mid.y - d.mid.y) / H };
+      if (!d.twist && Math.abs(twist) < 12) return resize(d.orig, n.gap / d.gap, k); // a pinch is never quite straight, so a little twist doesn't count
+      if (!d.twist) d.twist = twist > 0 ? 12 : -12;
+      const by = nearAngle(d.orig.turn ?? 0, twist - d.twist, snapOn), sized = d.orig.box ? d.orig : scaleSurface(d.orig, n.gap / d.gap, k), list = d.list.map((x) => (x.id === sized.id ? sized : x));
+      setPct(null); setAngle((d.orig.turn ?? 0) + by);
+      return set({ sel: d.orig.id, selCorner: undefined, surfaces: turnShape(list, sized, by, W / H) });
+    }
+    if (d.kind === "turn") {
+      const p = toFrac(e), now = dial(p, d.about); d.by += half(now - d.angle); d.angle = now;
+      const by = nearAngle(d.orig.turn ?? 0, d.by, snapOn); setAngle((d.orig.turn ?? 0) + by);
+      return set({ selCorner: undefined, surfaces: turnShape(d.list, d.orig, by, W / H, d.about) });
     }
     if (d.kind === "surface") {
       const s = f.surfaces.find((x) => x.id === d.id);
@@ -262,7 +277,7 @@ export function FramesStage(props: ModeProps) {
       patchMask({ ...m, x: m.x + m.w / 2 - w / 2, y: m.y + m.h / 2 - h / 2, w, h });
     }
   };
-  const end = (e: React.PointerEvent) => { fingers.current.delete(e.pointerId); drag.current = null; dropped.current = undefined; setPct(null); setGuides(null); setZoom(null); props.setBusy?.(false); };
+  const end = (e: React.PointerEvent) => { fingers.current.delete(e.pointerId); drag.current = null; dropped.current = undefined; setPct(null); setAngle(null); setGuides(null); setZoom(null); props.setBusy?.(false); };
 
   const stageDown = (e: React.PointerEvent) => {
     if (!editing || f.picking) return;
@@ -284,6 +299,7 @@ export function FramesStage(props: ModeProps) {
       }
       return set({ maskDraft: [...d, u] });
     }
+    if (props.onPan) { ref.current!.setPointerCapture(e.pointerId); drag.current = { kind: "pan", x: e.clientX, y: e.clientY }; }
     if (f.selMask) return set({ selMask: undefined });
     dropped.current = f.sel;
     if (f.sel) set({ sel: undefined, selCorner: undefined, selCell: undefined });
@@ -295,11 +311,12 @@ export function FramesStage(props: ModeProps) {
   return (
     <div ref={ref} className="stage frames-stage" style={lift ? { transform: `translateY(${-lift}px)`, "--lift": `${lift}px` } as React.CSSProperties : undefined} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onPointerDownCapture={fingerDown} onPointerDown={stageDown}>
       {f.bg && f.bg.kind !== "none" && (editing || f.bg.inPerform) && (
-        f.bg.kind === "camera" ? <CameraBackdrop fit={f.bg.fit ?? "fill"} /> : f.bg.kind === "photo" ? f.bg.photoId && <div className="map-bg"><MediaView id={f.bg.photoId} fit={f.bg.fit ?? "fill"} /></div> : <SceneBackdrop props={props} />
+        f.bg.kind === "camera" ? <CameraBackdrop fit={f.bg.fit ?? "fill"} dim={onPhoto ? f.bg.dim : undefined} /> : f.bg.photoId && <div className="map-bg" style={onPhoto && f.bg.dim ? { filter: `brightness(${1 - f.bg.dim * 0.85})` } : undefined}><MediaView id={f.bg.photoId} fit={f.bg.fit ?? "fill"} /></div>
       )}
-      {f.surfaces.map((s) => (
-        <SurfaceView key={s.id} s={s} calm={session.sensory} W={W} H={H} test={f.test} editing={editing} selected={s.id === sel?.id} picked={!!f.picking && !!f.pick?.includes(s.id)} selCell={f.selCell} bpm={session.fx.bpm} onDown={(e) => begin(e, s, null)} />
+      {f.surfaces.filter((s) => !s.hidden).map((s) => (
+        <SurfaceView key={s.id} s={s} light={onPhoto} calm={session.sensory} W={W} H={H} test={f.test} editing={editing} selected={s.id === sel?.id} picked={!!f.picking && !!f.pick?.includes(s.id)} selCell={f.selCell} bpm={session.fx.bpm} onDown={(e) => begin(e, s, null)} />
       ))}
+      {f.bg?.front && f.bg.kind !== "none" && (editing || f.bg.inPerform) && !isAway() && <FrontLayer bg={f.bg} W={W} H={H} mirror={f.bg.kind === "camera" && cam.mirror} tapping={editing && !!f.fronting} toast={props.toast} onTap={(p) => set({ bg: { ...f.bg!, taps: [...(f.bg!.taps ?? []), p] } })} />}
       {!editing && (session.sensory?.on || f.surfaces.some((x) => contentsOf(x).some((c) => c.effects?.some((e) => isSlow(e.id))))) && <TouchLayer />}
       {f.blackout && <div className="blackout" />}
       {guides && editing && (
@@ -374,26 +391,33 @@ export function FramesStage(props: ModeProps) {
           {f.shapeDraft.map((p, i) => <circle key={i} cx={p.x * W} cy={p.y * H} r={i === 0 ? 11 : 6} className={i === 0 ? "dot first" : "dot"} />)}
         </svg>
       )}
-      {sel && !f.picking && !f.blackout && !drafting && !f.shapeDraft && f.selCorner === undefined && (() => {
-        const p = selToolsPos(seenEdge(sel, surfaceOutline(sel)), W, H);
-        return (
-          <div className="sel-tools" style={{ left: p.x, top: p.y }} onPointerDown={(e) => e.stopPropagation()}>
+      {sel && !f.picking && !f.blackout && !drafting && !f.shapeDraft && f.selCorner === undefined && props.toolsAt !== null && (() => {
+        const out = props.toolsAt, p = out ?? selToolsPos(seenEdge(sel, surfaceOutline(sel)), W, H, props.topClear);
+        const tools = (
+          <div className={`sel-tools ${out ? "apart" : ""}`} style={{ left: p.x, top: p.y }} onPointerDown={(e) => e.stopPropagation()}>
             {!sel.locked && <button aria-label="Resize the whole shape: drag up for bigger, down for smaller" onPointerDown={(e) => {
               e.stopPropagation(); ref.current!.setPointerCapture(e.pointerId);
               drag.current = { kind: "scale", start: toPx(e), orig: sel }; setPct(1); props.setBusy?.(true);
-            }} onKeyDown={(e) => { const k = e.key === "ArrowUp" ? 1.05 : e.key === "ArrowDown" ? 1 / 1.05 : 0; if (k) { e.preventDefault(); set({ surfaces: f.surfaces.map((x) => (x.id === sel.id ? scaleSurface(x, k) : x)) }); } }}>⤢</button>}
-            <button aria-label="Duplicate shape" onClick={() => { const { made, sel: d } = copyOf(f.surfaces, sel); set({ surfaces: [...f.surfaces, ...made], sel: d.id, selCorner: undefined, selCell: d.cells?.[0]?.id, selMask: undefined }); }}>⧉</button>
-            <button aria-label={sel.googly ? "Take the googly eyes off" : "Add googly eyes"} title="Googly eyes" aria-pressed={!!sel.googly} className={sel.googly ? "on" : ""} onClick={() => set({ surfaces: f.surfaces.map((s) => (s.id === sel.id ? { ...s, googly: !s.googly || undefined } : s)) })}>👀</button>
-            <button aria-label="Delete shape" className="danger" onClick={() => set({ surfaces: f.surfaces.filter((s) => s.id !== sel.id && !(sel.box && s.box === sel.box)), sel: undefined, selCorner: undefined, selCell: undefined, selMask: undefined })}>🗑</button>
+            }} onKeyDown={(e) => { const k = e.key === "ArrowUp" ? 1.05 : e.key === "ArrowDown" ? 1 / 1.05 : 0; if (k) { e.preventDefault(); set({ surfaces: f.surfaces.map((x) => (x.id === sel.id ? scaleSurface(x, k) : x)) }); } }}><Pic id="resize" /></button>}
+            {!sel.locked && <button aria-label="Turn the shape: drag round it" onPointerDown={(e) => {
+              e.stopPropagation(); ref.current!.setPointerCapture(e.pointerId); const about = middleOf(sel.box ? f.surfaces.filter((x) => x.box === sel.box) : [sel]);
+              drag.current = { kind: "turn", angle: dial(toFrac(e), about), by: 0, about, orig: sel, list: f.surfaces }; setAngle(sel.turn ?? 0); props.setBusy?.(true);
+            }} onKeyDown={(e) => { const k = e.key === "ArrowRight" ? 5 : e.key === "ArrowLeft" ? -5 : 0; if (k) { e.preventDefault(); e.stopPropagation(); set({ surfaces: turnShape(f.surfaces, sel, k, W / H) }); } }}><Pic id="turn" /></button>}
+            <button aria-label="Duplicate shape" onClick={() => { const { made, sel: d } = copyOf(f.surfaces, sel); set({ surfaces: [...f.surfaces, ...made], sel: d.id, selCorner: undefined, selCell: d.cells?.[0]?.id, selMask: undefined }); }}><Pic id="copy" /></button>
+            <button aria-label={sel.googly ? "Take the googly eyes off" : "Add googly eyes"} title="Googly eyes" aria-pressed={!!sel.googly} className={sel.googly ? "on" : ""} onClick={() => set({ surfaces: f.surfaces.map((s) => (s.id === sel.id ? { ...s, googly: !s.googly || undefined } : s)) })}><Pic id="eyes" size={22} /></button>
+            <button aria-label="Delete shape" className="danger" onClick={() => set({ surfaces: f.surfaces.filter((s) => s.id !== sel.id && !(sel.box && s.box === sel.box)), sel: undefined, selCorner: undefined, selCell: undefined, selMask: undefined })}><Pic id="bin" /></button>
           </div>
         );
+        return out ? createPortal(tools, document.body) : tools; // off the picture, so it is never in the way of a small one
       })()}
       {zoom && sel && (() => {
         const at = zoom.kind === "corner" ? sel.corners[zoom.i] : sel.mesh?.pts[zoom.i];
         return at && <Loupe at={at} outlines={f.surfaces.map(surfaceOutline)} W={W} H={H} />;
       })()}
       {pct !== null && <div className="view-tag">Size {Math.round(pct * 100)}%</div>}
+      {angle !== null && <div className="view-tag">Turned {Math.round(half(angle))}°</div>}
       {f.picking && editing && <button className="view-tag tap" onPointerDown={(e) => e.stopPropagation()} onClick={() => { set({ picking: undefined }); props.openSheet(); }}>Tap the shapes to line up · <b>Done ({f.pick?.length ?? 0})</b></button>}
+      {f.fronting && editing && <button className="view-tag tap" onPointerDown={(e) => e.stopPropagation()} onClick={() => { set({ fronting: undefined }); props.openTool?.("backdrop"); }}>Tap a drum, a stand or an amp to bring it forward · <b>Done</b></button>}
       {f.shapeDraft && editing && <div className="view-tag">Tap each corner of your shape · tap the first dot to finish</div>}
       {drafting && <div className="view-tag">Tap round the area to mask · tap the first dot to finish</div>}
       {selMask && !drafting && <div className="view-tag">{selMask.shape === "free" ? "Drag ✛ to move · drag a dot to reshape" : "Drag ✛ to move · drag the outer dot to resize"}</div>}
@@ -409,9 +433,10 @@ export function FramesStage(props: ModeProps) {
         );
       })()}
       {f.ruler && editing && props.sheetTop === undefined && <button className="view-tag tap measure" onPointerDown={(e) => e.stopPropagation()} onClick={props.openSheet}>Measure lines A and B on the wall · <b>Type them in</b></button>}
-      {editing && !f.ruler && f.surfaces.length === 0 && (
-        <div className="empty-hint"><Mark size={56} />Blank map<small>Tap Add for shapes, frames and windows</small></div>
-      )}
+      {editing && !f.ruler && !f.shapeDraft && f.surfaces.length === 0 && (!f.bg || f.bg.kind === "none") && <>
+        <div className="empty-hint"><Mark size={props.toolsAt ? 44 : 84} />Blank map<small>Add a shape, or start with one of these</small>{!props.toolsAt && <Starts {...props} />}</div>
+        {props.toolsAt && createPortal(<div className="starts-below" style={{ top: props.toolsAt.y - 22 }}><Starts {...props} />{isPhone() && window.innerWidth < 620 && <p>Turn your phone sideways for a bigger picture</p>}</div>, document.body)}
+      </>}
     </div>
   );
 }

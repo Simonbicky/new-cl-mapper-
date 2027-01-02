@@ -25,13 +25,13 @@ export function RemoteApp({ code }: { code: string }) {
   if (st?.sensory?.on && simple) return <SensoryRemote s={st.sensory} ok={ok} send={sendEdit} onLeave={() => setSimple(false)} onRetry={() => retry(n + 1)} lost={status.s !== "connected" && status.s !== "connecting"} />;
   return (
     <div className="remote-app">
-      <h1>{st?.name ?? "Tree Frames remote"}</h1>
+      <h1>{st?.name ?? "Mapster remote"}</h1>
       <div className="status">
         {status.s === "connecting" ? `Connecting to ${code}…` : ok ? `✓ Connected to ${code}` : status.s === "lost" ? "Connection lost." : status.msg ?? "Couldn't connect."}
         {!ok && status.s !== "connecting" && <> <button className="btn" onClick={() => retry(n + 1)}>Try again</button></>}
       </div>
       <button className="btn edit-wall" disabled={!ok} onClick={() => setEditing(true)}>✥ Edit the projection<small>Move, resize, warp and change what each shape shows</small></button>
-      {st?.sensory?.on && <button className="btn edit-wall" onClick={() => setSimple(true)}>🫧 Sensory controller<small>The simple screen to hand to someone</small></button>}
+      {st?.sensory?.on && <button className="btn edit-wall" onClick={() => setSimple(true)}>Sensory controller<small>The simple screen to hand to someone</small></button>}
       <div className="go-row">
         <button className="back-btn" disabled={!ok || !st?.cues.length} onClick={() => send({ cmd: "back" })}>◀ Back</button>
         <button className="stop-btn" disabled={!ok || !st || (st.blackout && st.idx < 0)} onClick={() => send({ cmd: "stop" })}>■ Stop</button>

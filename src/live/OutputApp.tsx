@@ -23,7 +23,7 @@ export function OutputApp() {
     });
     const alive = () => post({ type: "alive", aspect: window.innerWidth / window.innerHeight }), bye = () => post({ type: "bye" }), beat = setInterval(alive, 2000);
     alive(); window.addEventListener("pagehide", bye);
-    document.title = "Tree Frames: projector";
+    document.title = "Mapster: projector";
     post({ type: "hello" });
     return () => { off(); clearInterval(beat); window.removeEventListener("pagehide", bye); };
   }, []);

@@ -10,8 +10,13 @@ export const openedMessage = (extended: boolean | undefined, moved: boolean) =>
   : "Drag the new window onto the projector, then click it to fill the screen.";
 
 let win: Window | null = null, lastSeen = 0, on = false, aspect = 0;
-/** The shape (width ÷ height) of the picture going to the wall: the projector window's if it's open, otherwise this screen's. */
-export const stageAspect = () => (on && aspect ? aspect : window.innerWidth / window.innerHeight);
+let picture = 0;
+/** The app says what shape the picture is each time it lays itself out. */
+export const setPicture = (a: number) => { picture = a; };
+/** The shape (width ÷ height) of the picture going to the wall: the projector window's if it's open, otherwise the one on this screen. */
+export const stageAspect = () => (on && aspect ? aspect : picture || window.innerWidth / window.innerHeight);
+/** The picture's size in screen-like pixels, for working out true proportions. */
+export const pictureSize = () => { const a = stageAspect(), h = Math.min(window.innerHeight, window.innerWidth / a); return { W: h * a, H: h }; };
 /** The same, but with no projector window it goes by the whole screen, as Perform fills it. */
 export const outAspect = () => (on && aspect ? aspect : typeof screen !== "undefined" && screen.height ? screen.width / screen.height : 16 / 9);
 const listeners = new Set<() => void>();

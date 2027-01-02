@@ -15,3 +15,10 @@ Changes: sound removed, and played forwards then backwards so that it loops.
 
 ink-clouds.mp4
 Original loop, drawn with code for this project by Claude (Anthropic).
+
+../models/people.tflite (selfie multiclass segmenter) and ../models/tap_to_cut.tflite (magic touch)
+Models by Google, from MediaPipe (https://ai.google.dev/edge/mediapipe), used unchanged under the Apache Licence 2.0
+(https://www.apache.org/licenses/LICENSE-2.0). They run on the device. Pictures are not sent anywhere.
+
+../fx/*.jpg
+Pictures of this app's own effects, taken from the app.

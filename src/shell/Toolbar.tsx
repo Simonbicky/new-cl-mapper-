@@ -3,7 +3,7 @@ import { BAR, LABEL, type Bar, type BarItem, type ToolId } from "./tools";
 
 const ICON: Record<BarItem, string> = {
   modes: "M4 7h16M4 12h16M4 17h16", panel: "M4 7h9M19 7h1M4 17h1M11 17h9M13 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0M5 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0",
-  progress: "M6 3h12M6 21h12M7 3c0 5 10 7 10 9s-10 4-10 9M17 3c0 5-10 7-10 9s10 4 10 9",
+  shapes: "M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5",
   band: "M5 9a7 3 0 1 0 14 0a7 3 0 1 0 -14 0M5 9v7a7 3 0 0 0 14 0V9",
   sensory: "M12 20a8 8 0 1 0 0-16a8 8 0 0 0 0 16M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6",
   projector: "M3 5h18v11H3zM8 20h8M12 16v4",

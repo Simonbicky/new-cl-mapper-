@@ -2,7 +2,6 @@ import type { FC } from "react";
 import type { ModeId, Session } from "../store/session";
 
 export type ModeProps = {
-  /** The 3D scene only: drawn behind the Map, so it must not throw the Map too. */ backdrop?: boolean;
   session: Session;
   update: (p: Partial<Session>) => void;
   advanced: boolean;
@@ -16,6 +15,16 @@ export type ModeProps = {
   section?: import("../shell/tools").ToolId | null;
   /** Top edge of the open panel in px, so the stage can slide the shape into view. */
   sheetTop?: number;
+  /** Where the picked shape's buttons go when they're kept off the picture (an upright phone), or null for no room. Left out: above the shape. */
+  toolsAt?: { x: number; y: number } | null;
+  /** How much of the top of the stage is under buttons. */
+  topClear?: number;
+  /** Zoomed in: dragging an empty part of the picture moves it. */
+  onPan?: (dx: number, dy: number) => void;
+  /** Put the toolbar away. */
+  hideTools?: () => void;
+  /** Open another tool's panel. */
+  openTool?: (t: import("../shell/tools").ToolId) => void;
   /** A finger is dragging on the stage: the toolbar gets out of the way. */
   setBusy?: (busy: boolean) => void;
   peekSheet?: () => void; // show the stage after adding something

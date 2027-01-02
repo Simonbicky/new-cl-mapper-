@@ -8,7 +8,7 @@ const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 export function lookOf(s: Surface): SurfaceLook {
   return clone({
     id: s.id, content: s.content, mediaId: s.mediaId, fit: s.fit, opacity: s.opacity, brightness: s.brightness,
-    mat: s.mat, masks: s.masks, soft: s.soft, googly: s.googly, cells: s.cells?.map((c) => ({ id: c.id, content: c.content, shape: c.shape })),
+    mat: s.mat, masks: s.masks, soft: s.soft, googly: s.googly, hidden: s.hidden, contrast: s.contrast, saturation: s.saturation, hue: s.hue, cells: s.cells?.map((c) => ({ id: c.id, content: c.content, shape: c.shape })),
   });
 }
 
@@ -35,7 +35,7 @@ export function applyCue(s: Session, cue: Cue): Partial<Session> {
         const { cells, ...rest } = clone(l);
         const byId = new Map((cells ?? []).map((c) => [c.id, c]));
         return {
-          ...surf, ...rest, googly: l.googly,
+          ...surf, ...rest, googly: l.googly, hidden: l.hidden, contrast: l.contrast, saturation: l.saturation, hue: l.hue,
           cells: surf.cells?.map((c) => { const k = byId.get(c.id); return k ? { ...c, content: k.content, shape: k.shape } : c; }),
         };
       }),

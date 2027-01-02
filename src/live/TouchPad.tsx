@@ -1,3 +1,4 @@
+import { Pic } from "../shell/Pic";
 import { useEffect, useRef, useState } from "react";
 
 export type Emit = (m: { type: "touch"; id: string; x: number; y: number; on: boolean } | { type: "hum"; v: number }) => void;
@@ -15,5 +16,5 @@ export function TouchPad({ emit, disabled, hint }: { emit: Emit; disabled?: bool
   const up = (e: React.PointerEvent) => { const p = down.current.get(e.pointerId); if (!p) return; down.current.delete(e.pointerId); show(); emit({ type: "touch", id: `f${e.pointerId}`, x: p.x, y: p.y, on: false }); };
   useEffect(() => { const held = down.current, t = setInterval(() => held.forEach((p, k) => say.current({ type: "touch", id: `f${k}`, x: p.x, y: p.y, on: true })), STILL); return () => { clearInterval(t); held.forEach((p, k) => say.current({ type: "touch", id: `f${k}`, x: p.x, y: p.y, on: false })); }; }, []);
   return <div className="touch-pad" role="img" aria-label={`Touch pad. ${hint}: drag fingers here and the wall follows`} onPointerDown={(e) => { try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* let go already */ } at(e, true); }} onPointerMove={(e) => at(e, false)} onPointerUp={up} onPointerCancel={up}>
-    {dots.map(([k, d]) => <i key={k} style={{ left: `${d.x * 100}%`, top: `${d.y * 100}%` }} />)}{!dots.length && <span>👆<br />{hint}</span>}</div>;
+    {dots.map(([k, d]) => <i key={k} style={{ left: `${d.x * 100}%`, top: `${d.y * 100}%` }} />)}{!dots.length && <span><Pic id="touch" size={34} /><br />{hint}</span>}</div>;
 }

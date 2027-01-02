@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import { deleteSession, listSessions } from "../store/db";
-import { uid, type ModeId, type Session } from "../store/session";
+import { uid, type Session } from "../store/session";
 import { Btn, Group, Toggle, setTipsOn, tipsOn } from "./ui";
 import { withDefaults } from "../store/useSession";
 import { download, exportShow, importShow } from "../store/exchange";
 import { useRef } from "react";
 import { OfflineGroup } from "../offline/OfflineGroup";
 
-type Props = { session: Session; replace: (s: Session) => void; startBlank: () => void; update: (p: Partial<Session>) => void; seed: (m: ModeId) => Session; toast: (m: string) => void };
+type Props = { session: Session; replace: (s: Session) => void; startBlank: () => void; update: (p: Partial<Session>) => void; toast: (m: string) => void };
 
-export function ShowPanel({ session, replace, startBlank, update, seed, toast }: Props) {
+export function ShowPanel({ session, replace, startBlank, update, toast }: Props) {
   const [all, setAll] = useState<Session[]>([]);
   const refresh = () => listSessions().then((l) => setAll(l.sort((a, b) => b.updated - a.updated)));
   useEffect(() => { refresh(); }, [session.id]);
@@ -19,8 +19,7 @@ export function ShowPanel({ session, replace, startBlank, update, seed, toast }:
       <Group title="This show">
         <div className="row"><input className="name-in" value={session.name} onChange={(e) => update({ name: e.target.value })} aria-label="Show name" /></div>
         <div className="btns">
-          <Btn kind="primary" onClick={startBlank}>New blank session</Btn>
-          <Btn onClick={() => { replace(seed(session.mode)); toast("New show from the starter layout"); }}>New from starter</Btn>
+          <Btn kind="primary" onClick={startBlank}>New blank show</Btn>
           <Btn onClick={() => { replace({ ...structuredClone(session), id: uid(), name: session.name + " copy", updated: Date.now() }); toast("Duplicated"); }}>Duplicate</Btn>
         </div>
         <p className="note">Shows save on this device automatically.</p>
@@ -63,7 +62,7 @@ function ExportImport({ session, replace, toast }: Pick<Props, "session" | "repl
           setBusy("Packing the show…");
           try {
             const { blob, bytes, files } = await exportShow(session);
-            download(blob, `${safe(session.name)}.treeframes.json`);
+            download(blob, `${safe(session.name)}.mapster.json`);
             toast(`Exported with ${files} media file${files === 1 ? "" : "s"} (${(bytes / 1048576).toFixed(1)} MB)`);
           } catch { toast("Couldn't export — the show may be too big for this device's memory."); }
           setBusy(null);

@@ -7,12 +7,14 @@ import { setFace } from "../fx/boxFx";
 import { paintGoogly } from "../fx/googly";
 import { cardDown, paintCard, paintLook } from "../fx/bandLooks";
 import { CARDS } from "../../live/night";
-import { dress, groupPlace, orderOf } from "../../live/band";
+import { dress, groupPlace, orderOf, tempoNow } from "../../live/band";
+import { safeFlash } from "../fx/effects";
 import { gentle, isQuiet, sensoryOn } from "../../live/sensory";
 import { paintQuiet, setTouchPlace } from "../fx/calmFx";
 import { paintPads } from "../../live/pads";
 import { defaultColour } from "./Content";
 import { surfaceContent } from "./layouts";
+import { coverSize, enter, leave, placeOf } from "./place";
 import { maskImage } from "./masks";
 import { polys } from "./shapes";
 import type { Pt } from "../../store/session";
@@ -53,11 +55,13 @@ function drawContent(ctx: Ctx, owner: string, c: Content, shape: ShapeId | "fram
     const { a: kx, d: ky } = ctx.getTransform(), lw = Math.max(1, Math.round(w * kx)), lh = Math.max(1, Math.round(h * ky)), l = layer.getContext("2d")!;
     if (layer.width !== lw || layer.height !== lh) { layer.width = lw; layer.height = lh; } else { l.setTransform(1, 0, 0, 1, 0, 0); l.clearRect(0, 0, lw, lh); }
     l.setTransform(lw / w, 0, 0, lh / h, 0, 0);
-    const at = fromStage; setTouchPlace(at && ((q) => { const r = at(q); return r && { x: r.x - x, y: r.y - y }; }));
+    const pl = c.place && placeOf(c), size = pl ? coverSize(w, h, pl.turn) : { w, h };
+    const at = fromStage; setTouchPlace(at && ((q) => { const r = at(q), k = r && { x: r.x - x, y: r.y - y }; return k && pl ? leave(pl, w, h, size, k) : k; }));
     if (!c.effects.some((e) => e.id === "words")) cardDown(owner);
-    c.effects.map(gentle).forEach((e, i) => e.id === "band" ? paintLook(l, { x: 0, y: 0, w, h }, owner, e, beat) : e.id === "words" ? paintCard(l, { x: 0, y: 0, w, h }, owner, e.card ?? CARDS[0], beat) : paint(l, { points: outline ?? polys(shape)[0] }, dress(e, i), beat, index, w, h, level, bands));
-    ctx.drawImage(layer, 0, 0, w, h);
-    if (c.effects.some((e) => !FLAT.has(gentle(e).id))) bloom(ctx, layer, w, h, c.effects.some((e) => e.id === "text") || sensoryOn() ? 0.5 : 1);
+    c.effects.map((e) => safeFlash(gentle(e), tempoNow())).forEach((e, i) => e.id === "band" ? paintLook(l, { x: 0, y: 0, w, h }, owner, e, beat) : e.id === "words" ? paintCard(l, { x: 0, y: 0, w, h }, owner, e.card ?? CARDS[0], beat) : paint(l, { points: outline ?? polys(shape)[0] }, dress(e, i), beat, index, w, h, level, bands));
+    if (pl) { enter(ctx, pl, w, h); ctx.translate(-size.w / 2, -size.h / 2); }
+    ctx.drawImage(layer, 0, 0, size.w, size.h);
+    if (c.effects.some((e) => !FLAT.has(gentle(e).id))) bloom(ctx, layer, size.w, size.h, c.effects.some((e) => e.id === "text") || sensoryOn() ? 0.5 : 1);
   }
   else if (c.kind === "media" && c.mediaId) {
     const el = clipEl(owner, c.mediaId, c.clip);
@@ -65,9 +69,11 @@ function drawContent(ctx: Ctx, owner: string, c: Content, shape: ShapeId | "fram
     const ih = !el ? 0 : "videoHeight" in el ? el.videoHeight : "naturalHeight" in el ? el.naturalHeight : el.height;
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h);
     if (el && iw && ih) {
-      const fit = c.fit ?? "fill";
-      if (fit === "stretch") ctx.drawImage(el, 0, 0, w, h);
-      else { const k = fit === "fill" ? Math.max(w / iw, h / ih) : Math.min(w / iw, h / ih); ctx.drawImage(el, (w - iw * k) / 2, (h - ih * k) / 2, iw * k, ih * k); }
+      const fit = c.fit ?? "fill", p = placeOf(c);
+      enter(ctx, p, w, h);
+      const r = coverSize(w, h, p.turn), b = coverSize(iw, ih, p.turn); // the room to cover, and the room the turned picture takes
+      if (fit === "stretch") ctx.drawImage(el, -r.w / 2, -r.h / 2, r.w, r.h);
+      else { const k = fit === "fill" ? Math.max(r.w / iw, r.h / ih) : Math.min(w / b.w, h / b.h); ctx.drawImage(el, (-iw * k) / 2, (-ih * k) / 2, iw * k, ih * k); }
     }
   } else if (c.kind === "media" && editing) { ctx.fillStyle = "#14161c"; ctx.fillRect(0, 0, w, h); }
   ctx.restore();

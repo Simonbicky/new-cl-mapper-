@@ -6,9 +6,12 @@ import type { ModeProps } from "../types";
 import { ContentEditor, LayoutGrid, LayoutIcon, MaskEditor, ShapeGrid, ShapeIcon, Swatches } from "./Editors";
 import { applyLayout, LAYOUTS, surfaceContent } from "./layouts";
 import { BackgroundGroup } from "./BackgroundGroup";
-import { addSurface, blank, BOX_LOOKS, dressBox, duplicate, keepBox, nudgeShape } from "./model";
+import { addSurface, blank, BOX_LOOKS, dressBox, keepBox, nudgeShape } from "./model";
+import { PictureTools, ShapeTools } from "./ArrangeTools";
+import { ShapesList } from "./ShapesList";
+import { Pic } from "../../shell/Pic";
 import { addSolid, frontOf, SOLIDS } from "./solids";
-import { outAspect } from "../../live/projector";
+import { stageAspect } from "../../live/projector";
 import { MicButton, TapButton } from "../fx/Panel";
 import { shapeLabel } from "./shapes";
 import { makeMesh, meshCorners } from "./mesh";
@@ -33,18 +36,11 @@ export function FramesPanel(props: ModeProps) {
   useEffect(() => { document.querySelector(".sheet-body")?.scrollTo({ top: 0, behavior: "smooth" }); }, [f.sel, section]);
   const replace = (next: Surface) => set({ surfaces: keepBox(f.surfaces, f.surfaces.map((s) => (s.id === next.id ? next : s))) });
   const patch = (p: Partial<Surface>) => sel && replace({ ...sel, ...p });
-  const idx = sel ? f.surfaces.indexOf(sel) : -1;
   const cellIdx = sel?.cells?.findIndex((c) => c.id === f.selCell) ?? -1;
   const cell = sel?.cells?.[cellIdx];
   const patchCell = (p: Partial<Cell>) => sel?.cells && cell && patch({ cells: sel.cells.map((c) => (c.id === cell.id ? { ...c, ...p } : c)) });
-  const addOne = (kind: SurfaceKind, layout?: string) => { const next = addSurface(f, kind, layout); set({ ...next, selCorner: undefined, sel: next.surfaces.at(-1)!.id, selCell: next.surfaces.at(-1)!.cells?.[0]?.id, selMask: undefined }); props.peekSheet?.(); };
+  const addOne = (kind: SurfaceKind, layout?: string) => { const next = addSurface(f, kind, layout, stageAspect()); set({ ...next, selCorner: undefined, sel: next.surfaces.at(-1)!.id, selCell: next.surfaces.at(-1)!.cells?.[0]?.id, selMask: undefined }); props.peekSheet?.(); };
 
-  const reorder = (to: number) => {
-    if (!sel || to < 0 || to >= f.surfaces.length) return;
-    const list = f.surfaces.filter((s) => s.id !== sel.id);
-    list.splice(to, 0, sel);
-    set({ surfaces: list });
-  };
   const nudge = (dx: number, dy: number) => sel && replace(nudgeShape(sel, f.selCorner, dx, dy));
 
   // what the content editor is changing: one window, or the whole shape
@@ -62,29 +58,30 @@ export function FramesPanel(props: ModeProps) {
         <div className="chip-grid start">
           <button className="chip" onClick={() => addOne("rect")}><ShapeIcon id="rect" />Rectangle</button>
           <button className="chip" onClick={() => addOne("circle")}><ShapeIcon id="circle" />Circle</button>
-          <button className="chip" onClick={() => setSnapping(true)}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden><path d="M3 7h4l2-3h6l2 3h4v12H3z" /><circle cx="12" cy="13" r="3.5" /></svg>Camera Snap</button>
+          <button className="chip" onClick={() => setSnapping(true)}><Pic id="camera" size={24} />Camera Snap</button>
         </div>
       </Group>
       <Group title="3D shapes" tip="Drag each dot onto the same corner of the real thing. Sides that share a corner move together, and dragging a side moves the lot. On a drum or cake, drag a dot on the top oval to match how far down you're looking. Each cake tier moves by itself.">
-        <div className="chip-grid start">{SOLIDS.map((o) => <button key={o.id} className="chip" onClick={() => { const next = addSolid(f, o.id, outAspect()); set({ ...next, sel: frontOf(next.surfaces.slice(f.surfaces.length)).id, selCell: undefined, selMask: undefined, selCorner: undefined }); props.peekSheet?.(); }}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden><path d={o.icon} /></svg>{o.label}</button>)}</div>
+        <div className="chip-grid start">{SOLIDS.map((o) => <button key={o.id} className="chip" onClick={() => { const next = addSolid(f, o.id, stageAspect()); set({ ...next, sel: frontOf(next.surfaces.slice(f.surfaces.length)).id, selCell: undefined, selMask: undefined, selCorner: undefined }); props.peekSheet?.(); }}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden><path d={o.icon} /></svg>{o.label}</button>)}</div>
       </Group>
       {!isAway() && <Group><RealSizeGroup toast={toast} onMeasure={() => { set({ ruler: true, sel: undefined, selCorner: undefined, selCell: undefined, selMask: undefined }); props.closeSheet?.(); }} surfaces={f.surfaces} onAdd={(list) => { set({ surfaces: [...f.surfaces, ...list], sel: list[0].id, selCell: undefined, selMask: undefined, selCorner: undefined }); props.peekSheet?.(); }} /></Group>}
-      <Group title="More shapes">
+      <Group><details className="more"><summary>More shapes</summary>
         <div className="chip-grid small">
           <button className={`chip ${f.shapeDraft ? "on" : ""}`} onClick={drawOwn}>
             <svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 18l4-12 9 3 3 9z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="3 2" /></svg>{f.shapeDraft ? "Stop drawing" : "Draw your own"}
           </button>
         </div>
         <ShapeGrid skip={["rect", "circle"]} onPick={(k) => addOne(k)} />
-      </Group>
-      <Group title="Frames & windows" tip="A picture frame, or one frame with several windows you map once — a separate picture, colour or effect in each window.">
+      </details>
+      <details className="more"><summary>Frames and windows</summary>
+        <p className="note">A picture frame, or one frame with several windows, each with its own picture, colour or effect.</p>
         <div className="chip-grid small">
           <button className="chip" onClick={() => addOne("frame")}><ShapeIcon id="frame" />Picture frame</button>
           {LAYOUTS.filter((l) => l.id !== "single").map((l) => (
             <button key={l.id} className="chip" onClick={() => addOne("rect", l.id)}><LayoutIcon id={l.id} />{l.label}</button>
           ))}
         </div>
-      </Group>
+      </details></Group>
       </>
   );
 
@@ -126,6 +123,8 @@ export function FramesPanel(props: ModeProps) {
             )}
           </Group>
 
+          {target && ((target.content.kind === "media" && target.content.mediaId) || (target.content.kind === "effects" && !!target.content.effects?.length && !target.content.effects.some((e) => e.id === "band" || e.id === "words"))) && <PictureTools content={target.content} onChange={target.set} />}
+
           <Group title="Windows" tip="Split this shape into several windows, each with its own picture, colour or effect. The space around them is the mount.">
             <details className="more" open={!!sel.cells}>
               <summary>Layout: {LAYOUTS.find((l) => l.id === (sel.layout ?? "single"))?.label}</summary>
@@ -148,6 +147,7 @@ export function FramesPanel(props: ModeProps) {
 
       {section === "warp" && sel && (
         <>
+          <ShapeTools f={f} sel={sel} set={(p) => set(p)} />
           <Group>
             <p className="note">Drag the amber dots to fit the shape to your frame. Drag the middle to move it.{sel.cells ? " Tap a window to choose what it shows." : ""}</p>
             <details className="more">
@@ -202,40 +202,31 @@ export function FramesPanel(props: ModeProps) {
           <Group title="Look">
             <Slider label="Opacity" tip="How see-through this shape is. Lower it to fade a video or layer shapes." value={sel.opacity} min={0} max={1} onChange={(v) => patch({ opacity: v })} format={(v) => `${Math.round(v * 100)}%`} />
             <Slider label="Soft edges" tip="Fades the outside edge of the whole shape, so it melts into the wall instead of a hard line." value={sel.soft ?? 0} min={0} max={0.2} step={0.005} onChange={(v) => patch({ soft: v })} format={(v) => (v ? `${Math.round(v * 500)}%` : "Off")} />
-            {advanced && <>
-              <Slider label="Brightness" tip="Brighten or dim this shape only — useful when one frame sits further from the projector." value={sel.brightness} min={0} max={2} onChange={(v) => patch({ brightness: v })} format={(v) => `${Math.round(v * 100)}%`} />
-              <Row label="Blend" tip="Screen makes black see-through so only bright parts show — best for ghosts layered over other shapes."><Seg value={sel.blend} onChange={(v) => patch({ blend: v })} options={[{ id: "normal", label: "Normal" }, { id: "screen", label: "Screen" }]} /></Row>
-            </>}
+            <Slider label="Brightness" tip="Brighten or dim this shape only. Useful when one frame sits further from the projector." value={sel.brightness} min={0} max={2} onChange={(v) => patch({ brightness: v })} format={(v) => `${Math.round(v * 100)}%`} />
+            <Slider label="Contrast" tip="More makes dark parts darker and bright parts brighter. Helps a picture that looks washed out on the wall." value={sel.contrast ?? 1} min={0.4} max={2} onChange={(v) => patch({ contrast: v === 1 ? undefined : v })} format={(v) => `${Math.round(v * 100)}%`} />
+            <Slider label="Saturation" tip="How strong the colours are. 0% is black and white." value={sel.saturation ?? 1} min={0} max={2} onChange={(v) => patch({ saturation: v === 1 ? undefined : v })} format={(v) => `${Math.round(v * 100)}%`} />
+            <Slider label="Hue" tip="Turns every colour round the colour wheel." value={sel.hue ?? 0} min={-180} max={180} step={5} onChange={(v) => patch({ hue: v || undefined })} format={(v) => `${v}°`} />
+            {advanced && <Row label="Blend" tip="Screen makes black see-through so only bright parts show — best for ghosts layered over other shapes."><Seg value={sel.blend} onChange={(v) => patch({ blend: v })} options={[{ id: "normal", label: "Normal" }, { id: "screen", label: "Screen" }]} /></Row>}
+            <div className="btns"><Btn onClick={() => patch({ opacity: 1, soft: undefined, brightness: 1, contrast: undefined, saturation: undefined, hue: undefined })}>Put it all back</Btn></div>
           </Group>
 
         </>
       )}
 
-      {section === "more" && <>
+      {section === "shapes" && <>
+        <Group title="Front to back" tip="The top one is in front. Tap a name to pick that shape, and tap it again to rename it. Drag the dots to move it. The eye hides it, and the padlock stops it being moved by accident."><ShapesList f={f} set={set} /></Group>
         {f.surfaces.length > 1 && <Group title="Size · Everything"><ResizeRow label="All shapes" tip="Makes every shape on the map bigger or smaller together, with the gaps in scale. Locked shapes stay as they are." onScale={(k) => set({ surfaces: scaleAll(f.surfaces, k) })} /></Group>}
-        {sel && <>
-          <div className="sel-head">
-            <b>{sel.name}</b>
-            <button className="icon-btn" aria-label="Duplicate shape" onClick={() => { const d = duplicate(sel); set({ surfaces: [...f.surfaces, d], sel: d.id, selCorner: undefined, selCell: d.cells?.[0]?.id, selMask: undefined }); }}>⧉</button>
-            <button className="icon-btn danger" aria-label="Delete shape" onClick={() => { set({ surfaces: f.surfaces.filter((s) => s.id !== sel.id), sel: undefined, selCell: undefined, selMask: undefined, selCorner: undefined }); props.closeSheet?.(); }}>🗑</button>
-          </div>
-          {advanced && (
-            <Group>
-              <Row label="Name"><input className="name-in" value={sel.name} onChange={(e) => patch({ name: e.target.value })} /></Row>
-              <Toggle label="Lock position" tip="Stops the shape moving by accident once it is lined up." value={sel.locked} onChange={(v) => patch({ locked: v })} />
-              <div className="btns">
-                <Btn onClick={() => reorder(idx + 1)} disabled={idx === f.surfaces.length - 1}>Bring forward</Btn>
-                <Btn onClick={() => reorder(idx - 1)} disabled={idx === 0}>Send back</Btn>
-              </div>
-            </Group>
-          )}
-        </>}
         {f.surfaces.length > 1 && <LineUpGroup f={f} set={set} closeSheet={props.closeSheet} />}
+      </>}
+
+      {section === "more" && <>
       <Group title="Show">
-        <LoopAllToggle />
+        <Toggle label="Line-up pattern" tip="Shows a grid with each shape's name, so you can line the corners up with the real thing. Turn it off before the show." value={f.test} onChange={(v) => set({ test: v })} />
         <Toggle label="Snap & guides" tip="Corners click onto other shapes' corners, the stage edges and the centre lines, with a guide line to show it. Turn off for free placement." value={session.snap !== false} onChange={(v) => update({ snap: v })} />
-        {advanced && <Toggle label="Test pattern" tip="Shows a grid with each shape's name, so you can line the corners up with the projector." value={f.test} onChange={(v) => set({ test: v })} />}
+        <LoopAllToggle />
         <div className="btns">
+          {sel && props.openTool && <Btn onClick={() => props.openTool!("shapes")}>All shapes</Btn>}
+          {props.hideTools && <Btn onClick={props.hideTools}>Hide tools</Btn>}
           <Btn onClick={() => { if (!f.surfaces.length || confirm("Clear every shape?")) set({ ...blank() }); }}>Clear stage</Btn>
         </div>
       </Group>

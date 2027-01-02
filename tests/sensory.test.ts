@@ -24,7 +24,7 @@ describe("sensory space", () => {
   });
   it("never goes brighter than the picture, and never fully dark by the slider", () => {
     expect(calmFilter(1, { bright: 1, colour: 0 })).toBe("brightness(1) saturate(0)"); expect(calmFilter(1, { bright: 0 })).toContain("brightness(0.15)"); expect(calmFilter(3, { bright: 1 })).toContain("brightness(1)");
-    expect(lookFilter(1.5, { on: true, bright: 1 })).toContain("brightness(1)"); expect(lookFilter(1.5, { on: false })).toContain("1.5");
+    expect(lookFilter({ brightness: 1.5 }, { on: true, bright: 1 })).toContain("brightness(1)"); expect(lookFilter({ brightness: 1.5 }, { on: false })).toContain("1.5");
   });
   it("can be completely still, keeps breathing at its own pace, and never jumps", () => {
     expect(paceRate(0)).toBe(0); expect(paceRate(0.5)).toBe(1);

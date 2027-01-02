@@ -1,5 +1,6 @@
 // How big the projected picture really is on the wall, measured once with a tape. Without it a real
 // frame size can only set a shape's proportions; with it, a 6×4 frame comes out 6×4.
+import { pictureSize } from "../../live/projector";
 /** The whole picture in cm, and the screen shape (width ÷ height) it was measured with. */
 export type Wall = { across: number; down: number; aspect: number };
 /** The two lines shown for measuring, as 0–1 of the picture. */
@@ -15,4 +16,4 @@ export function loadWall(): Wall | undefined {
   try { const w = JSON.parse(localStorage.getItem(KEY) || "null"); return w?.across > 0 && w?.down > 0 && w?.aspect > 0 ? w : undefined; } catch { return undefined; }
 }
 /** The saved measurement, if it fits the screen as it is now. */
-export const currentWall = () => { const w = loadWall(); return w && wallFits(w, window.innerWidth, window.innerHeight) ? w : undefined; };
+export const currentWall = () => { const w = loadWall(); return w && wallFits(w, pictureSize().W, pictureSize().H) ? w : undefined; };

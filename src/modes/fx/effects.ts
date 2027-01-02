@@ -21,6 +21,16 @@ export function effectAlpha(e: Effect, beat: number, index: number, level = 1): 
   }
 }
 
+/** The most flashes in a second that's safe for most people (WCAG 2.3.1). */
+export const MAX_FLASHES = 3;
+const FLASHES = new Set<EffectId>(["strobe", "pulse", "checker", "lightning", "glitch"]);
+/** Keeps flashing effects to the limit. They drop to half speed, and half again if need be, so they stay on the beat. */
+export function safeFlash(e: Effect, bpm: number): Effect {
+  if (!FLASHES.has(e.id)) return e;
+  let speed = e.speed; while ((speed * bpm) / 60 > MAX_FLASHES) speed /= 2;
+  return speed === e.speed ? e : { ...e, speed };
+}
+
 export const compositeFor = (b: Blend | undefined): GlobalCompositeOperation =>
   b === "add" ? "lighter" : b === "multiply" ? "multiply" : b === "normal" ? "source-over" : "screen";
 
@@ -31,25 +41,25 @@ export const EFFECTS: { id: EffectId; label: string; group: string; tip: string;
   { id: "sweep", label: "Sweep", group: "Colour", tip: "A band of colour sweeps across." },
   { id: "plasma", label: "Plasma", group: "Colour", tip: "Swirling liquid colour, built from the colour you pick." },
   { id: "pulse", label: "Pulse", group: "Beat", tip: "Flashes on every beat, then fades." },
-  { id: "strobe", label: "Strobe", group: "Beat", tip: "Sharp flashes. Use carefully: some people are sensitive to strobes." },
+  { id: "strobe", label: "Strobe", group: "Beat", tip: "Sharp flashes. Some people are sensitive to strobes, so it never goes faster than 3 flashes a second, whatever the speed." },
   { id: "chase", label: "Chase", group: "Beat", tip: "Shapes light up one after another, in turn." },
   { id: "lightning", label: "Lightning", group: "Beat", tip: "Random lightning strikes with a flash." },
   { id: "spotlight", label: "Spotlight", group: "Light", tip: "A soft round light that wanders around the shape." },
   { id: "scanner", label: "Scanner beams", group: "Light", tip: "Two moving-head beams fanning up from the bottom." },
   { id: "outline", label: "Edge glow", group: "Light", tip: "A glowing line traced round the edge, with a light running round it. Great on real picture frames." },
   { id: "lasers", label: "Lasers", group: "Light", tip: "Two fans of laser beams from the bottom corners.", color: "#39ff6a" },
-  { id: "disco", label: "Disco ball", group: "Light", tip: "Spots from a mirror ball sliding round the room.", color: "#f5b04c" },
+  { id: "disco", label: "Disco ball", group: "Light", tip: "Spots from a mirror ball sliding round the room.", color: "#ffe3a3" },
   { id: "candle", label: "Candle", group: "Light", tip: "One warm, flickering candle flame. Lovely in a small frame.", color: "#ff8a2e" },
   { id: "stripes", label: "Stripes", group: "Pattern", tip: "Diagonal stripes sliding across." },
   { id: "checker", label: "Checkerboard", group: "Pattern", tip: "Squares that swap on every beat." },
   { id: "spiral", label: "Spiral", group: "Pattern", tip: "A turning hypnotic spiral." },
   { id: "tunnel", label: "Tunnel", group: "Pattern", tip: "Rings flying out from the middle." },
   { id: "ripple", label: "Ripples", group: "Pattern", tip: "Rings spreading like drops on water." },
-  { id: "kaleido", label: "Kaleidoscope", group: "Pattern", tip: "Turning mirrored shapes in lots of colours.", color: "#f5b04c" },
+  { id: "kaleido", label: "Kaleidoscope", group: "Pattern", tip: "Turning mirrored shapes in lots of colours.", color: "#ff6ad5" },
   { id: "vortex", label: "Vortex", group: "Pattern", tip: "Points of light swirling into the middle.", color: "#8e6bff" },
   { id: "hex", label: "Hex grid", group: "Pattern", tip: "Honeycomb tiles lighting up in waves.", color: "#00e5ff" },
   { id: "matrix", label: "Code rain", group: "Pattern", tip: "Columns of falling characters.", color: "#39ff6a" },
-  { id: "fire", label: "Fire", group: "Nature", tip: "Flickering flames from the bottom." },
+  { id: "fire", label: "Fire", group: "Nature", tip: "Flickering flames from the bottom.", color: "#ff7a2e" },
   { id: "smoke", label: "Smoke", group: "Nature", tip: "Soft drifting smoke, rising slowly. Lovely for ghosts." },
   { id: "snow", label: "Snow", group: "Nature", tip: "Falling snowflakes." },
   { id: "rain", label: "Rain", group: "Nature", tip: "Falling rain streaks." },
@@ -65,7 +75,7 @@ export const EFFECTS: { id: EffectId; label: string; group: string; tip: string;
   { id: "sparkle", label: "Sparkle", group: "Party", tip: "Twinkling points of light." },
   { id: "confetti", label: "Confetti", group: "Party", tip: "Coloured confetti falling. Ignores the colour you pick." },
   { id: "glitch", label: "Glitch", group: "Party", tip: "Digital glitch bars." },
-  { id: "fireworks", label: "Fireworks", group: "Party", tip: "Rockets going up and bursting.", color: "#f5b04c" },
+  { id: "fireworks", label: "Fireworks", group: "Party", tip: "Rockets going up and bursting.", color: "#ff7a9c" },
   { id: "hearts", label: "Hearts", group: "Party", tip: "Hearts floating up, beating in time.", color: "#ff4d7d" },
   { id: "wisps", label: "Little ghosts", group: "Ghosts", tip: "Small ghosts drifting up and fading away.", color: "#dff2ff" },
   { id: "eyes", label: "Watching eyes", group: "Ghosts", tip: "Pairs of eyes that open, look around and blink.", color: "#ffd23e" },
@@ -99,8 +109,16 @@ export const EFFECTS: { id: EffectId; label: string; group: string; tip: string;
   { id: "text", label: "Text", group: "Content", tip: "Your own words: scrolling, waving, typing out and more, in ten fonts." },
   { id: "media", label: "Video / photo", group: "Content", tip: "A clip or photo as part of the effect stack." },
 ];
+/** Shown first when picking one. */
+export const POPULAR: EffectId[] = ["plasma", "fire", "aurora", "water", "starfield", "fireworks", "confetti", "sparkle", "lasers", "disco", "smoke", "hearts", "outline", "trace", "text", "bars"];
+/** Close to another effect, so no longer offered. Shows that use them still play them. */
+export const RETIRED = new Set<EffectId>(["fireflies"]);
+/** What an effect starts as. Never the amber of the app's own buttons and corner dots, which would get lost on it. */
+export const START = "#4aa8ff";
+export const startColour = (id: EffectId) => EFFECTS.find((x) => x.id === id)?.color ?? (id === "snow" || id === "starfield" || id === "sparkle" ? "#ffffff" : START);
+
 export const makeEffect = (id: EffectId, color = "#f5b04c", extra: Partial<Effect> = {}): Effect =>
-  ({ id, color, speed: 1, intensity: id === "wash" ? 0.6 : 1, text: id === "text" ? "VERTIGO" : undefined, react: id === "bars" || id === "scope", blend: id === "media" ? "normal" : undefined, ...extra });
+  ({ id, color, speed: 1, intensity: id === "wash" ? 0.6 : 1, text: id === "text" ? "Your text" : undefined, react: id === "bars" || id === "scope", blend: id === "media" ? "normal" : undefined, ...extra });
 
 /** One-tap stacks of effects for common moments in a set. */
 export const LOOKS: { name: string; effects: () => Effect[] }[] = [

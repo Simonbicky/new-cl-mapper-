@@ -1,4 +1,5 @@
 // Camera Snap: photograph a real frame, find its four corners, and fit a shape to them.
+import { pictureSize } from "../../live/projector";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Seg } from "../../shell/ui";
@@ -95,7 +96,7 @@ export function CameraSnap({ f, set, toast, onClose }: { f: FramesState; set: (p
 
   const use = async (more: boolean) => {
     if (!photo) return;
-    const map = photoToStage(photo.w, photo.h, window.innerWidth, window.innerHeight, mode === "lit" ? lit : undefined);
+    const map = photoToStage(photo.w, photo.h, pictureSize().W, pictureSize().H, mode === "lit" ? lit : undefined);
     if (!map || !ok) return toast("Those corners cross over. Drag them back into a frame shape.");
     const corners = q.map(map) as Quad;
     let next: Partial<FramesState>;
@@ -149,7 +150,7 @@ export function CameraSnap({ f, set, toast, onClose }: { f: FramesState; set: (p
         )}
         {!photo && (
           <div className="snap-start">
-            <button className="btn primary big" disabled={busy} onClick={() => (isPhone() ? cam.current?.click() : setWebcam(true))}>{busy ? "Looking for corners…" : "📷 Take a photo"}</button>
+            <button className="btn primary big" disabled={busy} onClick={() => (isPhone() ? cam.current?.click() : setWebcam(true))}>{busy ? "Looking for corners…" : "Take a photo"}</button>
             <button className="btn" disabled={busy} onClick={() => lib.current?.click()}>Choose a photo</button>
           </div>
         )}

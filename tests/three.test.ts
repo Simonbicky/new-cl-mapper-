@@ -1,16 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { autoFor, ghostContrast, liftBox, rig, seatAt, seatMap } from "../src/modes/ghost/auto";
-import { cone, picture, readability } from "../src/three/optics";
 import { person, seedOf } from "../src/three/people";
 
 describe("3D views", () => {
-  it("the NEC's picture size and brightness", () => {
-    const p = picture(0.94);
-    expect(p.w).toBeCloseTo(2); expect(p.h).toBeCloseTo(1.5); expect(p.lux).toBeCloseTo(2600 / 3);
-    expect(picture(1.88).lux).toBeCloseTo(p.lux / 4); // twice as far, a quarter as bright
-  });
-  it("the light's cone holds the whole picture", () => { const c = cone(); expect(Math.hypot(c.u, c.v)).toBeLessThan(1); expect(c.u / c.v).toBeCloseTo(4 / 3); });
-  it("says when a room is too bright", () => { expect(readability(900, 8).ok).toBe(true); expect(readability(300, 300).ok).toBe(false); });
   it("the viewer sees the whole ghost and none of the kit, wherever the set-up fits", () => {
     for (const space of ["room", "pub"] as const) for (const seated of [true, false]) for (const size of [0.8, 1.1]) for (const side of [1, -1] as const) {
       const r = rig({ ...autoFor(space), seated, size, side });

@@ -76,12 +76,12 @@ export function RemoteEditor({ send, subscribe, ok, performing, onBack }: { send
   if (session.mode !== "frames") return <div className="remote-edit">{top}<div className="empty-hint">The show is on another part of the app<small>Shapes can be edited in Map</small><button className="btn primary" style={{ pointerEvents: "auto", marginTop: 10 }} onClick={() => edit({ mode: "frames" })}>Switch the show to Map</button></div></div>;
 
   const f = session.frames;
-  // a live camera or 3D scene backdrop stays on the show device; here it would start this phone's own
+  // a live camera backdrop stays on the show device; here it would start this phone's own
   const bgHere = f.bg?.kind === "photo" ? f.bg : undefined;
   const view: Session = { ...session, frames: { ...f, bg: bgHere, blackout: false } };
   const update = (p: Partial<Session>) => edit(p.frames ? { ...p, frames: { ...p.frames, bg: f.bg, blackout: p.frames.blackout !== view.frames.blackout ? p.frames.blackout : f.blackout } } : p);
   const open = (t: ToolId) => { setTool(t); setSnap(snap === "full" ? "full" : "peek"); };
-  const props = { session: view, update, advanced, perform: false, toast, setFocusRight: () => {}, setBusy, section: tool, openSheet: () => open("more"), peekSheet: close, closeSheet: close };
+  const props = { session: view, update, advanced, perform: false, toast, setFocusRight: () => {}, setBusy, section: tool, openSheet: () => open("more"), peekSheet: close, closeSheet: close, openTool: open };
   const onItem = (i: BarItem) => {
     if (i === "undo" || i === "redo") { flush(); return send({ cmd: i }); }
     if (i === "perform") return send({ cmd: "perform", on: !performing });
@@ -92,7 +92,7 @@ export function RemoteEditor({ send, subscribe, ok, performing, onBack }: { send
   };
   const onNudge = (dx: number, dy: number) => {
     const s = f.surfaces.find((x) => x.id === f.sel);
-    if (s?.locked) return toast("This shape is locked. Unlock it in More, with Advanced on.");
+    if (s?.locked) return toast("This shape is locked. Unlock it in Shapes.");
     if (s) edit({ frames: { ...f, surfaces: keepBox(f.surfaces, f.surfaces.map((x) => (x.id === s.id ? nudgeShape(x, f.selCorner, dx, dy) : x))) } });
   };
   const fx = bar === "shape" && snap === "hidden" && !f.selMask;

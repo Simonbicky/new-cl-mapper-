@@ -4,8 +4,8 @@ import { listen } from "./bus";
 import { sensoryOn } from "./sensory";
 
 export type PadId = "confetti" | "drop" | "kick";
-export const PADS: { id: PadId; label: string; icon: string; hint: string }[] = [
-  { id: "confetti", label: "Confetti", icon: "🎉", hint: "Tap or hold" }, { id: "drop", label: "The drop", icon: "💥", hint: "Hold, then let go" }, { id: "kick", label: "Big hit", icon: "🥁", hint: "Tap" },
+export const PADS: { id: PadId; label: string; icon: PadId; hint: string }[] = [
+  { id: "confetti", label: "Confetti", icon: "confetti", hint: "Tap or hold" }, { id: "drop", label: "The drop", icon: "drop", hint: "Hold, then let go" }, { id: "kick", label: "Big hit", icon: "kick", hint: "Tap" },
 ];
 export const isPad = (v: unknown): v is PadId => PADS.some((p) => p.id === v);
 type State = { on: number; off: number | null };

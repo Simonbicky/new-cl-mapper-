@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Fab } from "./shell/Fab";
-import { Sheet, useViewportH } from "./shell/Sheet";
+import { Sheet, useViewport } from "./shell/Sheet";
 import { usePerform } from "./shell/perform";
 import { sheetTop, type Snap } from "./shell/snap";
 import { BAR, barFor, hasAdvanced, isPage, LABEL, toolStillFits, type BarItem, type Tab, type ToolId } from "./shell/tools";
@@ -22,15 +22,17 @@ import { SensoryPanel } from "./live/SensoryPanel";
 import { Comfort } from "./live/Comfort";
 import { CueDeck } from "./live/CueDeck";
 import { HitPads } from "./live/HitPads";
-import { phoneBox, useDesk } from "./shell/useDesk";
-import { stageAspect, useProjector } from "./live/projector";
+import { useDesk } from "./shell/useDesk";
+import { fitBox, layoutFor, panned, pictureShape, safeTop, WHOLE, ZOOMS, type Look } from "./shell/stageBox";
+import { useSwipes } from "./shell/swipe";
+import { Pic } from "./shell/Pic";
+import { setPicture, useOutAspect, useProjector } from "./live/projector";
 import { isPhone } from "./media/webcam";
 import { OutputPanel } from "./live/LivePanel";
 import { addLook, litCue, pagesOf, updateLook, viewed } from "./live/pages";
 import { tidySongs } from "./live/tidySongs";
 import { takeThumb } from "./live/thumb";
 import { useCloseOnDoubleTap } from "./shell/doubleTap";
-import { MORE_TABS } from "./modes/order";
 import { Brand } from "./shell/Brand";
 import { ExitPerform } from "./shell/ExitPerform";
 import { whenFirstSaved } from "./offline/offline";
@@ -38,7 +40,9 @@ import { LoopContext, useLoops } from "./media/useLoops";
 
 export const seed = (m: ModeId): Session => Object.assign(newSession(m), ...MODES.map((d) => d.seed?.() ?? {}));
 
-const MODE_NOTE: Partial<Record<ModeId, string>> = { frames: "Fit pictures and video onto real shapes", railway: "Ghosts on the station platform", scene: "Build a stage or room in 3D", ghost: "Plan a Pepper's ghost: glass, sizes and sightlines" };
+const MODE_NOTE: Partial<Record<ModeId, string>> = { frames: "Fit pictures and video onto real shapes", ghost: "Plan a Pepper's ghost: glass, sizes and sightlines" };
+
+const middle = (c: { x: number; y: number }[]) => ({ x: c.reduce((a, p) => a + p.x / c.length, 0), y: c.reduce((a, p) => a + p.y / c.length, 0) });
 
 export function App() {
   const [toastMsg, setToast] = useState<string | null>(null);
@@ -52,9 +56,9 @@ export function App() {
   const [deckOpen, setDeckOpen] = useState(false);
   const [barHidden, setBarHidden] = useState(false);
   const [busy, setBusy] = useState(false);
-  const vh = useViewportH();
+  const { w: vw, h: vh } = useViewport(), [look, setLook] = useState<Look>(WHOLE);
   const perform = usePerform();
-  const projecting = useProjector(), deskSet = useDesk(), desk = deskSet.on && !perform.on;
+  const projecting = useProjector(), out = useOutAspect(), deskSet = useDesk(), desk = deskSet.on && !perform.on;
   const live = useLive(session, update, perform, { undo, redo, canUndo, canRedo, play });
   const dropMsg = useDrop(session, live, !perform.on, toast);
   useLoops(session);
@@ -66,6 +70,12 @@ export function App() {
 
   // the measuring lines must never end up in a show
   useEffect(() => { if (perform.on && session && (session.frames.ruler || session.output?.guides)) update({ frames: { ...session.frames, ruler: undefined }, ...(session.output ? { output: { ...session.output, guides: false } } : {}) }); }, [perform.on]);
+
+  // zoomed in on an upright phone: go to whichever shape is picked
+  const picked = session?.frames.surfaces.find((s) => s.id === session.frames.sel);
+  useEffect(() => { if (picked && look.zoom > 1) setLook((l) => ({ ...l, ...middle(picked.corners) })); }, [picked?.id]);
+  // one phone can run the whole show: nothing needs to be on the picture
+  useSwipes(perform.on, (s) => (s === "next" ? live.go() : s === "back" ? live.back() : live.blackout(s === "dark")));
 
   const close = () => { setSnap("hidden"); if (session) setTab(session.mode); };
   // on a phone the timeline and the cue buttons only fit together with the panel fully open
@@ -81,13 +91,22 @@ export function App() {
   const def = MODES.find((m) => m.id === session.mode)!;
   const f0 = session.frames;
   const open = (t: ToolId) => { setTool(t); setSnap(snap === "full" ? "full" : "peek"); setBarHidden(false); };
-  const small = !desk && !perform.on && snap !== "hidden" && (tool === "band" || tool === "sensory") && innerHeight > innerWidth ? phoneBox(innerWidth, vh, sheetTop("peek", vh), stageAspect()) : undefined;
+  const onMap = session.mode === "frames", o = outputOf(session), onCues = tool === "panel" && tab === "live", turned = o.rotate === 90 || o.rotate === 270;
+  // the picture keeps the shape it's projected in, however the phone is held and whatever is open
+  const shape = pictureShape(out, isPhone(), projecting, o.tall), lay = layoutFor(vw, vh, snap === "hidden" ? null : sheetTop(snap, vh), safeTop(), barHidden, !onCues);
+  setPicture(shape);
+  const upright = vh >= vw, room = perform.on ? { left: 0, top: 0, width: vw, height: vh } : lay.area, fills = Math.abs(vw / vh / shape - 1) < 0.04 && room.width === vw && room.height === vh;
+  const zoom = upright && !perform.on ? look : WHOLE;
+  const box = !onMap ? undefined : desk ? deskSet.box(true, false) : fills || (perform.on && turned) ? undefined : fitBox(room, shape, zoom);
+  const toolsAt = desk || !onMap || !upright || !box ? undefined : lay.tools ? { x: vw / 2, y: Math.min(room.top + room.height, box.top + box.height) + 32 } : null;
   // on a laptop something is always open: what was picked, or what suits what's selected
-  const shut = snap === "hidden" || !tool, shown: ToolId | null = !desk || !shut ? tool : bar === "shape" || bar === "corner" || bar === "draw" ? (f0.maskDraft ? "mask" : f0.sel ? "media" : "add") : bar === "other" ? "panel" : f0.surfaces.length ? "more" : "add";
-  const props = { session, update, live, advanced, perform: perform.on, toast, setFocusRight, setBusy, section: shown, sheetTop: snap === "peek" && !desk && !small ? sheetTop(snap, vh) : undefined,
+  const shut = snap === "hidden" || !tool, shown: ToolId | null = !desk || !shut ? tool : f0.fronting ? "backdrop" : bar === "shape" || bar === "corner" || bar === "draw" ? (f0.maskDraft ? "mask" : f0.sel ? "media" : "add") : bar === "other" ? "panel" : f0.surfaces.length ? "more" : "add";
+  const props = { session, update, live, advanced, perform: perform.on, toast, setFocusRight, setBusy, section: shown, sheetTop: snap === "peek" && !desk && !onMap ? sheetTop(snap, vh) : undefined, toolsAt, topClear: desk ? 0 : Math.max(0, 62 - (box?.top ?? 0)),
+    onPan: zoom.zoom > 1 && box ? (dx: number, dy: number) => setLook((l) => panned(room, shape, l, dx, dy)) : undefined, hideTools: desk ? undefined : () => { close(); setBarHidden(true); }, openTool: (t: ToolId) => open(t),
     openSheet: () => open(session.mode === "frames" ? "more" : "panel"), peekSheet: close, closeSheet: close };
   const panelDef = tab === "show" || tab === "live" || tab === "out" ? null : MODES.find((m) => m.id === tab)!;
 
+  const toPage = (t: "band" | "sensory") => { if (!onMap) { update({ mode: "frames" }); setTab("frames"); } open(t); };
   const pickTab = (t: Tab) => {
     setTab(t);
     if (t === "show" || t === "live" || t === "out") return open("panel");
@@ -98,7 +117,7 @@ export function App() {
     const r = await startBlank();
     if (r === "failed") return toast("Couldn't save this show, so it's still open. The device may be out of storage.");
     setTab("frames"); setSnap("hidden"); setBarHidden(false);
-    toast(r === "new" ? "Blank session ready. Your last show is in Shows." : "This session is already blank.");
+    toast(r === "new" ? "Blank show ready. Your last one is in Shows." : "This show is already blank.");
   };
   const f = session.frames;
   const onItem = (i: BarItem) => {
@@ -112,7 +131,7 @@ export function App() {
   };
   const onNudge = (dx: number, dy: number) => {
     const s = f.surfaces.find((x) => x.id === f.sel);
-    if (s?.locked) return toast("This shape is locked. Unlock it in More, with Advanced on.");
+    if (s?.locked) return toast("This shape is locked. Unlock it in Shapes.");
     if (s) update({ frames: { ...f, surfaces: keepBox(f.surfaces, f.surfaces.map((x) => (x.id === s.id ? nudgeShape(x, f.selCorner, dx, dy) : x))) } });
   };
   const litNow = litCue(session), nCues = (session.cues?.length ?? 0) + (session.scenes ?? []).reduce((a, x) => a + x.cues.length, 0);
@@ -127,53 +146,51 @@ export function App() {
   const body = <>
         {shown === "modes" && <div className="mode-list">
           <div className="brand wide"><Brand /></div>
-          <button className="new-blank" onClick={onBlank}><b>＋ New blank session</b><small>Saves this one first</small></button>
-          {tabs.filter((t) => !MORE_TABS.includes(t.id as ModeId)).map((t) => <button key={t.id} className={t.id === session.mode ? "on" : ""} aria-current={t.id === session.mode ? "page" : undefined} onClick={() => pickTab(t.id)}><b>{t.name}</b><small>{t.note}</small></button>)}
-          <button onClick={() => { if (session.mode !== "frames") { update({ mode: "frames" }); setTab("frames"); } open("band"); }}><b>Band</b><small>Looks, words and big moments for the night</small></button>
-          <button onClick={() => { if (session.mode !== "frames") { update({ mode: "frames" }); setTab("frames"); } open("sensory"); }}><b>Sensory</b><small>A calm space someone can control themselves</small></button>
-          <button className={`wide ${MORE_TABS.includes(session.mode) ? "on" : ""}`} onClick={() => open("progress")}><b>Extras ›</b><small>Still being built: Ghost planner, Railway and 3D scene</small></button>
-        </div>}
-        {shown === "progress" && <div className="mode-list">
-          <p className="note wide">Still being built. Have a look around, but expect rough edges.</p>
-          {tabs.filter((t) => MORE_TABS.includes(t.id as ModeId)).map((t) => <button key={t.id} className={t.id === session.mode ? "on" : ""} aria-current={t.id === session.mode ? "page" : undefined} onClick={() => pickTab(t.id)}><b>{t.name}</b><small>{t.note}</small></button>)}
-          <button className="wide" onClick={() => open("modes")}><b>‹ Back to the menu</b></button>
+          <button className="new-blank" onClick={onBlank}><b>＋ New blank show</b><small>Saves this one first</small></button>
+          {tabs.map((t) => <button key={t.id} className={t.id === session.mode ? "on" : ""} aria-current={t.id === session.mode ? "page" : undefined} onClick={() => pickTab(t.id)}><b>{t.name}</b><small>{t.note}</small></button>)}
+          <button onClick={() => toPage("band")}><b>Band</b><small>Looks, words and big moments for the night</small></button>
+          <button onClick={() => toPage("sensory")}><b>Sensory</b><small>A calm space someone can control themselves</small></button>
         </div>}
         {shown === "band" && <BandPanel session={session} update={update} live={live} toast={toast} pads={!desk} />}
         {shown === "sensory" && <SensoryPanel session={session} update={update} live={live} toast={toast} dock={desk} />}
-        <div hidden={shown === "modes" || shown === "band" || shown === "sensory" || shown === "progress"}>
-          {panelDef ? <panelDef.Panel {...props} /> : tab === "live" && !desk ? <CueDeck session={session} update={update} live={live} toast={toast} /> : tab === "live" || tab === "out" ? <OutputPanel dock={desk} session={session} update={update} live={live} toast={toast} /> : <ShowPanel session={session} replace={replace} startBlank={onBlank} update={update} seed={seed} toast={toast} />}
+        <div hidden={shown === "modes" || shown === "band" || shown === "sensory"}>
+          {panelDef ? <panelDef.Panel {...props} /> : tab === "live" && !desk ? <CueDeck session={session} update={update} live={live} toast={toast} /> : tab === "live" || tab === "out" ? <OutputPanel dock={desk} session={session} update={update} live={live} toast={toast} /> : <ShowPanel session={session} replace={replace} startBlank={onBlank} update={update} toast={toast} />}
         </div>
   </>;
-  const place = shut ? (session.mode === "frames" ? "map" : "progress") : shown === "band" || shown === "sensory" ? shown : shown === "panel" && tab === "show" ? tab : shown === "panel" && (tab === "live" || tab === "out") ? "out" : shown === "modes" || shown === "progress" ? "progress" : session.mode === "frames" ? "map" : "progress";
+  const place = shut ? (onMap ? "map" : "ghost") : shown === "band" || shown === "sensory" ? shown : shown === "panel" && tab === "show" ? "show" : shown === "panel" && (tab === "live" || tab === "out") ? "out" : onMap ? "map" : "ghost";
   const toMap = () => { if (session.mode !== "frames") update({ mode: "frames" }); setTab("frames"); setSnap("hidden"); setTool(null); };
-  const tools = session.mode === "frames" ? BAR[bar === "corner" || bar === "draw" && f0.sel ? "shape" : bar === "shape" ? "shape" : "idle"].filter((i) => !["undo", "redo"].includes(i)) : [];
+  const tools = session.mode === "frames" ? BAR[bar === "corner" || bar === "draw" && f0.sel ? "shape" : bar === "shape" ? "shape" : "idle"].filter((i) => !["undo", "redo"].includes(i)).flatMap((i): BarItem[] => (i === "more" && f0.sel ? ["shapes", "more"] : [i])) : [];
   const ready = session.mode !== "frames" || f.surfaces.length > 0; // nothing to perform yet: the next step is Add
-  // the laptop's bottom row stays slim until there are cues, and its right side suits the page
+  // the laptop's bottom row stays slim until there are cues, and only Band and Sensory put anything beside them
   const hasShow = pagesOf(session).some((p) => p.cues.length || p.song) || !!session.scenes?.length;
-  const calm = !!session.sensory?.on || place === "sensory", pads = !calm && (place === "band" || hasShow || deckOpen), slim = !calm && !pads;
+  const calm = !!session.sensory?.on || place === "sensory", pads = !calm && place === "band", slim = !calm && !hasShow && !deckOpen;
+  if (desk && onMap) Object.assign(box!, deskSet.box(true, slim));
   const page = !shut && isPage(tool, tab);
   const advBtn = hasAdvanced(shown, tab, session) && <button className={`adv-btn ${advanced ? "on" : ""}`} role="switch" aria-checked={advanced} onPointerDown={(e) => e.stopPropagation()} onClick={() => setAdvanced(!advanced)} title="Show every setting">{advanced ? "Advanced ✓" : "Advanced"}</button>;
+  const here = page && tool !== "modes" ? title : def.name;
   const goPerform = () => { close(); perform.enter(); playEverything(); };
 
   return (
     <LoopContext value={{ session, update }}>
     <div className={perform.on ? "perform" : desk ? `desk ${slim ? "slim" : ""}` : ""}>
-      <OutputWrap o={outputOf(session)} active={perform.on} blackout={session.frames.blackout} box={desk ? deskSet.box(session.mode === "frames", slim) : small}>
+      {/* The empty space round the picture lets go of a shape, the same as tapping empty space in it. */}
+      {!perform.on && onMap && box && <div className="beside" onPointerDown={() => { const f = session.frames; if (f.sel && !f.picking && !f.fronting && !f.shapeDraft && !f.maskDraft) update({ frames: { ...f, sel: undefined, selCorner: undefined, selCell: undefined, selMask: undefined } }); }} />}
+      <OutputWrap o={outputOf(session)} active={perform.on} blackout={session.frames.blackout} box={desk && !onMap ? deskSet.box(false, slim) : box}>
         <ErrorBoundary resetKey={session.mode}><def.Stage {...props} /></ErrorBoundary>
         {perform.on && session.output?.guides && session.mode === "frames" && !session.frames.ruler && <Guides s={session} />}
       </OutputWrap>
-      {perform.on && <ExitPerform awake={perform.awake} onExit={perform.exit} />}
-      {perform.on && <div className="perform-hint">Double-tap, Esc or ✕ to exit</div>}
+      {perform.on && <ExitPerform awake={perform.awake} touch={isPhone()} onExit={perform.exit} />}
+      {perform.on && <div className={`perform-hint ${isPhone() ? "touch" : ""}`}>{isPhone() ? <>{nCues > 0 && <>Swipe sideways for the next cue<br /></>}Swipe down for black, up to bring it back{upright && !o.tall && onMap && <><br />Turn your phone sideways to fill the screen</>}</> : "Esc or ✕ to exit"}</div>}
       {desk && <>
         <aside className="desk-left" aria-label="Controls">
           <h1 className="brand"><Brand /></h1>
           <nav className="desk-places" aria-label="Parts of the app">
             <button className={place === "map" ? "on" : ""} aria-pressed={place === "map"} onClick={toMap}>Map</button>
-            <button className={place === "band" ? "on" : ""} aria-pressed={place === "band"} onClick={() => { if (session.mode !== "frames") { update({ mode: "frames" }); setTab("frames"); } open("band"); }}>Band</button>
-            <button className={place === "sensory" ? "on" : ""} aria-pressed={place === "sensory"} onClick={() => { if (session.mode !== "frames") { update({ mode: "frames" }); setTab("frames"); } open("sensory"); }}>Sensory</button>
+            <button className={place === "band" ? "on" : ""} aria-pressed={place === "band"} onClick={() => toPage("band")}>Band</button>
+            <button className={place === "sensory" ? "on" : ""} aria-pressed={place === "sensory"} onClick={() => toPage("sensory")}>Sensory</button>
+            <button className={place === "ghost" ? "on" : ""} aria-pressed={place === "ghost"} onClick={() => pickTab("ghost")}>Ghost</button>
             <button className={place === "out" ? "on" : ""} aria-pressed={place === "out"} onClick={() => pickTab("out")}>Output</button>
             <button className={place === "show" ? "on" : ""} aria-pressed={place === "show"} onClick={() => pickTab("show")}>Shows</button>
-            <button className={place === "progress" ? "on" : ""} aria-pressed={place === "progress"} onClick={() => open("progress")}>Extras</button>
           </nav>
           {place === "map" && <div className="desk-tools" role="toolbar" aria-label={f0.sel ? "Shape tools" : "Tools"}>{tools.map((i) => <button key={i} className={shown === i ? "on" : ""} aria-pressed={shown === i} onClick={() => onItem(i)}><Icon id={i} />{LABEL[i]}</button>)}</div>}
           <div className="sheet-head"><h2>{title}</h2>{advBtn}</div>
@@ -189,35 +206,36 @@ export function App() {
           <button className={projecting ? "lit" : ""} onClick={() => pickTab("out")}><Icon id="projector" />{projecting ? "Projector on" : "Projector"}</button>
           <button className={ready ? "main" : ""} onClick={goPerform}><Icon id="perform" />Perform</button>
         </div>
-        <section className="desk-bottom" aria-label="Show controls">
-          {slim ? <div className="desk-slim"><b>Cues</b><span>Save what's on screen as a button, ready for the show.</span>
-            <button className="btn" disabled={!f.surfaces.length} onClick={onAddCue}>＋ Add this look</button><button className="btn" onClick={() => setDeckOpen(true)}>Open cues</button></div> : <>
+        <section className={`desk-bottom ${calm || pads ? "" : "solo"}`} aria-label="Show controls">
+          {slim ? <div className="desk-slim"><b>Cues</b>{!pads && <span>Save what's on screen as a button, ready for the show.</span>}{pads && <i />}
+            {pads && <HitPads hit={live.pad} slim />}
+            <button className="btn" disabled={!f.surfaces.length} onClick={onAddCue}>＋ Save cue</button><button className="btn" onClick={() => setDeckOpen(true)}>Open cues</button></div> : <>
           <div className="desk-deck">{deckOpen && !hasShow && <button className="mode-btn upd" onClick={() => setDeckOpen(false)}>Hide cues</button>}{litNow?.changed && <button className="mode-btn upd" onClick={() => { update(updateLook(session, litNow.page.id, litNow.cue.id, takeThumb(session))); toast(`${litNow.cue.name} updated to what's on screen`); }}>⟳ Update {litNow.cue.name}</button>}<CueDeck session={session} update={update} live={live} toast={toast} /></div>
-          <div className="desk-play">{calm ? <Comfort s={session.sensory} onChange={live.setSensory} onQuiet={live.quiet} /> : <><HitPads hit={live.pad} /></>}</div></>}
+          {(calm || pads) && <div className="desk-play">{calm ? <Comfort s={session.sensory} onChange={live.setSensory} onQuiet={live.quiet} /> : <HitPads hit={live.pad} />}</div>}</>}
         </section>
       </>}
       {!perform.on && !desk && <>
-        <div className={`topbar ${busy ? "busy" : ""} ${snap !== "hidden" ? "panel-open" : ""}`}>
-          <button className="mode-btn" aria-label={`${def.name}. Go to another part of the app`} aria-expanded={tool === "modes" && snap !== "hidden"} onClick={() => ((tool === "modes" || tool === "progress") && snap !== "hidden" ? close() : open("modes"))}><Icon id="modes" />{def.name}</button>
+        <div className={`topbar ${busy ? "busy" : ""} ${snap !== "hidden" ? "panel-open" : ""}`} style={lay.side ? { right: lay.side + 12 } : undefined}>
+          <button className="mode-btn" aria-label={`${here}. Go to another part of the app`} aria-expanded={tool === "modes" && snap !== "hidden"} onClick={() => (tool === "modes" && snap !== "hidden" ? close() : open("modes"))}><Icon id="modes" />{here}</button>
           {!barHidden && bar !== "draw" && bar !== "pick" && session.mode === "frames" && (snap === "hidden" || tab !== "live") && <div className="cue-quick">
             <button className={`mode-btn ${litNow ? "live-on" : ""}`} aria-label="Open cues and scenes" onClick={() => pickTab("live")}>Cues{nCues > 0 && <small>{nCues}</small>}</button>
             {litNow?.changed && <button className="mode-btn upd" onClick={() => { update(updateLook(session, litNow.page.id, litNow.cue.id, takeThumb(session))); toast(`${litNow.cue.name} updated to what's on screen`); }}>⟳ Update {litNow.cue.name}</button>}
-            <button className="mode-btn add-cue" disabled={!f.surfaces.length} onClick={onAddCue}>＋ Add to cues</button>
+            <button className="mode-btn add-cue" disabled={!f.surfaces.length} onClick={onAddCue}>＋ Save cue</button>
           </div>}
           {!isPhone() && !barHidden && snap === "hidden" && bar !== "draw" && bar !== "pick" && <button className={`mode-btn to-right ${projecting ? "live-on" : ""}`} onClick={() => pickTab("out")}><Icon id="projector" />{projecting ? "Projector on" : "Projector"}</button>}
           {deskSet.fits && snap === "hidden" && <button className="mode-btn" onClick={() => deskSet.set(true)}>Show panels</button>}
-          {!barHidden && snap === "hidden" && bar !== "draw" && bar !== "pick" && <button className="mode-btn" onClick={() => setBarHidden(true)}>Hide tools</button>}
           {!barHidden && !cuesOpen && bar !== "draw" && bar !== "pick" && <button className={`mode-btn go-perform ${ready ? "main" : ""}`} onClick={goPerform}><Icon id="perform" />Perform</button>}
           {f.blackout && session.mode === "frames" && <button className="mode-btn dark-on" onClick={() => live.blackout(false)}>End blackout</button>}
         </div>
+        {toolsAt && onMap && f.surfaces.length > 0 && bar !== "pick" && !busy && <button className={`zoom-btn ${look.zoom > 1 ? "on" : ""}`} style={{ top: toolsAt.y }} aria-label={`Zoom: ${look.zoom} times. Tap to change`} onClick={() => setLook((l) => { const z = ZOOMS[(ZOOMS.indexOf(l.zoom) + 1) % ZOOMS.length]; return { zoom: z, ...(picked ? middle(picked.corners) : z === 1 ? { x: 0.5, y: 0.5 } : { x: l.x, y: l.y }) }; })}><Pic id="zoom" size={18} />{look.zoom}×</button>}
         {bar === "shape" && !barHidden && snap === "hidden" && !f.selMask && !f.blackout && <FxStepper f={f} busy={busy} onChange={(frames) => update({ frames })} onOpen={() => onItem("media")} />}
         {barHidden && bar !== "draw" ? <Fab onClick={() => setBarHidden(false)} left={focusRight} />
           : !page && <Toolbar bar={bar} tool={snap === "hidden" ? null : tool} busy={busy} empty={!f.surfaces.length} canUndo={canUndo} canRedo={canRedo} onItem={onItem} onNudge={onNudge} />}
       </>}
-      {!desk && <Sheet snap={snap} onSnap={(s) => (s === "hidden" ? close() : setSnap(s))} label={title} wide={tool === "panel" && tab === "live"} bare={isPage(tool, tab)} header={
+      {!desk && <Sheet snap={snap} onSnap={(s) => (s === "hidden" ? close() : setSnap(s))} label={title} side={lay.side || undefined} wide={onCues} bare={isPage(tool, tab)} header={
         <div className="sheet-head">
           <h2>{title}</h2>
-          {isPage(tool, tab) && tool !== "modes" && tool !== "progress" && <button className="adv-btn" disabled={!canUndo} onPointerDown={(e) => e.stopPropagation()} onClick={undo}>Undo</button>}
+          {isPage(tool, tab) && tool !== "modes" && <button className="adv-btn" disabled={!canUndo} onPointerDown={(e) => e.stopPropagation()} onClick={undo}>Undo</button>}
           {cuesOpen && <><button className="adv-btn" onPointerDown={(e) => e.stopPropagation()} onClick={() => { close(); perform.enter(); playEverything(); }}>▶ Perform</button></>}
           {advBtn}
           <button className="icon-btn" aria-label="Close" onPointerDown={(e) => e.stopPropagation()} onClick={close}>✕</button>

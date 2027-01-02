@@ -1,5 +1,5 @@
 // One place for every saved shape of data, so modes and storage agree.
-export type ModeId = "frames" | "ghost" | "scene" | "fx" | "railway";
+export type ModeId = "frames" | "ghost" | "fx";
 export type Pt = { x: number; y: number }; // 0–1 fractions of the stage
 export type Quad = [Pt, Pt, Pt, Pt]; // TL, TR, BR, BL
 
@@ -15,7 +15,8 @@ export type Fit = "fit" | "fill" | "stretch";
 export type ClipSet = { in?: number; out?: number; speed?: number; late?: number };
 /** What a shape (or one window of it) shows. */
 export type ColourFill = { style: "solid" | "linear" | "radial"; a: string; b: string; angle: number };
-export type Content = { kind: "media" | "colour" | "effects" | "none"; mediaId?: string; fit?: Fit; clip?: ClipSet; colour?: ColourFill; effects?: Effect[] };
+export type Content = { kind: "media" | "colour" | "effects" | "none"; mediaId?: string; fit?: Fit; clip?: ClipSet; colour?: ColourFill; effects?: Effect[];
+  /** What's inside turned (degrees), enlarged, moved (shares of the shape) or flipped. Left out: as it comes. */ place?: { turn?: number; zoom?: number; x?: number; y?: number; flipX?: boolean; flipY?: boolean } };
 /** A window inside a multi-window frame, in 0–1 of the shape's own box. */
 export type Cell = { id: string; x: number; y: number; w: number; h: number; shape: ShapeId; content: Content };
 /** A mask in 0–1 of the shape's own box. "free" masks use points; the rest fill their box. */
@@ -44,18 +45,23 @@ export type Surface = {
   box?: string; face?: "front" | "top" | "left" | "right" | "round" | "ball";
   /** Part of something round, and how deep its curve is as a share of its height. */ round?: "side" | "lid" | "ball"; deep?: number;
   /** Eyes. On anything. */ googly?: boolean;
+  /** How far it has been turned from upright, in degrees. The corners already include it. */ turn?: number;
+  /** Left out of the picture, but kept on the map. */ hidden?: boolean;
+  /** Colour controls: 1 is as made, and hue is degrees round the colour wheel. */ contrast?: number; saturation?: number; hue?: number;
 };
 export type FramesState = {
   surfaces: Surface[]; test: boolean; blackout: boolean; sel?: string; selCorner?: number;
   selCell?: string; selMask?: string; maskDraft?: Pt[];
   /** Drawing a new shape by tapping its corners on the stage (0–1 of the stage). */
   shapeDraft?: Pt[];
-  /** What shows behind the shapes: black (for projecting), a photo, or a 3D scene from the Scene tab. */
   /** The two lines for measuring the projection are showing. */
   ruler?: boolean;
   /** Shapes picked for Line up, and whether taps on the stage pick them. */
   pick?: string[]; picking?: boolean;
-  bg?: { kind: "none" | "photo" | "camera" | "scene"; photoId?: string; fit?: "fit" | "fill"; scene?: string; view?: "audience" | "front" | "side" | "top"; inPerform?: boolean };
+  /** What shows behind the shapes: black (for projecting), a photo, or the camera. */
+  bg?: { kind: "none" | "photo" | "camera"; photoId?: string; fit?: "fit" | "fill"; inPerform?: boolean;
+    /** Preview: whoever is in the picture stands in front of the projection, along with anything tapped (0–1 of the picture). dim: the room's lights down, 0–1. */ front?: boolean; taps?: Pt[]; dim?: number };
+  /** Waiting for a tap on something to bring in front. */ fronting?: boolean;
 };
 
 export type GhostState = {
@@ -80,14 +86,6 @@ export type GhostAuto = {
   lux?: number; names?: boolean; seats?: boolean;
 };
 
-export type AssetKind = "stage" | "truss" | "speaker" | "amp" | "drums" | "mic" | "keyboard" | "screen" | "frame" | "pane" | "projector" | "person" | "seated" | "ghost" | "plinth" | "table";
-export type SceneItem = { id: string; kind: AssetKind; x: number; y?: number; z: number; rot: number; scale: number; mediaId?: string;
-  /** Projectors: what they throw when no media is picked, degrees of tilt, lamp off, and the model's figures. */
-  shows?: "map" | "grid"; tilt?: number; off?: boolean; lumens?: number; throwRatio?: number };
-export type ScenePlace = "drape" | "white" | "brick" | "station";
-export type SceneState = { preset: string; items: SceneItem[]; sel?: string; add?: AssetKind; cam?: { view: "front" | "top" | "side" | "audience" | "projector" | "person"; n: number };
-  place?: ScenePlace; lights?: "dark" | "dim" | "bright"; noHaze?: boolean; sizes?: boolean };
-
 export type EffectId = "wash" | "strobe" | "pulse" | "chase" | "sweep" | "sparkle" | "text" | "rainbow" | "scanner" | "fire" | "glitch" | "bars" | "media"
   | "plasma" | "tunnel" | "spiral" | "stripes" | "checker" | "starfield" | "snow" | "rain" | "smoke" | "bubbles"
   | "spotlight" | "outline" | "lightning" | "breathe" | "confetti" | "ripple"
@@ -107,12 +105,8 @@ export type Card = { id: string; words: string; design: Design; /** Instead of t
 export type FxShape = { id: string; points: Pt[]; effects: Effect[] };
 export type FxState = { backdropId?: string; bpm: number; shapes: FxShape[]; sel?: string; tool?: "select" | "draw" | "rect"; draft?: Pt[] };
 
-export type Spot = "bench" | "walk" | "door" | "edge";
-export type Passenger = { id: string; mediaId: string; spot: Spot; x: number; feet: number; scale: number; flip: boolean };
-export type RailwayState = { backdropId?: string; showBackdrop: boolean; passengers: Passenger[]; sel?: string; action: "walk" | "wave" | "bench" | "tip" };
-
 /** What one shape shows in a cue (its position is left alone). */
-export type SurfaceLook = Pick<Surface, "id" | "content" | "mediaId" | "fit" | "opacity" | "brightness" | "mat" | "masks" | "soft" | "googly"> & { cells?: { id: string; content: Content; shape: ShapeId }[] };
+export type SurfaceLook = Pick<Surface, "id" | "content" | "mediaId" | "fit" | "opacity" | "brightness" | "mat" | "masks" | "soft" | "googly" | "hidden" | "contrast" | "saturation" | "hue"> & { cells?: { id: string; content: Content; shape: ShapeId }[] };
 export type Cue = {
   id: string; name: string; fade: number; mode: ModeId;
   /** A small picture for its button, and the button's colour. */ thumb?: string; colour?: string;
@@ -142,18 +136,18 @@ export type Sensory = {
   /** How loud soft notes are, 0–1. Off to begin with. */ sound?: number;
 };
 export type MidiBind = { type: "note" | "pc" | "cc"; ch: number; num: number; do: MidiDo };
-/** A saved list of cues, kept apart from the list being worked on. (Not the 3D scene.) */
+/** A saved list of cues, kept apart from the list being worked on. */
 export type CueScene = { id: string; name: string; cues: Cue[]; loop?: boolean; song?: Song };
 /** A cue placed on a song: it has landed by `at` seconds. */
 export type Mark = { id: string; cue: string; at: number };
 /** A scene's timeline. peaks: the waveform, 0 to 99. early: seconds the cues run ahead when MIDI starts it. No mediaId: just time, no sound. */
 export type Song = { mediaId?: string; name: string; dur: number; peaks?: number[]; marks: Mark[]; early?: number };
 /** Applies to the whole picture when performing or in the output window. */
-export type OutputSettings = { flipH: boolean; flipV: boolean; rotate: 0 | 90 | 180 | 270; brightness: number; /** Shape outlines on the projector while lining up. */ guides?: boolean };
+export type OutputSettings = { flipH: boolean; flipV: boolean; rotate: 0 | 90 | 180 | 270; brightness: number; /** Shape outlines on the projector while lining up. */ guides?: boolean; /** The picture is taller than it is wide: a phone or projector standing on end. */ tall?: boolean };
 
 export type Session = {
   id: string; name: string; mode: ModeId; updated: number;
-  frames: FramesState; ghost: GhostState; scene: SceneState; fx: FxState; railway: RailwayState;
+  frames: FramesState; ghost: GhostState; fx: FxState;
   cues?: Cue[]; cueIdx?: number; cueLoop?: boolean;
   scenes?: CueScene[]; /** The scene GO, Back and cueIdx are working through; none means the cue list. */ playing?: string;
   /** The scene tab being looked at, and the first tab's name. */ page?: string; mainName?: string; mainSong?: Song;
@@ -173,9 +167,7 @@ export function newSession(mode: ModeId = "frames"): Session {
       preset: "custom", source: "projector", throwM: 0.57, figureCm: 9, view: "plan", fig: { x: 0.5, y: 0.5, scale: 1, flip: true },
       pane: { w: 60, h: 45, thicknessMm: 3, angleDeg: 45, material: "acrylic" },
     },
-    scene: { preset: "blank", items: [] },
     fx: { bpm: 120, shapes: [] },
-    railway: { showBackdrop: true, passengers: [], action: "walk" },
   };
 }
 

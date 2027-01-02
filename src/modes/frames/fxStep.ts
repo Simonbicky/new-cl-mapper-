@@ -1,11 +1,11 @@
 // Stepping through the effects from the stage, without opening a menu.
 import type { Content, Effect, FramesState } from "../../store/session";
 import { MOVES } from "../fx/textFx";
-import { EFFECTS } from "../fx/effects";
+import { EFFECTS, RETIRED } from "../fx/effects";
 import { surfaceContent } from "./layouts";
 
 /** What the arrows go through. Text and video need setting up first, and Dancefloor turns a camera on, so they stay in the menu. */
-export const STEPS = EFFECTS.filter((e) => !["text", "media", "dance", "band", "words"].includes(e.id)).map((e) => e.id);
+export const STEPS = EFFECTS.filter((e) => !["text", "media", "dance", "band", "words"].includes(e.id) && !RETIRED.has(e.id)).map((e) => e.id);
 
 const moveAt = (e: Effect) => Math.max(0, MOVES.findIndex((m) => m.id === (e.move ?? "scroll")));
 /** What the bar says: the name, and where it is in the list. */

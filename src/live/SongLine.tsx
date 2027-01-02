@@ -1,4 +1,5 @@
 // The song timeline: waveform on top, placed cues underneath, like one track in a music program.
+import { Pic } from "../shell/Pic";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Btn, Row, Slider } from "../shell/ui";
 import { addMedia, listMedia, mediaInfo } from "../store/db";
@@ -17,7 +18,7 @@ function ClockIn({ label, value, onChange }: { label: string; value: number; onC
 }
 
 export function SongLine({ session, page, update, live, toast, dropAt }: Props) {
-  const song = page.song, file = useRef<HTMLInputElement>(null), [busy, setBusy] = useState(false), [setup, setSetup] = useState(false);
+  const song = page.song, file = useRef<HTMLInputElement>(null), [busy, setBusy] = useState(false), [asking, setAsking] = useState(false), [setup, setSetup] = useState(false);
   const put = (s?: Song) => update(setSong(session, page.id, s));
   const pick = async (f?: File) => {
     if (!f) return;
@@ -36,8 +37,8 @@ export function SongLine({ session, page, update, live, toast, dropAt }: Props) 
   };
   const input = <input ref={file} type="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.flac,.ogg" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; pick(f); }} />;
   if (!song) return <div className="song-add">{input}
-    <button onClick={() => file.current?.click()} disabled={busy}>♪ {busy ? "Reading the song…" : "Add a song to this scene"}</button>
-    <button onClick={() => put({ name: "No song file", dur: 180, marks: [] })}>Use a blank timeline</button></div>;
+    <button aria-expanded={asking} onClick={() => setAsking(!asking)} disabled={busy}><Pic id="note" size={18} /> {busy ? "Reading the song…" : "Add a song"}</button>
+    {asking && <div className="song-ask"><button onClick={() => file.current?.click()} disabled={busy}>Choose a song file</button><button onClick={() => put({ name: "No song file", dur: 180, marks: [] })}>Blank timeline, no song</button></div>}</div>;
   return <>{input}<Line {...{ session, page, update, live, toast, dropAt, song, put, setup, setSetup }} onFile={() => file.current?.click()} busy={busy} /></>;
 }
 
@@ -90,7 +91,7 @@ function Line({ page, live, toast, dropAt, song, put, setup, setSetup, onFile, b
         <button className="song-btn" onClick={() => { if (playing) S.play(page.id, { from: 0, silent }); else S.seek(page.id, 0); }} aria-label="Back to the start">⏮</button>
         <button className={`song-btn rec ${S.rec && mine ? "on" : ""}`} aria-pressed={S.rec && mine} disabled={!page.cues.length} onClick={() => { const on = !(S.rec && mine); S.setRec(on); if (on && !playing) { S.play(page.id).then(() => S.setRec(true)); } }}>● {S.rec && mine ? "Recording" : "Record"}</button>
         <span className="song-time"><b ref={time}>0:00.0</b> / {clock(song.dur)}</span>
-        <span className="song-name">♪ {song.name}{silent ? " · silent" : ""}</span>
+        <span className="song-name">{song.name}{silent ? " · silent" : ""}</span>
         <button className="song-btn zoom" disabled={zoom <= 1} onClick={() => setZoom(zoom / 2)} aria-label="Zoom out">−</button>
         <button className="song-btn" disabled={zoom >= 16} onClick={() => setZoom(zoom * 2)} aria-label="Zoom in">＋</button>
         <button className="song-btn" aria-expanded={setup} aria-label="Song settings" onClick={() => setSetup(!setup)}>⋯</button>

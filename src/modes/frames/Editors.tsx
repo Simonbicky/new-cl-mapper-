@@ -7,7 +7,8 @@ import { LIVE_ID } from "../../media/live";
 import { Btn, Row, Seg, Slider, Toggle } from "../../shell/ui";
 import type { ColourFill, Content, Effect, EffectId, Mask, ShapeId } from "../../store/session";
 import type { ModeProps } from "../types";
-import { EFFECTS, LOOKS, makeEffect } from "../fx/effects";
+import { EFFECTS, makeEffect, startColour } from "../fx/effects";
+import { FxPicker } from "../fx/FxPicker";
 import { EffectRow, MicButton, TapButton } from "../fx/Panel";
 import { colourCss, defaultColour } from "./Content";
 import { LAYOUTS } from "./layouts";
@@ -92,15 +93,14 @@ function ColourEditor({ c, onChange }: { c: ColourFill; onChange: (c: ColourFill
         <div className="btns"><Btn onClick={() => set({ a: c.b, b: c.a })}>⇄ Swap colours</Btn></div>
       </>}
       {c.style === "linear" && <Slider label="Direction" tip="Which way the fade runs across the shape." value={c.angle} min={0} max={360} step={15} unit="°" onChange={(v) => set({ angle: v })} />}
-      <p className="note">To dim it without changing the colour, go to Look, turn on Advanced and use Brightness.</p>
+      <p className="note">To dim it without changing the colour, use Brightness in Look.</p>
     </>
   );
 }
 
 function EffectsEditor({ effects, onChange, advanced, props }: { effects: Effect[]; onChange: (e: Effect[]) => void; advanced: boolean; props: ModeProps }) {
   const [adding, setAdding] = useState(!effects.length);
-  const groups = [...new Set(EFFECTS.map((e) => e.group))];
-  const add = (id: EffectId) => { onChange([...effects, makeEffect(id, EFFECTS.find((x) => x.id === id)?.color ?? (id === "snow" || id === "starfield" || id === "sparkle" ? "#ffffff" : "#f5b04c"))]); setAdding(false); };
+  const add = (id: EffectId) => { onChange([...effects, makeEffect(id, startColour(id))]); setAdding(false); };
   return (
     <>
       {effects.map((e, i) => (
@@ -113,21 +113,8 @@ function EffectsEditor({ effects, onChange, advanced, props }: { effects: Effect
         </div>
       ))}
       {adding ? (
-        <div className="fx-library">
-          {groups.map((g) => (
-            <div key={g}>
-              <div className="grid-label">{g}</div>
-              <div className="chip-grid tiny">
-                {EFFECTS.filter((x) => x.group === g && x.id !== "media").map((x) => <button key={x.id} className="chip" onClick={() => add(x.id)}>{x.label}</button>)}
-              </div>
-            </div>
-          ))}
-          <div className="grid-label">Ready-made looks</div>
-          <div className="chip-grid tiny">
-            {LOOKS.map((l) => <button key={l.name} className="chip" onClick={() => { onChange(l.effects()); setAdding(false); }}>{l.name}</button>)}
-          </div>
-          {effects.length > 0 && <div className="btns"><Btn onClick={() => setAdding(false)}>Cancel</Btn></div>}
-        </div>
+        <><FxPicker onPick={add} onLook={(l) => { onChange(l); setAdding(false); }} />
+          {effects.length > 0 && <div className="btns"><Btn onClick={() => setAdding(false)}>Cancel</Btn></div>}</>
       ) : (
         <div className="btns"><Btn kind="primary" onClick={() => setAdding(true)}>＋ Add effect</Btn></div>
       )}

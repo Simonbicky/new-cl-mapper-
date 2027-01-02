@@ -5,6 +5,8 @@ import { ProjectorPanel } from "./ProjectorPanel";
 import { remoteLink } from "./remote";
 import { isPhone } from "../media/webcam";
 import { outputOf, type Live } from "./useLive";
+import { stageAspect } from "./projector";
+import { refit } from "../modes/frames/turn";
 import { ExitFadeToggle } from "../shell/ExitPerform";
 
 
@@ -22,6 +24,7 @@ export function OutputPanel({ session, update, live, toast, dock }: { session: S
         <Toggle label="Mirror left–right" tip="For rear projection, or a projector behind the screen." value={o.flipH} onChange={(v) => setO({ flipH: v })} />
         <Toggle label="Flip upside down" tip="For a projector hanging from the ceiling." value={o.flipV} onChange={(v) => setO({ flipV: v })} />
         <Row label="Rotate" tip="For a projector on its side, or a portrait screen."><Seg value={String(o.rotate) as "0" | "90" | "180" | "270"} onChange={(v) => setO({ rotate: +v as OutputSettings["rotate"] })} options={[{ id: "0", label: "0°" }, { id: "90", label: "90°" }, { id: "180", label: "180°" }, { id: "270", label: "270°" }]} /></Row>
+        {isPhone() && <Row label="Picture shape" tip="The shape of the picture going out. Wide is right for a projector or TV. Tall is for a phone or screen standing on its end, such as a phone inside a ghost box. Shapes you've already made keep their proportions, but they will need lining up again."><Seg value={o.tall ? "tall" : "wide"} onChange={(v) => { const tall = v === "tall" || undefined, a = stageAspect(); if (!!tall === !!o.tall) return; update({ output: { ...o, tall }, frames: { ...session.frames, surfaces: refit(session.frames.surfaces, a, 1 / a) } }); }} options={[{ id: "wide", label: "Wide" }, { id: "tall", label: "Tall" }]} /></Row>}
         <Slider label="Master brightness" tip="Dims or boosts everything at once." value={o.brightness} min={0} max={1.5} onChange={(v) => setO({ brightness: v })} format={(v) => `${Math.round(v * 100)}%`} />
         <ExitFadeToggle />
       </Group>
@@ -43,7 +46,7 @@ function RemoteGroup({ live, toast }: { live: Live; toast: (m: string) => void }
           <p className="note">On the other phone, open <b>{remoteLink(live.remote.code).replace(/^https?:\/\//, "")}</b> — or open the app there, go to Output › Use this phone as a remote, and type the code.</p>
           <div className="btns">
             <Btn onClick={() => { navigator.clipboard?.writeText(remoteLink(live.remote.code)).then(() => toast("Link copied — send it to the other phone"), () => toast(remoteLink(live.remote.code))); }}>Copy link</Btn>
-            {navigator.share && <Btn onClick={() => navigator.share({ title: "Tree Frames remote", url: remoteLink(live.remote.code) }).catch(() => {})}>Share link</Btn>}
+            {navigator.share && <Btn onClick={() => navigator.share({ title: "Mapster remote", url: remoteLink(live.remote.code) }).catch(() => {})}>Share link</Btn>}
             <Btn onClick={live.remote.newCode}>New code</Btn>
           </div>
           <p className={live.remote.status.state === "error" ? "warn" : "note"}>

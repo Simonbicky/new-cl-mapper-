@@ -10,7 +10,7 @@ import { SongLine } from "./SongLine";
 import { takeThumb } from "./thumb";
 import type { Auto, Live } from "./useLive";
 
-const MODE_NAME: Record<string, string> = { frames: "Map", ghost: "Ghost", scene: "3D scene", fx: "FX", railway: "Railway" };
+const MODE_NAME: Record<string, string> = { frames: "Map", ghost: "Ghost" };
 type Drag = { id: string; from: PageId; x: number; y: number; over?: string; tab?: PageId; line?: number };
 
 export function CueDeck({ session, update, live, toast }: { session: Session; update: (p: Partial<Session>) => void; live: Live; toast: (m: string) => void }) {
@@ -88,9 +88,9 @@ export function CueDeck({ session, update, live, toast }: { session: Session; up
             {lit && live.auto && <Bar auto={live.auto} />}
           </div>;
         })}
-        <button className="cue-tile add" data-cue="end" onClick={add}><span>＋</span>Add this look</button>
+        <button className="cue-tile add" data-cue="end" onClick={add}><span>＋</span>Save cue</button>
       </div>
-      {!page.cues.length && <p className="note">Set up a look on the Map, then tap <b>Add this look</b>. Each cue remembers what every shape shows, but not where the shapes are.</p>}
+      {!page.cues.length && <p className="note">Set up a look on the Map, then tap <b>Save cue</b>. Each cue remembers what every shape shows, but not where the shapes are.</p>}
 
       {sel && <div className="deck-edit" key={sel.id}>
         <Row label="Name"><input className="name-in" aria-label="Cue name" value={sel.name} onChange={(e) => edit({ name: e.target.value })} /></Row>
@@ -102,7 +102,7 @@ export function CueDeck({ session, update, live, toast }: { session: Session; up
           {!!sel.hold && <Row label="Then"><Seg value={sel.end ?? "next"} onChange={(v) => edit({ end: v === "stop" ? "stop" : undefined })} options={[{ id: "next", label: "Next cue" }, { id: "stop", label: "■ Stop" }]} /></Row>}
         </>}
         <div className="btns">
-          <Btn kind="primary" onClick={() => { update(updateLook(session, page.id, sel.id, takeThumb(session))); toast(`${sel.name} now shows what's on screen`); }}>⟳ Save what's on screen here</Btn>
+          <Btn kind="primary" onClick={() => { update(updateLook(session, page.id, sel.id, takeThumb(session))); toast(`${sel.name} now shows what's on screen`); }}>⟳ Replace with what's on screen</Btn>
           <Btn onClick={() => update(copyCue(session, page.id, sel.id))}>Duplicate</Btn>
           <Btn kind="danger" onClick={() => { if (confirm(`Delete “${sel.name}”?`)) { update(removeCue(session, page.id, sel.id)); setOpen(null); } }}>Delete</Btn>
           <Btn onClick={() => setOpen(null)}>Done</Btn>

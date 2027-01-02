@@ -13,7 +13,6 @@ describe("new blank session", () => {
   it("any real work counts as not blank, so it gets saved first", () => {
     const s = newSession();
     expect(isBlank({ ...s, frames: addSurface(s.frames, "rect") })).toBe(false);
-    expect(isBlank({ ...s, scene: { ...s.scene, items: [{ id: "a", kind: "amp", x: 0, z: 0, rot: 0, scale: 1 }] } })).toBe(false);
     expect(isBlank({ ...s, output: { flipH: true, flipV: false, rotate: 0, brightness: 1 } })).toBe(false);
     expect(isBlank({ ...s, frames: { ...s.frames, bg: { kind: "photo", photoId: "x" } } })).toBe(false);
   });

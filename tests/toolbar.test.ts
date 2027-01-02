@@ -14,20 +14,20 @@ describe("toolbar", () => {
     expect(at({ sel: s.id, selCorner: 0 })).toBe("corner");
     expect(at({ shapeDraft: [] })).toBe("draw");
     expect(at({ picking: true })).toBe("pick");
-    expect(barFor(newSession("scene"))).toBe("other");
+    expect(barFor(newSession("ghost"))).toBe("other");
   });
   it("ignores a corner left over from a shape that is gone", () => expect(at({ sel: "gone", selCorner: 2 })).toBe("idle"));
   it("always has a way to undo while editing", () => { for (const b of ["idle", "shape", "corner", "other"] as const) expect(BAR[b]).toContain("undo"); });
   it("makes way for whole pages, not for the stage's own tools", () => {
-    for (const t of ["modes", "progress", "band", "sensory"] as const) expect(isPage(t, "frames")).toBe(true);
+    for (const t of ["modes", "band", "sensory"] as const) expect(isPage(t, "frames")).toBe(true);
     for (const t of ["show", "live", "out"] as const) expect(isPage("panel", t)).toBe(true);
     expect(isPage("panel", "ghost")).toBe(false); expect(isPage("media", "frames")).toBe(false); expect(isPage(null, "frames")).toBe(false);
   });
   it("offers Advanced only where it does something", () => {
     const n = newSession("frames"), one = { ...n, frames: { ...n.frames, surfaces: [s], sel: s.id } };
-    for (const t of ["add", "backdrop", "band", "sensory", "modes"] as const) expect(hasAdvanced(t, "frames", one)).toBe(false);
+    for (const t of ["add", "shapes", "more", "backdrop", "band", "sensory", "modes"] as const) expect(hasAdvanced(t, "frames", one)).toBe(false);
     for (const t of ["show", "live", "out"] as const) expect(hasAdvanced("panel", t, one)).toBe(false);
-    for (const t of ["warp", "look", "more"] as const) expect(hasAdvanced(t, "frames", one)).toBe(true);
+    for (const t of ["warp", "look"] as const) expect(hasAdvanced(t, "frames", one)).toBe(true);
     expect(hasAdvanced("media", "frames", one)).toBe(false); expect(hasAdvanced("mask", "frames", one)).toBe(false);
     expect(hasAdvanced("panel", "ghost", newSession("ghost"))).toBe(true);
   });
@@ -35,6 +35,7 @@ describe("toolbar", () => {
     expect(toolStillFits("mask", "idle")).toBe(false);
     expect(toolStillFits("mask", "corner")).toBe(true);
     expect(toolStillFits("add", "shape")).toBe(false);
+    expect(toolStillFits("shapes", "shape")).toBe(true); // picking from the list must not close the list
   });
 });
 

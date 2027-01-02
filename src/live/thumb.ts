@@ -1,11 +1,12 @@
 // A small picture of the Map for a cue's button.
 import type { Session } from "../store/session";
-import { drawMap } from "../modes/scene/mapPicture";
+import { stageAspect } from "./projector";
+import { drawMap } from "../modes/frames/mapPicture";
 
 export function takeThumb(s: Session): string | undefined {
   if (s.mode !== "frames" || !s.frames.surfaces.length) return undefined;
   try {
-    const pts = s.frames.surfaces.flatMap((x) => x.corners), a = innerWidth / Math.max(1, innerHeight);
+    const pts = s.frames.surfaces.flatMap((x) => x.corners), a = stageAspect();
     const c = Object.assign(document.createElement("canvas"), { width: 240, height: 150 }), x = c.getContext("2d")!;
     // zoom in on the shapes, so a small frame on a big wall can still be made out
     const x0 = Math.min(...pts.map((p) => p.x)), x1 = Math.max(...pts.map((p) => p.x)), y0 = Math.min(...pts.map((p) => p.y)), y1 = Math.max(...pts.map((p) => p.y));

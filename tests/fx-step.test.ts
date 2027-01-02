@@ -16,7 +16,7 @@ describe("stepping through effects", () => {
   it("includes strobe, skips text and video, and can leave them", () => {
     expect(nextEffect(makeEffect("pulse"), 1).id).toBe("strobe"); expect(STEPS).not.toContain("text"); expect(STEPS).not.toContain("media");
     expect(nextEffect(makeEffect("media"), 1).id).toBe("wash"); expect(nextEffect(makeEffect("media"), -1).id).toBe("scope");
-    const w = nextEffect(makeEffect("text"), 1); expect(w).toMatchObject({ id: "text", text: "VERTIGO", move: "still" }); expect(nextEffect(nextEffect(w, -1), -1).move).toBe("glitch");
+    const w = nextEffect(makeEffect("text"), 1); expect(w).toMatchObject({ id: "text", text: "Your text", move: "still" }); expect(nextEffect(nextEffect(w, -1), -1).move).toBe("glitch");
   });
   it("changes only the top effect and keeps its settings", () => {
     const f = stepFx({ ...blank(), surfaces: [s], sel: "a" }, 1), e = f.surfaces[0].content!.effects!;

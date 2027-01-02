@@ -21,6 +21,9 @@ function line(surfaces: Surface[], aspect: number) {
   const mid = [...list].sort((a, b) => a.x + a.w / 2 - b.x - b.w / 2)[Math.floor((list.length - 1) / 2)]?.id;
   group = new Map(list.map((p) => [p.id, { x: p.x - x0, y: p.y - y0, w: W, h: H, of: list.length, middle: p.id === mid, sw: p.w, sh: p.h }]));
 }
+let tempo = 120;
+/** The show's tempo, for anything painted outside React. */
+export const tempoNow = () => tempo;
 let fast = false, used = new Set<string>();
 /** Is this video or photo on any shape just now? */
 export const mediaInUse = (id: string) => used.has(id);
@@ -28,7 +31,7 @@ export const mediaInUse = (id: string) => used.has(id);
 export const danceTime = (t: number) => (fast ? t / 2 : t);
 /** Kicks close together count as one. */
 export function steady<T extends { age: number }>(hits: T[], gap = 0.84): T[] { const out: T[] = []; for (const h of [...hits].sort((a, b) => b.age - a.age)) if (!out.length || out.at(-1)!.age - h.age >= gap) out.push(h); return out; }
-export function setBand(b: Band | undefined, surfaces: Surface[], aspect = 16 / 9, bpm = 120) { cur = b ?? {}; fast = bpm > 130; used = new Set(surfaces.flatMap((s) => [s.content, ...(s.cells?.map((c) => c.content) ?? [])]).flatMap((c) => [c?.mediaId, ...(c?.effects?.map((e) => e.mediaId) ?? [])]).filter((x): x is string => !!x).concat(surfaces.flatMap((s) => s.mediaId ?? []))); biggest = backdropOf(surfaces)?.id; line(surfaces, aspect); order = new Map(surfaces.map((s, i) => [s.id, i])); }
+export function setBand(b: Band | undefined, surfaces: Surface[], aspect = 16 / 9, bpm = 120) { cur = b ?? {}; tempo = bpm; fast = bpm > 130; used = new Set(surfaces.flatMap((s) => [s.content, ...(s.cells?.map((c) => c.content) ?? [])]).flatMap((c) => [c?.mediaId, ...(c?.effects?.map((e) => e.mediaId) ?? [])]).filter((x): x is string => !!x).concat(surfaces.flatMap((s) => s.mediaId ?? []))); biggest = backdropOf(surfaces)?.id; line(surfaces, aspect); order = new Map(surfaces.map((s, i) => [s.id, i])); }
 /** A shape's place in the list, so Chase runs from one shape to the next. */
 export const orderOf = (id: string) => order.get(id) ?? 0;
 export const band = () => cur;
@@ -48,9 +51,11 @@ export const fillWords = (text: string, b = cur, now = Date.now()) => (!text.inc
   : text.replace(/\{names\}/gi, names(b)).replace(/\{date\}/gi, b.date?.trim() ?? "").replace(/\{countdown\}/gi, clock(breakLeft(b, now) ?? 0)));
 
 /** Goes with the picture's own brightness, as a CSS filter. */
-export function lookFilter(brightness: number, calm?: Sensory): string | undefined {
-  if (calm?.on) return calmFilter(brightness, calm);
-  return brightness !== 1 ? `brightness(${+brightness.toFixed(3)})` : undefined;
+export function lookFilter(s: Pick<Surface, "brightness" | "contrast" | "saturation" | "hue">, calm?: Sensory): string | undefined {
+  const n = (v: number) => +v.toFixed(3), { contrast = 1, saturation = 1, hue = 0 } = s;
+  const own = [contrast !== 1 && `contrast(${n(contrast)})`, saturation !== 1 && `saturate(${n(saturation)})`, hue % 360 !== 0 && `hue-rotate(${n(hue)}deg)`].filter(Boolean).join(" ");
+  const light = calm?.on ? calmFilter(s.brightness, calm) : s.brightness !== 1 ? `brightness(${n(s.brightness)})` : "";
+  return [light, own].filter(Boolean).join(" ") || undefined;
 }
 /** Effects that land on the beat keep to it, however lively things are. */
 const ON_BEAT = new Set<Effect["id"]>(["pulse", "strobe", "chase", "checker", "ripple", "hearts", "burst", "text"]);

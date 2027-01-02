@@ -27,7 +27,7 @@ export type Space = {
 
 export const SPACES: Space[] = [
   {
-    id: "box", label: "Tabletop box", blurb: "A small box on a table, like the Ardee Railway Box. Phone inside.",
+    id: "box", label: "Tabletop box", blurb: "A small box on a table, with a phone inside.",
     room: { w: 1.2, d: 1.2, h: 0.8 }, box: { w: 0.27, d: 0.23, h: 0.21, x: 0.6, z0: 0.75 },
     eye: { seated: 0.4, standing: 0.85 }, device: "phone", size: 0.14, material: "acrylic",
     viewer: { x: 0.6, z: 0.2 }, ghost: { x: 0.6, z: 0.98 },

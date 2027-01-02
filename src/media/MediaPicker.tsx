@@ -46,7 +46,8 @@ export function Thumb({ m }: { m: MediaInfo }) {
     : <img className="thumb-img" src={url} alt="" onError={() => setBad(true)} />;
 }
 
-export function MediaPicker({ value, onPick, accept = "image/*,video/*", ghostsOnly, toast, hold }: {
+export function MediaPicker({ value, onPick, accept = "image/*,video/*", ghostsOnly, backdrop, toast, hold }: {
+  /** For the picture behind the shapes: no ghost maker, and the camera has its own button there. */ backdrop?: boolean;
   /** Called when a file starts saving: gives back what to do with it after, so a slow one still goes where it was meant to. */ hold?: () => (id: string) => void;
   /** Leave out the built-in backgrounds. */ ghostsOnly?: boolean;
   value?: string; onPick: (id: string | undefined) => void; accept?: string; toast: (msg: string) => void;
@@ -116,17 +117,17 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", ghostsO
   return (
     <div className="media">
       {(accept.includes("video") || backs.length > 0) && <div className="grid-label">Your media</div>}
-      {loaded && !isAway() && value && value !== LIVE_ID && !selected && <p className="warn">This show uses media that isn't on this device. Photos and videos stay on the device you added them to. Upload it again here, or use Shows › Export on the other device and Import on this one.</p>}
+      {loaded && !isAway() && value && value !== LIVE_ID && !selected && !isBuiltIn(value) && <p className="warn">This show uses media that isn't on this device. Photos and videos stay on the device you added them to. Upload it again here, or use Shows › Export on the other device and Import on this one.</p>}
       <div className="media-grid">
         <button className="thumb add" onClick={() => input.current?.click()} disabled={busy}>
           <span>{busy ? (isAway() ? "Sending…" : "Saving…") : "＋ Upload"}</span>
         </button>
-        {accept.includes("video") && (
+        {accept.includes("video") && !backdrop && (
           <button className="thumb live" onClick={() => photo.current?.click()} disabled={!!making}>
-            <span>📸 Photo<br />→ ghost</span>
+            <span>Photo<br />→ ghost</span>
           </button>
         )}
-        {accept.includes("video") && (
+        {accept.includes("video") && !backdrop && (
           <button className={`thumb live ${value === LIVE_ID ? "on" : ""}`} onClick={() => onPick(LIVE_ID)}>
             <span><span className="live-dot" />Live<br />camera</span>
           </button>
@@ -147,7 +148,7 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", ghostsO
       {value === LIVE_ID && !isAway() && <LiveSettingsPanel />}
       {selected?.kind === "video" && <LoopToggle id={selected.id} />}
       {selected && !isAway() && !isBuiltIn(selected.id) && accept.includes("video") && <Toggle label="Keep in Ghosts" tip="Puts this clip on the Ghosts shelf, ready in every show on this device." value={!!selected.ghost} onChange={async (v) => { await setGhost(selected.id, v); refresh(); }} />}
-      {selected && !isAway() && !isBuiltIn(selected.id) && !bg && <div className="btns"><button className="btn" onClick={() => setBg({ method: "person", strength: 0.4, transparent: false })}>⬛ Black background / cut out</button></div>}
+      {selected && !isAway() && !isBuiltIn(selected.id) && !bg && <div className="btns"><button className="btn" onClick={() => setBg({ method: "person", strength: 0.4, transparent: false })}>Black background / cut out</button></div>}
       {selected && bg && (
         <div className="bg-tool">
           <b>Black background for "{selected.name}"</b>
