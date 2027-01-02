@@ -11,15 +11,17 @@ export const DESIGNS: { id: Design; label: string; font: FontId; under: FontId }
   { id: "retro", label: "Retro", font: "elegant", under: "elegant" }, { id: "block", label: "Big block", font: "poster", under: "poster" },
   { id: "party", label: "Party", font: "poster", under: "hand" }, { id: "clean", label: "Clean", font: "poster", under: "classic" },
 ];
+/** Too ornate to read small: the lines under them keep the design's own. */
+const FANCY = new Set<FontId>(["script", "neon", "spooky", "gothic"]);
 const ease = (v: number) => 1 - (1 - Math.min(1, Math.max(0, v))) ** 3, soft = (v: number) => { const c = Math.min(1, Math.max(0, v)); return c * c * (3 - 2 * c); };
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) || 0), css = (c: number[], a = 1) => `rgba(${c.map((v) => Math.round(Math.min(255, Math.max(0, v)))).join(",")},${a})`;
 const toward = (h: string, to: number, k: number) => rgb(h).map((v) => v + (to - v) * k);
 type Line = { s: string; font: FontId; size: number; y: number; w: number; big: boolean };
 const cache = new Map<string, { lines: Line[]; w: number; h: number }>();
 /** Lay the lines out as big as they'll go. */
-export function layout(ctx: Ctx, text: string, d: Design, w: number, h: number): { lines: Line[]; w: number; h: number } {
-  const key = [text, d, Math.round(w), Math.round(h), fontsLoaded()].join("|"), had = cache.get(key); if (had) return had;
-  const D = DESIGNS.find((x) => x.id === d)!, [first = "", ...more] = text.split("\n").map((x) => x.trim()).filter(Boolean);
+export function layout(ctx: Ctx, text: string, d: Design, w: number, h: number, pick?: FontId): { lines: Line[]; w: number; h: number } {
+  const key = [text, d, pick, Math.round(w), Math.round(h), fontsLoaded()].join("|"), had = cache.get(key); if (had) return had;
+  const own = DESIGNS.find((x) => x.id === d)!, D = pick ? { font: pick, under: FANCY.has(pick) ? own.under : pick } : own, [first = "", ...more] = text.split("\n").map((x) => x.trim()).filter(Boolean);
   const wide = (font: FontId) => (s: string) => { ctx.font = canvasFont(font, 100); const m = ctx.measureText(s); return Math.max(m.width, (m.actualBoundingBoxLeft || 0) + (m.actualBoundingBoxRight || 0)) / 100; };
   const lh = (font: FontId) => 1.12 * fontOf(font).size, top = more.length ? 0.66 : 1, head = fitWords(first.split(/\s+/), wide(D.font), w, h * top, lh(D.font)), lines: Line[] = [];
   let y = 0; for (const s of head.lines) { lines.push({ s, font: D.font, size: head.size, y: y + (head.size * lh(D.font)) / 2, w: wide(D.font)(s) * head.size, big: true }); y += head.size * lh(D.font); }
@@ -72,7 +74,7 @@ export function paintWords(ctx: Ctx, b: Box, c: Card, t: number, sec: number, be
   const text = fillWords(c.words).trim(); if (!text || !(b.w > 4) || !(b.h > 4)) return;
   const a = c.colour === "theirs" ? c1 : c.colour === "white" ? "#ffffff" : { gold: "#f0bd5a", signature: "#fff3da", neon: "#ff4fa0", bulbs: "#e23b3b", retro: "#f2792b", block: "#e0346f", party: "#ffd23f", clean: "#ffffff" }[c.design];
   const second = c.colour === "theirs" ? c2 : c.colour === "white" ? "#d8dce6" : { gold: "#f0bd5a", signature: "#fff3da", neon: "#4fd8ff", bulbs: "#ffd23f", retro: "#2f9c95", block: "#ffc23f", party: "#4fd8ff", clean: "#ffffff" }[c.design];
-  const scroll = c.move === "scroll", flat = scroll ? text.replace(/\n+/g, "   ") : text, f = layout(ctx, flat, c.design, scroll ? 1e6 : b.w * 0.86, b.h * (scroll ? 0.4 : 0.72)), ink = { a, b: second, t, sec, beat };
+  const scroll = c.move === "scroll", flat = scroll ? text.replace(/\n+/g, "   ") : text, f = layout(ctx, flat, c.design, scroll ? 1e6 : b.w * 0.86, b.h * (scroll ? 0.4 : 0.72), c.font), ink = { a, b: second, t, sec, beat };
   const size = Math.min(1.6, Math.max(0.3, c.size)), hgt = f.h * size, room = Math.max(0, b.h * 0.92 - hgt) / 2, cy = b.y + b.h / 2 + (c.high === "top" ? -room : c.high === "low" ? room : -b.h * 0.03);
   ctx.save();
   if (back) { // dims the look behind the words: light colours on white cloth need something darker round them

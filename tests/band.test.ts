@@ -8,7 +8,10 @@ import { glowStep } from "../src/media/dance";
 import { makeEffect } from "../src/modes/fx/effects";
 import { makeSurface, rect } from "../src/modes/frames/model";
 import { dropTarget } from "../src/shell/useDrop";
-import { attachTo, backdrops, CARDS, cardsOf, clipOnShape, pickedShape, editCard, endBreak, LOOKS, setBackdrops, showCard, showLook, startBreak, upNow } from "../src/live/night";
+import { existsSync } from "node:fs";
+import { coloursOf, dances, soundBars } from "../src/modes/fx/bandLooks";
+import { FONTS } from "../src/modes/fx/fonts";
+import { attachTo, MOODS, PALETTES, tuneLook, backdrops, CARDS, cardsOf, clipOnShape, pickedShape, editCard, endBreak, LOOKS, setBackdrops, showCard, showLook, startBreak, upNow } from "../src/live/night";
 import { DESIGNS, layout, paintWords } from "../src/modes/fx/wordsFx";
 import { applyCue, captureCue } from "../src/live/cues";
 import { newSession } from "../src/store/session";
@@ -76,6 +79,20 @@ describe("wedding band", () => {
     let s = go(newSession(), showLook(newSession(), "party")); const a = makeSurface("circle", rect(0, 0, 0.2, 0.2), "Circle 2"), lamp = makeSurface("rect", rect(0.5, 0, 0.2, 0.2), "lamp"); lamp.content = { kind: "colour" };
     s = { ...s, frames: { ...s.frames, surfaces: [...s.frames.surfaces, a, lamp] } }; const on = showLook(s, { id: "v" }).frames!.surfaces; expect(on.map((x) => x.content?.effects?.[0].mediaId)).toEqual(["v", "v", undefined]);
     s.frames.sel = s.frames.surfaces[0].id; expect(pickedShape(s)).toBeUndefined(); const more = go(go(s, showLook(s, "disco")), setBackdrops(go(s, showLook(s, "disco")), 3)); expect(more.frames.surfaces.map((x) => x.name).sort()).toEqual(["Backdrop 1", "Backdrop 2", "Backdrop 3", "Circle 2", "lamp"]); s.frames.sel = lamp.id; expect(pickedShape(s)?.name).toBe("lamp"); const one = clipOnShape(s, lamp, { id: "v" }).frames!.surfaces; expect(one[2].content).toMatchObject({ kind: "media", mediaId: "v", fit: "fill" }); expect(one[0]).toBe(s.frames.surfaces[0]);
+  });
+  it("has a picture and a place for every look", () => {
+    for (const l of LOOKS) { expect(existsSync(`public/band/${l.id}.jpg`), l.id).toBe(true); expect(MOODS.some((m) => m.id === l.mood)).toBe(true); expect(typeof dances(l.id)).toBe("boolean"); }
+    expect(new Set(LOOKS.map((l) => l.id)).size).toBe(LOOKS.length); expect(new Set(FONTS.map((f) => f.id)).size).toBe(FONTS.length);
+  });
+  it("recolours and slows a look without touching the words, and keeps that through a break", () => {
+    let s = go(newSession(), showLook(newSession(), "tunnel")); s = go(s, showCard(s, CARDS[3])); s = go(s, tuneLook(s, { pal: "sea" })); s = go(s, tuneLook(s, { pace: 0.5 }));
+    expect(upNow(s)).toMatchObject({ look: "tunnel", tune: { pal: "sea", pace: 0.5 }, card: { id: "birthday" } }); expect(coloursOf("tunnel", "sea")).toEqual(PALETTES.find((p) => p.id === "sea")!.c);
+    s = go(s, startBreak(s, 15)); expect(upNow(s).look).toBe("fairy"); s = go(s, endBreak(s)); expect(upNow(s).tune).toEqual({ pal: "sea", pace: 0.5 });
+    expect(upNow(go(s, showLook(s, "cubes"))).tune).toBeUndefined(); expect(tuneLook(newSession(), { pal: "sea" })).toEqual({});
+  });
+  it("drives the equaliser from the room, or the tempo when nothing is listening", () => {
+    soundBars(0, 1e6, Array(8).fill(0)); const loud = soundBars(0.5, 1e6 + 5000, [1, 0, 0, 0, 0, 0, 0, 0]); expect(loud[0]).toBe(1); expect(loud[7]).toBeLessThan(0.4);
+    const beat = soundBars(4, 2e6, []); let later = beat; for (let i = 1; i < 9; i++) later = soundBars(4 + i * 0.1, 2e6 + i * 50, []); expect(beat[0]).toBeGreaterThan(later[0]); for (const v of beat) { expect(v).toBeGreaterThan(0); expect(v).toBeLessThanOrEqual(1); }
   });
   it("puts a saved or dropped file where it was meant to go", () => {
     const s = newSession(); expect(dropTarget(s)).toEqual({ name: "a new backdrop" });

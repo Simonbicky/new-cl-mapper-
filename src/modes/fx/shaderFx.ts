@@ -1,7 +1,8 @@
 // Effects painted by the graphics chip: every pixel worked out with light, haze and movement, so they look filmed rather
 // than drawn. All shapes share one context (phones only allow a few). No graphics chip: the drawn versions are used instead.
 import { band, C2 } from "../../live/band";
-import { LOOK_HEAD, LOOK_SRC } from "./lookShaders";
+import { LOOK_HEAD, LOOK_SRC as NIGHT_SRC } from "./lookShaders";
+import { STAGE_SRC } from "./stageShaders";
 import type { Hand } from "../../live/play";
 import type { EffectId } from "../../store/session";
 
@@ -104,6 +105,7 @@ const SRC = {
   breath: `vec3 fx(vec2 uv,vec2 p){ float u=mod(T,10.); float s=u<4.?u/4.:1.-(u-4.)/6.; s=s*s*(3.-2.*s); s=mix(s,K.x,K.y); float r0=.13+.22*s,r=length(p),an=atan(p.y,p.x); vec3 c=mix(A,B,.5+.5*sin(p.y*2.+T*.05))*.07; for(int i=0;i<6;i++){ float k=float(i)/6.*TAU+T*.03+s*.35; vec2 o=vec2(cos(k),sin(k))*r0*.5; float d=length(p-o)/(r0*.62); vec3 col=mix(A,B,float(i)/5.); c+=col*(smoothstep(1.02,.94,d)*.13+exp(-pow((d-.97)*16.,2.))*.13); } c+=mix(A,vec3(1),.3)*exp(-r*r/(r0*r0)*1.5)*.34; c+=mix(A,vec3(1),.35)*exp(-pow((r-.355)*120.,2.))*.13; return film(c*1.35); }`,
 } satisfies Partial<Record<EffectId, string>>;
 export type ShaderId = keyof typeof SRC;
+const LOOK_SRC = { ...NIGHT_SRC, ...STAGE_SRC };
 export type LookShader = keyof typeof LOOK_SRC;
 const srcOf = (id: ShaderId | LookShader) => (id in LOOK_SRC ? LOOK_HEAD + LOOK_SRC[id as LookShader] : SRC[id as ShaderId]);
 export const SHADERS = Object.keys(SRC) as ShaderId[];

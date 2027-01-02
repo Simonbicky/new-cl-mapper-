@@ -5,9 +5,20 @@ import { makeSurface, rect } from "../modes/frames/model";
 import { surfaceContent } from "../modes/frames/layouts";
 import type { Band, Card, Effect, LookId, Session, Surface } from "../store/session";
 
-export const LOOKS: { id: LookId; label: string }[] = [
-  { id: "names", label: "Names" }, { id: "first", label: "First dance" }, { id: "fairy", label: "Fairy lights" }, { id: "party", label: "Party" },
-  { id: "disco", label: "Disco" }, { id: "rock", label: "Rock" }, { id: "trad", label: "Trad" }, { id: "finale", label: "Last song" },
+export type Mood = "slow" | "dance" | "depth";
+export const MOODS: { id: Mood; label: string }[] = [{ id: "slow", label: "Slow" }, { id: "dance", label: "Dancefloor" }, { id: "depth", label: "3D" }];
+export const LOOKS: { id: LookId; label: string; mood: Mood }[] = [
+  { id: "names", label: "Names", mood: "slow" }, { id: "first", label: "First dance", mood: "slow" }, { id: "fairy", label: "Fairy lights", mood: "slow" }, { id: "night", label: "Starry night", mood: "slow" },
+  { id: "silk", label: "Silk", mood: "slow" }, { id: "gold", label: "Liquid gold", mood: "slow" }, { id: "champagne", label: "Champagne", mood: "slow" }, { id: "finale", label: "Last song", mood: "slow" },
+  { id: "party", label: "Party", mood: "dance" }, { id: "disco", label: "Disco", mood: "dance" }, { id: "rock", label: "Rock", mood: "dance" }, { id: "trad", label: "Trad", mood: "dance" },
+  { id: "lasers", label: "Lasers", mood: "dance" }, { id: "eq", label: "Equaliser", mood: "dance" }, { id: "hearts", label: "Neon hearts", mood: "dance" }, { id: "flames", label: "Flames", mood: "dance" },
+  { id: "tunnel", label: "Light tunnel", mood: "depth" }, { id: "cubes", label: "Cube wall", mood: "depth" }, { id: "bars", label: "Light bars", mood: "depth" }, { id: "retro", label: "The 80s", mood: "depth" },
+];
+/** Colours a look can be put in, and how fast it goes. Unset: the couple's colours once they're chosen, and normal speed. */
+export type Tune = { pal?: string; pace?: number };
+export const PALETTES: { id: string; label: string; c: [string, string] }[] = [
+  { id: "gold", label: "Gold and wine", c: ["#ffb52e", "#a3154f"] }, { id: "blush", label: "Blush pink", c: ["#ff8fb0", "#c2418f"] }, { id: "sea", label: "Sea blue", c: ["#19c3ff", "#2743e6"] },
+  { id: "emerald", label: "Emerald", c: ["#17c97a", "#0e6fae"] }, { id: "sunset", label: "Sunset", c: ["#ff7a1f", "#d81e6a"] }, { id: "violet", label: "Violet", c: ["#b04cff", "#3a3df0"] },
 ];
 export const isLook = (v: unknown): v is LookId => LOOKS.some((l) => l.id === v);
 
@@ -26,7 +37,7 @@ export function backdrops(n: number): Surface[] {
 }
 /** A video or photo of their own, in place of a look. */
 export type Clip = { id: string; each?: boolean; whole?: boolean };
-const lookFx = (look: LookId | Clip): Effect => makeEffect("band", "#f5b04c", { blend: "normal", ...(typeof look === "string" ? { look } : { mediaId: look.id, each: look.each || undefined, whole: look.whole || undefined }) }), wordsFx = (c: Card): Effect => makeEffect("words", "#ffffff", { card: c, blend: "normal" });
+const lookFx = (look: LookId | Clip, tune: Tune = {}): Effect => makeEffect("band", "#f5b04c", { blend: "normal", ...(typeof look === "string" ? { look, ...tune } : { mediaId: look.id, each: look.each || undefined, whole: look.whole || undefined }) }), wordsFx = (c: Card): Effect => makeEffect("words", "#ffffff", { card: c, blend: "normal" });
 const fxOf = (s: Surface) => { const c = surfaceContent(s); return c.kind === "effects" ? c.effects ?? [] : []; };
 export const isBandShape = (s: Surface) => !s.cells && fxOf(s).some((e) => e.id === "band" || e.id === "words");
 /** A shape that has been added but shows nothing yet. */
@@ -42,12 +53,14 @@ const put = (s: Session, change: (fx: Effect[]) => Effect[]): Partial<Session> =
   return { mode: "frames", sensory: s.sensory?.on ? { ...s.sensory, on: false } : s.sensory, frames: { ...s.frames, blackout: false, surfaces: surfaces.map((x) => (on.has(x.id) ? { ...x, mediaId: undefined, content: { kind: "effects" as const, effects: change(fxOf(x)) } } : x)) } };
 };
 /** What's up now. */
-export function upNow(s: Session): { look?: LookId; clip?: Clip; card?: Card } { const fx = s.frames.surfaces.filter(isBandShape).flatMap(fxOf), b = fx.find((e) => e.id === "band"); return { look: b?.mediaId ? undefined : b?.look, clip: b?.mediaId ? { id: b.mediaId, each: b.each, whole: b.whole } : undefined, card: fx.find((e) => e.id === "words")?.card }; }
+export function upNow(s: Session): { look?: LookId; clip?: Clip; card?: Card; tune?: Tune } { const fx = s.frames.surfaces.filter(isBandShape).flatMap(fxOf), b = fx.find((e) => e.id === "band"); return { look: b?.mediaId ? undefined : b?.look, tune: b?.pal || b?.pace ? { pal: b.pal, pace: b.pace } : undefined, clip: b?.mediaId ? { id: b.mediaId, each: b.each, whole: b.whole } : undefined, card: fx.find((e) => e.id === "words")?.card }; }
 /** A look, or a video of their own, on every backdrop. Words come down with it, except that Names brings up theirs. */
-export function showLook(s: Session, look: LookId | Clip, words?: Card | null): Partial<Session> {
+export function showLook(s: Session, look: LookId | Clip, words?: Card | null, tune?: Tune): Partial<Session> {
   const c = words !== undefined ? words : look === "names" ? cardsOf(s.band).find((x) => x.id === "names") ?? null : null;
-  return put(s, () => [lookFx(look), ...(c ? [wordsFx(c)] : [])]);
+  return put(s, () => [lookFx(look, tune), ...(c ? [wordsFx(c)] : [])]);
 }
+/** Other colours or speed for the look that's up. The words over it stay. */
+export const tuneLook = (s: Session, p: Tune): Partial<Session> => { const up = upNow(s); return up.look ? showLook(s, up.look, up.card ?? null, { ...up.tune, ...p }) : {}; };
 /** The picked shape, when it's one of someone's own and not a backdrop: their video goes on that alone. */
 export const pickedShape = (s: Session): Surface | undefined => { const x = s.mode === "frames" ? s.frames.surfaces.find((q) => q.id === s.frames.sel) : undefined; return x && !isBandShape(x) ? x : undefined; };
 export function clipOnShape(s: Session, x: Surface, c: Clip): Partial<Session> {
@@ -71,12 +84,12 @@ export function editCard(s: Session, c: Card): Partial<Session> {
 /** Replace the band's backdrops with this many, keeping what they show. Shapes someone added themselves are never removed. */
 export function setBackdrops(s: Session, n: number): Partial<Session> {
   const up = upNow(s), others = s.frames.surfaces.filter((x) => !(isBandShape(x) && /^Backdrop( \d)?$/.test(x.name))), next = { ...s, frames: { ...s.frames, surfaces: [...others, ...backdrops(n)] } };
-  const now = up.clip ?? up.look, r = showLook(next, now ?? "names", now ? up.card ?? null : undefined);
+  const now = up.clip ?? up.look, r = showLook(next, now ?? "names", now ? up.card ?? null : undefined, up.tune);
   return { ...r, frames: { ...r.frames!, sel: undefined, selCorner: undefined, selCell: undefined, selMask: undefined } };
 }
 /** The band goes off: fairy lights and a clock. Coming back brings up what was there before. */
 export function startBreak(s: Session, mins: number, now = Date.now()): Partial<Session> {
   const up = upNow(s), clockCard = cardsOf(s.band).find((c) => c.words.includes("{countdown}")) ?? CARDS[5];
-  return { ...showLook(s, "fairy", clockCard), band: { ...s.band, breakEnd: now + mins * 60000, before: s.band?.breakEnd ? s.band.before : { look: up.look ?? (up.clip ? undefined : "names"), clip: up.clip, card: up.card ?? null } } };
+  return { ...showLook(s, "fairy", clockCard), band: { ...s.band, breakEnd: now + mins * 60000, before: s.band?.breakEnd ? s.band.before : { look: up.look ?? (up.clip ? undefined : "names"), clip: up.clip, card: up.card ?? null, tune: up.tune } } };
 }
-export function endBreak(s: Session): Partial<Session> { const b = s.band?.before; return { ...showLook(s, b?.clip ?? b?.look ?? "names", b ? b.card : undefined), band: { ...s.band, breakEnd: undefined, before: undefined } }; }
+export function endBreak(s: Session): Partial<Session> { const b = s.band?.before; return { ...showLook(s, b?.clip ?? b?.look ?? "names", b ? b.card : undefined, b?.tune), band: { ...s.band, breakEnd: undefined, before: undefined } }; }

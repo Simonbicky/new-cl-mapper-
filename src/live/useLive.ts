@@ -20,7 +20,7 @@ import { blocks } from "./song";
 import { useSong } from "./useSong";
 import type { Card, LookId } from "../store/session";
 import { fillWords } from "./band";
-import { cardsOf, endBreak, isBandShape, isLook, newCard, showCard, showLook, startBreak, upNow, attachTo, clipOnShape, pickedShape, type Clip } from "./night";
+import { cardsOf, endBreak, isBandShape, isLook, newCard, showCard, showLook, startBreak, upNow, attachTo, clipOnShape, pickedShape, tuneLook, type Clip, type Tune } from "./night";
 import { noteLetGo, playNote } from "./notes";
 import { comfort } from "./sensory";
 
@@ -104,6 +104,7 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   /** The next tap may come before this one has been drawn, so it starts from here. With nothing set up yet there'd be nothing to see, so the first tap makes a backdrop. Changing what someone's own shapes show can be undone. */
   const change = useCallback((f: (s: Session) => Partial<Session>) => { const s = cur.current; if (!s) return; clearTimers(); songRef.current.end(); const p = f(s); cur.current = { ...s, ...p }; (s.frames.surfaces.some(isBandShape) ? play : update)(p); }, [play, update]);
   const look = useCallback((id: LookId | Clip) => change((s) => { const p = showLook(s, id); return { ...p, band: { ...s.band, breakEnd: undefined, before: undefined } }; }), [change]);
+  const tune = useCallback((p: Tune) => { if (cur.current && upNow(cur.current).look) change((s) => tuneLook(s, p)); }, [change]);
   /** Changing how a clip already up is shown keeps the words over it; a new one takes them down. */
   const clip = useCallback((c: Clip) => { const s = cur.current, up = s && upNow(s), one = s && pickedShape(s); if (s && one) { const p = clipOnShape(s, one, c); cur.current = { ...s, ...p }; return update(p); } if (up?.clip?.id === c.id) change((x) => showLook(x, c, up.card ?? null)); else look(c); }, [change, look, update]);
   /** Put a saved file on a shape, in the show as it is now: other changes may have been made while it was saving. Dropped on a backdrop, or with no shapes at all, it plays as the band's. */
@@ -240,6 +241,6 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   }, [session?.cues, session?.scenes, session?.playing, session?.cueIdx, session?.frames.blackout, session?.frames.surfaces, session?.output, session?.name, session?.band, session?.sensory, session?.fx.bpm, perform.on, status.remotes, auto]);
 
   useEffect(() => () => timers.current.forEach(forget), []);
-  return { go, back, goto, stop, hold, cancel, auto, blackout, midi, song, startScene, look, clip, attach, card, pad, rest, setSensory, room, quiet, remote: { on: remoteOn, setOn: setRemoteOn, code, newCode: () => setCode(newCode()), status } };
+  return { go, back, goto, stop, hold, cancel, auto, blackout, midi, song, startScene, look, tune, clip, attach, card, pad, rest, setSensory, room, quiet, remote: { on: remoteOn, setOn: setRemoteOn, code, newCode: () => setCode(newCode()), status } };
 }
 export type Live = ReturnType<typeof useLive>;

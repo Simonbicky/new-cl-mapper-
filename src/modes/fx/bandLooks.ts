@@ -2,8 +2,9 @@
 // across the gaps. Made for white cloth under stage light: full, strong colour and big shapes, hardly any black or fine detail.
 import { band, beatHits, C1, C2, danceTime, groupPlace, liveHits, mediaInUse, steady } from "../../live/band";
 import type { Card, Effect, LookId } from "../../store/session";
-import { micOn } from "./audio";
+import { micBands, micOn } from "./audio";
 import { mediaEl } from "./paint";
+import { PALETTES } from "../../live/night";
 import { rgbOf, shade, type LookShader } from "./shaderFx";
 import { paintWords } from "./wordsFx";
 
@@ -15,7 +16,15 @@ export const beatNow = (t: number) => Math.min(1, steady(liveHits(micOn()) ?? be
 const RECIPE: Record<LookId, { id: LookShader; beat: boolean; a: string; b: string; /** These keep their own colours. */ own?: boolean }> = {
   names: { id: "lk_bokeh", beat: false, a: "#d9587f", b: "#b0418f" }, first: { id: "lk_bokeh", beat: false, a: "#f0872f", b: "#b8327a" }, fairy: { id: "lk_fairy", beat: false, a: "#c9566e", b: "#7b3f9e" }, party: { id: "lk_party", beat: true, a: "#ff1f7d", b: "#2458ff" },
   disco: { id: "lk_disco", beat: true, a: "#ff8a1a", b: "#d3206c" }, rock: { id: "lk_lamps", beat: true, a: "#ff5a1f", b: "#ffb02e", own: true }, trad: { id: "lk_trad", beat: false, a: "#1f9e5a", b: "#f2a93b", own: true }, finale: { id: "lk_finale", beat: false, a: "#ffae2b", b: "#5b2be0" },
+  silk: { id: "lk_silk", beat: false, a: "#f0718f", b: "#8a2f8f" }, gold: { id: "lk_gold", beat: false, a: "#c9781f", b: "#f5c766" }, night: { id: "lk_night", beat: false, a: "#ff7ea0", b: "#2f4fd8" }, champagne: { id: "lk_champ", beat: false, a: "#e59a2c", b: "#f4c877" },
+  lasers: { id: "lk_laser", beat: true, a: "#19e36b", b: "#2a6bff" }, eq: { id: "lk_eq", beat: true, a: "#ff2a8a", b: "#3a3dff" }, hearts: { id: "lk_hearts", beat: true, a: "#ff2f6d", b: "#8a2be0" }, flames: { id: "lk_flames", beat: true, a: "#ff4a0a", b: "#ffb020" },
+  tunnel: { id: "lk_tunnel", beat: true, a: "#ff2d8f", b: "#2f6bff" }, cubes: { id: "lk_cubes", beat: true, a: "#ff7a1f", b: "#7a22d8" }, bars: { id: "lk_bars", beat: true, a: "#ffb347", b: "#ff3d7f" }, retro: { id: "lk_retro", beat: true, a: "#ff2e93", b: "#4a1fd6" },
 };
+
+/** Looks that move with the song. The rest take their time. */
+export const dances = (l: LookId) => RECIPE[l].beat;
+/** The two colours a look is painted in. */
+export function coloursOf(l: LookId, pal?: string): [string, string] { const r = RECIPE[l], b = band(), p = PALETTES.find((x) => x.id === pal); return p ? p.c : pal === "theirs" ? [b.c1 ?? C1, b.c2 ?? C2] : pal === "own" || r.own ? [r.a, r.b] : [b.c1 || r.a, b.c2 || r.b]; }
 
 // flowers, each drawn once and then stamped
 const stamps = new Map<string, HTMLCanvasElement | null>();
@@ -34,15 +43,24 @@ function florals(ctx: Ctx, W: number, H: number, c1: string, c2: string, t: numb
   for (let i = 0; i < 26; i++) { const sp = 0.035 + 0.03 * rnd(i), y = ((rnd(i + 8) + t * sp) % 1.15) * H - 0.07 * H, x = (rnd(i + 3) + 0.03 * Math.sin(t * 0.5 + i)) * W, s = u * (0.014 + 0.012 * rnd(i + 5)); ctx.save(); ctx.translate(x, y); ctx.rotate(t * 0.5 + i); ctx.scale(1, 0.45 + 0.5 * Math.abs(Math.sin(t * 0.8 + i))); ctx.globalAlpha = 0.9 * ease(sec); ctx.fillStyle = mixTo(cols[i % 3], [1, 1, 1], 0.35); ctx.beginPath(); ctx.ellipse(0, 0, s, s * 0.7, 0, 0, TAU); ctx.fill(); ctx.restore(); }
 }
 
-const pics = new Map<LookId, { c: HTMLCanvasElement; at: number }>();
+/** The eight bands for the equaliser, bass first: the room's own sound when the mic is on, otherwise a made-up drum kit that keeps the tempo. */
+const bars = new Float32Array(8);
+export function soundBars(t: number, now: number, heard: number[] = micBands(8)): number[] {
+  const f = (d: number) => { const u = (((t / d) % 1) + 1) % 1; return Math.exp(-u * 3.2); }, back = Math.exp(-((((t + 1) / 2) % 1) * 2) * 2.4), fall = Math.min(0.2, Math.max(0, (now - barsAt) / 1000)) * 0.75; barsAt = now;
+  for (let i = 0; i < 8; i++) { const v = i / 7, made = 0.2 + 0.68 * f(1) * (1 - v) ** 1.5 + 0.5 * back * Math.exp(-((v - 0.5) ** 2) * 14) + 0.34 * v * (0.6 + 0.4 * f(1)) + 0.16 * Math.sin(t * 0.79 + i * 1.4) ** 2, go = Math.min(1, heard.length ? heard[i] * 1.15 : made); bars[i] = Math.max(go, bars[i] - fall); } // up at once, down slowly: a fast flicker right across the cloth isn't safe for everyone
+  return [...bars];
+}
+let barsAt = 0;
+
+const pics = new Map<string, { c: HTMLCanvasElement; at: number }>();
 /** The whole look, painted at most once a frame however many backdrops there are. */
-function lookPicture(look: LookId, aspect: number, t: number, sec: number, now: number): HTMLCanvasElement | null {
-  let p = pics.get(look); if (!p) { if (pics.size > 3) pics.clear(); p = { c: document.createElement("canvas"), at: -1 }; pics.set(look, p); }
+function lookPicture(key: string, { look, pal, pace = 1 }: Show, aspect: number, t: number, sec: number, now: number): HTMLCanvasElement | null {
+  let p = pics.get(key); if (!p) { if (pics.size > 3) pics.clear(); p = { c: document.createElement("canvas"), at: -1 }; pics.set(key, p); }
   const as = Math.min(6, Math.max(0.3, aspect)), W = Math.round(as > 1 ? Math.min(1280, 640 * as) : 640 * as), H = Math.round(W / as);
   if (p.at === now && p.c.width === W) return p.c; if (p.c.width !== W || p.c.height !== H) { p.c.width = W; p.c.height = H; } p.at = now;
-  const g = p.c.getContext("2d"); if (!g) return null; const b = band(), r = RECIPE[look], c1 = (!r.own && b.c1) || r.a, c2 = (!r.own && b.c2) || r.b, s = now / 1000;
+  const g = p.c.getContext("2d"); if (!g) return null; const r = RECIPE[look], [c1, c2] = coloursOf(look, pal), s = now / 1000;
   g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
-  if (!shade(g, r.id, { x: 0, y: 0, w: W, h: H }, c1, r.beat ? t : s % 3600, beatNow(t), null, c2)) { const q = g.createLinearGradient(0, 0, W, H); q.addColorStop(0, c1); q.addColorStop(1, c2); g.fillStyle = q; g.fillRect(0, 0, W, H); }
+  if (!shade(g, r.id, { x: 0, y: 0, w: W, h: H }, c1, (r.beat ? t : s % 3600) * pace, beatNow(t), look === "eq" ? { hands: soundBars(t, now).map((x) => ({ x, y: 0, s: 0 })), w: 0, h: 0, hum: 0, breath: null } : null, c2)) { const q = g.createLinearGradient(0, 0, W, H); q.addColorStop(0, c1); q.addColorStop(1, c2); g.fillStyle = q; g.fillRect(0, 0, W, H); }
   if (look === "names") florals(g, W, H, c1, c2, s % 3600, sec);
   return p.c;
 }
@@ -62,17 +80,17 @@ export function paintClip(ctx: Ctx, b: Box, id: string, whole: boolean, now = pe
   ctx.restore();
 }
 
-type Show = { look: LookId; clip?: string; each?: boolean; whole?: boolean };
-const keyOf = (s: Show) => s.clip ?? s.look;
+type Show = { look: LookId; pal?: string; pace?: number; clip?: string; each?: boolean; whole?: boolean };
+const keyOf = (s: Show) => s.clip ?? [s.look, s.pal, s.pace].join("|");
 type Seen = { look?: Show; card?: string; at: number; cardAt: number; was?: Show };
 const seen = new Map<string, Seen>();
 const SWAP = 900;
 const memory = (id: string, now: number) => { let m = seen.get(id); if (!m) { if (seen.size > 40) seen.clear(); m = { at: now, cardAt: now }; seen.set(id, m); } return m; };
 /** This backdrop's part of the look. A new look melts in over the old one. */
-export function paintLook(ctx: Ctx, b: Box, id: string, e: Pick<Effect, "look" | "mediaId" | "each" | "whole">, beats: number, now = performance.now()) {
+export function paintLook(ctx: Ctx, b: Box, id: string, e: Pick<Effect, "look" | "mediaId" | "each" | "whole" | "pal" | "pace">, beats: number, now = performance.now()) {
   const t = danceTime(beats);
-  const m = memory(id, now); const show: Show = { look: e.look ?? "party", clip: e.mediaId, each: e.each, whole: e.whole }; if (!m.look || keyOf(m.look) !== keyOf(show)) { m.was = m.look; m.at = now; } m.look = show; rest(now);
-  const g = groupPlace(id, b), part = (l: Show, a: number) => { const was = ctx.globalAlpha; ctx.globalAlpha = was * a; if (l.clip) paintClip(ctx, l.each ? b : g, l.clip, !!l.whole, now); else { const pic = lookPicture(l.look, g.w / g.h, t, (now - m.at) / 1000 + (l === m.was ? 60 : 0), now); if (pic) ctx.drawImage(pic, g.x, g.y, g.w, g.h); } ctx.globalAlpha = was; };
+  const m = memory(id, now); const show: Show = { look: e.look ?? "party", pal: e.pal, pace: e.pace, clip: e.mediaId, each: e.each, whole: e.whole }; if (!m.look || keyOf(m.look) !== keyOf(show)) { m.was = m.look; m.at = now; } m.look = show; rest(now);
+  const g = groupPlace(id, b), part = (l: Show, a: number) => { const was = ctx.globalAlpha; ctx.globalAlpha = was * a; if (l.clip) paintClip(ctx, l.each ? b : g, l.clip, !!l.whole, now); else { const pic = lookPicture(keyOf(l), l, g.w / g.h, t, (now - m.at) / 1000 + (l === m.was ? 60 : 0), now); if (pic) ctx.drawImage(pic, g.x, g.y, g.w, g.h); } ctx.globalAlpha = was; };
   const k = ease((now - m.at) / SWAP); if (k < 1 && m.was) part(m.was, 1); part(show, m.was ? k : 1);
 }
 /** The words: across everything, on the middle backdrop, or on each. */

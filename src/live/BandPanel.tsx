@@ -3,13 +3,16 @@ import { useState, useSyncExternalStore } from "react";
 import { MicButton, TapButton } from "../modes/fx/Panel";
 import { micOn, onMic } from "../modes/fx/audio";
 import { DESIGNS } from "../modes/fx/wordsFx";
+import { coloursOf, dances } from "../modes/fx/bandLooks";
+import { FONTS } from "../modes/fx/fonts";
+import "../modes/fx/fonts.css";
 import { Btn, Row, Seg, Slider } from "../shell/ui";
 import type { Band, Card, Session } from "../store/session";
 import { breakLeft, C1, C2, clock, fillWords } from "./band";
 import { BandMedia } from "./BandMedia";
 import { HitPads } from "./HitPads";
 import { CardPic, LookGrid, useSecond } from "./LookGrid";
-import { cardsOf, editCard, isBandShape, newCard, pickedShape, setBackdrops, upNow } from "./night";
+import { cardsOf, editCard, isBandShape, LOOKS, newCard, PALETTES, pickedShape, setBackdrops, upNow } from "./night";
 import type { Live } from "./useLive";
 
 export function BandPanel({ session, update, live, toast, pads = true }: { /** Off where the pads are already on screen. */ pads?: boolean; session: Session; update: (p: Partial<Session>) => void; live: Live; toast: (m: string) => void }) {
@@ -23,6 +26,11 @@ export function BandPanel({ session, update, live, toast, pads = true }: { /** O
       {tab === "play" && <>
         <LookGrid on={left === null ? up.look : undefined} onPick={live.look} />
         {pads && <HitPads hit={live.pad} />}
+        {up.look && left === null && <div className="tune">
+          <Row label="Colours"><div className="pals">{[{ id: "own", label: `${LOOKS.find((l) => l.id === up.look)?.label}'s own colours`, c: coloursOf(up.look, "own") }, ...(b.c1 || b.c2 ? [{ id: "theirs", label: "The couple's colours", c: [c1, c2] }] : []), ...PALETTES].map((p) => { const lit = up.tune?.pal ? up.tune.pal === p.id : p.c.join() === coloursOf(up.look!).join(); return <button key={p.id} className={lit ? "on" : ""} aria-pressed={lit} aria-label={p.label} title={p.label} style={{ background: `linear-gradient(135deg, ${p.c[0]} 50%, ${p.c[1]} 50%)` }} onClick={() => live.tune({ pal: p.id })} />; })}</div></Row>
+          <Row label="Speed"><Seg value={String(up.tune?.pace ?? 1)} onChange={(v) => live.tune({ pace: +v })} options={[{ id: "0.5", label: "Half" }, { id: "1", label: "Normal" }, ...(dances(up.look) ? [] : [{ id: "2", label: "Double" }])]} /></Row>
+          {up.look === "eq" && !mic && <p className="note">Turn on the mic and the bars follow the band.</p>}
+        </div>}
         <div className="band-row"><TapButton session={session} update={update} advanced={false} perform={false} toast={toast} setFocusRight={() => {}} openSheet={() => {}} /><MicButton toast={toast} /><small>{mic ? "Moving with your kick drum" : "Tap along, or turn on the mic"}</small></div>
         <div className="band-row">{left !== null ? <><Btn kind="primary" onClick={() => live.rest(null)}>End the break</Btn><small>{left ? `Back in ${clock(left)}` : "Time's up"}</small></> : <><b>Break</b>{[15, 20, 30].map((m) => <Btn key={m} onClick={() => live.rest(m)}>{m} min</Btn>)}</>}</div>
         <BandMedia one={one?.name} up={one ? (one.content?.kind === "media" && one.content.mediaId ? { id: one.content.mediaId, whole: one.content.fit === "fit" } : undefined) : left === null ? up.clip : undefined} backdrops={mine} onAll={() => update({ frames: { ...session.frames, sel: undefined, selCorner: undefined, selCell: undefined, selMask: undefined } })} onPick={live.clip} toast={toast} />
@@ -35,6 +43,8 @@ export function BandPanel({ session, update, live, toast, pads = true }: { /** O
         <div className="chip-grid tiny">{[["{names}", "＋ Names"], ["{date}", "＋ Date"], ["{countdown}", "＋ Break clock"]].map(([w, l]) => <button key={w} className="chip" onClick={() => edit({ words: `${card.words}${card.words && !card.words.endsWith("\n") ? "\n" : ""}${w}` })}>{l}</button>)}</div>
         <p className="note">The first line is the big one. Lines under it come out smaller. Changes show on the wall as you type.</p>
         <div className="designs">{DESIGNS.map((d) => <button key={d.id} className={card.design === d.id ? "on" : ""} aria-pressed={card.design === d.id} onClick={() => edit({ design: d.id })}><CardPic card={{ ...card, words: fillWords(card.words).split("\n")[0].slice(0, 16) || "Abc", design: d.id, size: 1 }} c1={c1} c2={c2} w={120} h={56} /><span>{d.label}</span></button>)}</div>
+        <div className="grid-label">Font</div>
+        <div className="font-grid" role="radiogroup" aria-label="Font"><button role="radio" aria-checked={!card.font} className={`font-chip ${card.font ? "" : "on"}`} onClick={() => edit({ font: undefined })}><span>Abc</span><small>Design's own</small></button>{FONTS.map((f) => <button key={f.id} role="radio" aria-checked={card.font === f.id} className={`font-chip ${card.font === f.id ? "on" : ""}`} onClick={() => edit({ font: f.id })}><span style={{ fontFamily: f.family, fontWeight: f.weight, fontSize: 20 * f.size }}>{fillWords(card.words).split("\n")[0].slice(0, 14) || "Abc"}</span><small>{f.label}</small></button>)}</div>
         <Row label="Colour"><Seg value={card.colour} onChange={(colour) => edit({ colour })} options={[{ id: "design", label: "Design's" }, { id: "theirs", label: "Theirs" }, { id: "white", label: "White" }]} /></Row>
         <Slider label="Size" value={card.size} min={0.4} max={1.5} step={0.05} onChange={(size) => edit({ size })} format={(v) => `${Math.round(v * 100)}%`} />
         <Row label="Movement"><Seg value={card.move} onChange={(move) => edit({ move })} options={[{ id: "still", label: "Still" }, { id: "beat", label: "On the beat" }, { id: "scroll", label: "Scroll" }]} /></Row>
@@ -49,7 +59,7 @@ export function BandPanel({ session, update, live, toast, pads = true }: { /** O
         <Row label="Second name"><input className="name-in" aria-label="Second name" placeholder="Seán" value={b.b ?? ""} onChange={(e) => set({ b: e.target.value })} /></Row>
         <Row label="Date"><input className="name-in" aria-label="Date" placeholder="14 February 2027" value={b.date ?? ""} onChange={(e) => set({ date: e.target.value })} /></Row>
         <Row label="Their colours">{([["c1", c1], ["c2", c2]] as const).map(([k, v], i) => <label key={k} className="swatch" style={{ background: v }}><input type="color" aria-label={`Colour ${i + 1}`} value={v} onChange={(e) => set({ [k]: e.target.value })} /></label>)}</Row>
-        <p className="note">Their colours go into every look except Rock and Trad. Strong colours show up best on white cloth.</p>
+        <p className="note">Looks use these unless you pick other colours under the look. Strong colours show up best on white cloth.</p>
       </>}
     </>
   );
