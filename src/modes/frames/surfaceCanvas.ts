@@ -37,7 +37,7 @@ function colourFill(ctx: Ctx, c: NonNullable<Content["colour"]>, w: number, h: n
 }
 
 /** A plain colour, or someone's own picture, is left exactly as it is. */
-const FLAT = new Set(["wash", "media", "breathe", "pulse", "strobe", "chase", "rainbow", "static", "checker", "stripes", "facet", "hollow", "blocks", "dance", "drift", "clouds", "oil", "bubbletube", "touch"]);
+const FLAT = new Set(["wash", "media", "breathe", "pulse", "strobe", "chase", "rainbow", "static", "checker", "stripes", "facet", "hollow", "blocks", "dance", "drift", "clouds", "oil", "bubbletube", "touch", "koi"]);
 /** The drummer's place in the picture being painted, in its pixels. */
 let kit: Pt | null = null;
 /** From the whole picture to the picture being painted, in its pixels. */

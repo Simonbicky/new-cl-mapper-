@@ -50,9 +50,11 @@ Phone-first projection mapping app for Simon Byrne's Minor Project (DkIT, MA Cre
 
 A calm space that the person in it can control. Everyone's needs differ, so nothing here is a treatment or a promise.
 
-- **On the wall**: touch light, bubble tubes, jellyfish, light strands, oil wheel, pendulums, clouds, water, slow colour and a breathing circle (4 seconds in, 6 out).
-- **Comfort**: brightness, movement (right down to still) and colour. **All quiet** fades to one low, warm light.
-- **Controller**: with the remote on, another device shows pictures with words, a touch pad, the three sliders and All quiet. Choose which pictures it offers. Hold the small button for the full remote.
+- **Eight scenes**: koi pond, glow garden, fireflies, sky lanterns, bubble tubes, jellyfish, northern lights and a breathing circle (4 seconds in, 6 out).
+- **Every scene notices the person**: fish and fireflies come over, flowers grow, lanterns go up, tubes light.
+- **Three ways to play**: touch with any number of fingers, hum, or one big button (an adapted switch or the Space key works). On the breathing circle, holding the button sets the breath.
+- **Comfort**: brightness, movement (right down to still) and soft notes, which start off. **All quiet** fades to one low, warm light.
+- **Controller**: with the remote on, other devices get the same things to play with. Choose which scenes they offer.
 - **While it's on**: effects that flash, or have strong stripes or sweeping beams, become a slow colour. Hit pads stop, effects ignore sound, and every change fades. Your own videos aren't changed.
 
 ## Laptop layout

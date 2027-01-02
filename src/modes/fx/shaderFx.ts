@@ -1,6 +1,7 @@
 // Effects painted by the graphics chip: every pixel worked out with light, haze and movement, so they look filmed rather
 // than drawn. All shapes share one context (phones only allow a few). No graphics chip: the drawn versions are used instead.
 import { band, C2 } from "../../live/band";
+import type { Hand } from "../../live/play";
 import type { EffectId } from "../../store/session";
 
 const HEAD = `
@@ -10,6 +11,8 @@ precision highp float;
 precision mediump float;
 #endif
 uniform vec2 R; uniform float T, L; uniform vec3 A, B;
+/* what the person is doing: hands (place, strength), humming, and a held breath (where it is, how far to follow it) */
+uniform vec3 P[8]; uniform float V; uniform vec2 K;
 #define TAU 6.2831853
 float h1(float n){ return fract(sin(n*127.1)*43758.5453); }
 float h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -18,6 +21,8 @@ float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*f*(f*(f*6.-15.)+10.); return
 float fbm(vec2 p){ float v=0.,a=.5; for(int i=0;i<5;i++){ v+=a*ns(p); p=mat2(1.6,1.2,-1.2,1.6)*p+7.3; a*=.5; } return v; }
 float fb3(vec2 p){ float v=0.,a=.55; for(int i=0;i<3;i++){ v+=a*ns(p); p=mat2(1.6,1.2,-1.2,1.6)*p+7.3; a*=.5; } return v; }
 mat2 rot(float a){ float c=cos(a),s=sin(a); return mat2(c,-s,s,c); }
+float hand(vec2 p,float r){ float s=0.; for(int i=0;i<8;i++){ vec2 d=p-P[i].xy; s+=P[i].z*exp(-dot(d,d)/(r*r)); } return min(s,1.); }
+vec2 away(vec2 p,float r){ vec2 s=vec2(0); for(int i=0;i<8;i++){ vec2 d=p-P[i].xy; s+=P[i].z*d/r*exp(-dot(d,d)/(r*r)); } return s; }
 vec3 film(vec3 c){ return 1.-exp(-c); }
 float haze(vec2 p){ return .55+.9*fb3(p*3.+vec2(T*.07,-T*.03)); }
 /* a beam of light: o where it starts, d its direction, w how fast it widens */
@@ -25,7 +30,7 @@ float beam(vec2 p,vec2 o,vec2 d,float w,float core){ vec2 q=p-o; float al=dot(q,
 `;
 /** uv: 0–1 from the bottom left. p: from the middle, the short side running -0.5 to 0.5. */
 const TAIL = `
-void main(){ vec2 uv=gl_FragCoord.xy/R, p=(gl_FragCoord.xy-.5*R)/min(R.x,R.y); vec3 c=max(vec3(0),fx(uv,p));
+void main(){ vec2 uv=gl_FragCoord.xy/R, p=(gl_FragCoord.xy-.5*R)/min(R.x,R.y); vec3 c=max(vec3(0),fx(uv,p)); c*=1.+.75*hand(p,.3)+.55*V;
  c+=(h2(gl_FragCoord.xy+fract(T)*61.)-.5)/180.; c=clamp(c,0.,1.); gl_FragColor=vec4(c,max(c.r,max(c.g,c.b))); }`;
 
 const SRC = {
@@ -48,7 +53,7 @@ const SRC = {
     vec3 col=mix(A,mix(B,vec3(.6,.12,1.),.75),smoothstep(.04,.34,y)); c+=col*v*(.95-f*.12); c+=A*.7*exp(-abs(y)*48.)*rays*soft*.4; }
    return film(c*1.35); }`,
   water: `vec2 vo(vec2 p){ vec2 i=floor(p),f=fract(p); float a=9.,b=9.; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y),o=h22(i+g); o=.5+.42*sin(T*.55+TAU*o); float d=length(g+o-f); if(d<a){b=a;a=d;}else if(d<b)b=d; } return vec2(a,b); }
-   vec3 fx(vec2 uv,vec2 p){ vec2 q=p*3.4; q+=.32*vec2(ns(q*1.1+T*.16),ns(q*1.1+7.-T*.14)); vec2 a=vo(q),b=vo(q*1.7+vec2(4.,T*.08)); float l=pow(1.-clamp(a.y-a.x,0.,1.),7.),m=pow(1.-clamp(b.y-b.x,0.,1.),9.);
+   vec3 fx(vec2 uv,vec2 p){ vec2 q=p*3.4; for(int i=0;i<8;i++){ vec2 d=p-P[i].xy; float r=length(d)+.001; q+=P[i].z*d/r*.2*sin(r*34.-T*5.)*exp(-r*5.); } q+=.32*vec2(ns(q*1.1+T*.16),ns(q*1.1+7.-T*.14)); vec2 a=vo(q),b=vo(q*1.7+vec2(4.,T*.08)); float l=pow(1.-clamp(a.y-a.x,0.,1.),7.),m=pow(1.-clamp(b.y-b.x,0.,1.),9.);
    float wide=pow(1.-clamp(a.y-a.x,0.,1.),2.5), sun=.62+.6*fb3(p*1.5+T*.06); vec3 c=A*(.11+.15*uv.y)+A*wide*.3*sun+mix(A,vec3(1),.62)*(l*1.25+m*.5+l*m*2.2)*sun; return film(c*.72); }`,
   plasma: `vec3 fx(vec2 uv,vec2 p){ vec2 q=p*1.7; vec2 a=vec2(fb3(q+T*.06),fb3(q+vec2(5.2,1.3)-T*.05)); vec2 r=vec2(fb3(q+3.2*a+vec2(1.7,9.2)+T*.07),fb3(q+3.2*a+vec2(8.3,2.8)-T*.06)); float f=fb3(q+3.*r);
    float e=fb3(q+3.*r+vec2(.05,.06)); float shine=pow(clamp(.5+(f-e)*6.,0.,1.),5.); vec3 c=mix(A*.22,A*1.35,smoothstep(.2,.75,f)); c=mix(c,B*1.25,clamp(length(a-.45)*2.4,0.,1.)*.75); c=mix(c,vec3(1.,.95,.9),smoothstep(.62,.95,r.x)*.35); return film(c*(.35+1.5*f)+shine*.75); }`,
@@ -84,24 +89,24 @@ const SRC = {
     vec3 l=normalize(vec3(cos(T*.2)*.9,.75+.3*sin(T*.13),.85)); float sh=1.; vec3 s=hit+n*.002+l*.004; vec2 si=floor(s.xy/S),ss=sign(l.xy); for(int i=0;i<7;i++){ if(s.z<hg(si)-.004){ sh=.18; break; } vec2 e=((si+.5+.5*ss)*S-s.xy)/l.xy; s+=l*(min(e.x,e.y)+.00001); if(e.x<e.y) si.x+=ss.x; else si.y+=ss.y; if(s.z>.62) break; }
     float df=max(dot(n,l),0.)*sh,r=h2(id+4.); vec3 base=r<.16?mix(A,vec3(1),.55):r<.42?B:A; vec2 f=abs(fract(hit.xy/S)-.5); float edge=n.z>.5?smoothstep(.43,.48,max(f.x,f.y)):smoothstep(.018,.004,h-hit.z); float ao=mix(.35,1.,smoothstep(.0,.35,hit.z)); vec3 c=base*(.09+1.15*df)*ao+vec3(1)*edge*(.12+.5*df+.3*smoothstep(.35,.6,h))*.8; c+=pow(max(dot(reflect(rd,n),l),0.),24.)*sh*.35; return ok?film(c*1.5):vec3(0); }`,
   lines: `vec3 fx(vec2 uv,vec2 p){ float k=floor(T/8.),u=fract(T/8.),a=mod(k*3.,8.)*.785398,a0=mod((k-1.)*3.,8.)*.785398; vec3 c=vec3(0); for(int i=0;i<2;i++){ float an=i==0?a:a0,w=i==0?smoothstep(0.,.12,u):1.-smoothstep(0.,.12,u); if(w<=0.) continue; float x=dot(p,vec2(cos(an),sin(an)))*11.+30.,id=floor(x),f=abs(fract(x)-.5); float v=pow(.5+.5*sin(id*.62-T*1.57),5.)+.35*pow(h1(id+floor(T*2.)),9.); float wd=.1+.3*v; c+=(mix(A,vec3(1),.35*v)*smoothstep(wd+.05,wd-.03,f)*(.1+1.5*v)+A*exp(-f*5.)*v*.35)*w; } return film(c*1.5); }`,
-  drift: `vec3 fx(vec2 uv,vec2 p){ float a=.5+.5*sin(p.x*1.5+p.y*.9+T*.09+1.6*fb3(p*.9+T*.02)),b=.5+.5*sin(p.y*1.7-p.x*.6-T*.07+2.); vec3 c=mix(A,B,smoothstep(0.,1.,a)); c=mix(c,mix(A,B,.5)*.55,b*.6); return film(c*.85); }`,
-  clouds: `vec3 fx(vec2 uv,vec2 p){ vec2 q=p*1.15+vec2(T*.022,0); float w=fb3(q*1.2+3.),d=fbm(q+w*.7+vec2(0,T*.006)),e=fbm(q+w*.7+vec2(.1,.14)); float m=smoothstep(.36,.78,d); vec3 sky=mix(A*.34,A*.6,1.-uv.y); vec3 cl=mix(mix(A,vec3(1),.45)*.62,vec3(1.,.98,.95)*.95,clamp((d-e)*2.6+.5,0.,1.)); return film(mix(sky,cl,m*.85)*.95); }`,
-  bubbletube: `vec3 fx(vec2 uv,vec2 p){ float as=R.x/R.y,n=clamp(floor(as*2.1+.5),1.,6.); float X=uv.x*n,id=floor(X),x=(fract(X)-.5)*as/n; float rad=min(.105,as/n*.33),l=x/rad; vec3 col=mix(A,B,.5+.5*sin(T*.1+id*1.1+uv.y*.7)); vec3 c=col*.24*exp(-max(abs(l)-1.,0.)*1.9)+col*.03;
-   if(abs(l)<1.){ float round_=sqrt(1.-l*l); c=col*(.3+.5*round_)*(.75+.35*uv.y); for(int i=0;i<16;i++){ float f=float(i)+id*31.; float sp=.045+.05*h1(f+.3),r=rad*(.07+.15*h1(f+2.)); float y=fract(h1(f+5.)+T*sp)*1.16-.08; float bx=rad*.66*(h1(f+7.)*2.-1.)+rad*.1*sin(y*13.+f); vec2 d=vec2(x-bx,uv.y-y)/r; float q=length(d); c+=mix(col,vec3(1),.6)*(smoothstep(1.,.86,q)*pow(min(q,1.),4.)*.75+smoothstep(.34,.1,length(d-vec2(-.34,.36)))*.55+smoothstep(1.,.2,q)*.09); } c+=vec3(1)*(smoothstep(.1,.0,abs(l+.72))*.2+smoothstep(.06,.0,abs(l-.8))*.12); }
+  drift: `vec3 fx(vec2 uv,vec2 p){ float hd=hand(p,.42); p+=away(p,.5)*.25; float a=.5+.5*sin(p.x*1.5+p.y*.9+T*.09+1.6*fb3(p*.9+T*.02)),b=.5+.5*sin(p.y*1.7-p.x*.6-T*.07+2.); vec3 c=mix(A,B,smoothstep(0.,1.,a)); c=mix(c,mix(A,B,.5)*.55,b*.6); c=mix(c,mix(B,vec3(1.,.8,.55),.45),hd*.75); return film(c*.85); }`,
+  clouds: `vec3 fx(vec2 uv,vec2 p){ float hd=hand(p,.3); vec2 q=(p-away(p,.34)*.16)*1.15+vec2(T*.022,0); float w=fb3(q*1.2+3.),d=fbm(q+w*.7+vec2(0,T*.006)),e=fbm(q+w*.7+vec2(.1,.14)); float m=smoothstep(.36,.78,d); vec3 sky=mix(A*.34,A*.6,1.-uv.y); vec3 cl=mix(mix(A,vec3(1),.45)*.62,vec3(1.,.98,.95)*.95,clamp((d-e)*2.6+.5,0.,1.)); sky=mix(sky,vec3(1.,.72,.38)*1.1,hd*.8); return film(mix(sky,cl,m*.85*(1.-.8*hd))*.95); }`,
+  bubbletube: `vec3 fx(vec2 uv,vec2 p){ float as=R.x/R.y,n=clamp(floor(as*2.1+.5),1.,6.); float X=uv.x*n,id=floor(X),x=(fract(X)-.5)*as/n; float rad=min(.105,as/n*.33),l=x/rad; float tube=hand(vec2(p.x-x,p.y),.34); vec3 col=mix(A,B,.5+.5*sin(T*.1+id*1.1+uv.y*.7)); col=mix(col,mix(B,vec3(1.,.75,.5),.4),tube*.7); vec3 c=col*(.24+.3*tube)*exp(-max(abs(l)-1.,0.)*1.9)+col*.03;
+   if(abs(l)<1.){ float round_=sqrt(1.-l*l); c=col*(.3+.5*round_)*(.75+.35*uv.y); for(int i=0;i<16;i++){ float f=float(i)+id*31.; float sp=.045+.05*h1(f+.3),r=rad*(.07+.15*h1(f+2.)); float y=fract(h1(f+5.)+T*sp)*1.16-.08; float bx=rad*.66*(h1(f+7.)*2.-1.)+rad*.1*sin(y*13.+f); bx*=1.-.55*hand(vec2(p.x-x,(y-.5)*R.y/min(R.x,R.y)),.2); r*=1.+.45*tube; vec2 d=vec2(x-bx,uv.y-y)/r; float q=length(d); c+=mix(col,vec3(1),.6)*(smoothstep(1.,.86,q)*pow(min(q,1.),4.)*.75+smoothstep(.34,.1,length(d-vec2(-.34,.36)))*.55+smoothstep(1.,.2,q)*.09); } c+=vec3(1)*(smoothstep(.1,.0,abs(l+.72))*.2+smoothstep(.06,.0,abs(l-.8))*.12); }
    float cap=smoothstep(.035,.03,uv.y)*step(abs(l),1.12); c=mix(c,col*.9+.1,cap*.8); return film(c*1.2); }`,
-  fibre: `vec3 fx(vec2 uv,vec2 p){ float as=R.x/R.y; vec3 c=vec3(0); for(int k=0;k<3;k++){ float f=float(k),N=26.+f*15.; float y=1.-uv.y; float x=uv.x*as*N/1.6+f*7.3+.55*sin(y*2.1+T*.13+f*2.)*y+.25*sin(y*5.+uv.x*3.+T*.1); float id=floor(x),u=fract(x)-.5-(h1(id+f*9.)-.5)*.5; float len=.55+.43*h1(id*1.7+f*3.); float on=smoothstep(len+.004,len-.004,y); vec3 col=mix(A,B,.5+.5*sin(id*.09+T*.11+f)); col=mix(col,vec3(1),.12+.1*f*.5); float run=pow(.5+.5*sin(y*5.5-T*.5+h1(id+f)*6.28),4.); float dep=.45+.28*f; c+=col*exp(-u*u*150.)*on*(.13+.5*run)*dep; vec2 d=vec2(u*1.6/N,(y-len)); float tw=.65+.35*sin(T*.45+h1(id+4.)*6.28); c+=mix(col,vec3(1),.5)*(.000018/(dot(d,d)+.000016))*tw*dep*.8; } return film(c*1.25); }`,
-  oil: `vec3 fx(vec2 uv,vec2 p){ vec2 q=rot(T*.018)*p*1.15; vec2 w=vec2(fb3(q*1.1+T*.03),fb3(q*1.1+vec2(4.7,2.1)-T*.026)); float a=fb3(q*.95+w*1.5+T*.016),b=fb3(q*1.05-w*1.3+vec2(8.,3.)-T*.019); vec3 C=mix(A,vec3(1.,.62,.28),.75); vec3 c=mix(A,B,smoothstep(.46,.5,a)); c=mix(c,C,smoothstep(.54,.585,b)); float e1=abs(a-.48),e2=abs(b-.562); float skin=smoothstep(.0,.035,e1)*smoothstep(.0,.035,e2); float body=.55+.6*fb3(q*2.+w*2.); c*=(.35+body)*(.5+.5*skin); c+=vec3(1)*exp(-e1*130.)*.07; return film(c*1.15); }`,
+  fibre: `vec3 fx(vec2 uv,vec2 p){ float as=R.x/R.y,hd=hand(p,.26); uv.x-=away(p,.24).x*.13/as; vec3 c=vec3(0); for(int k=0;k<3;k++){ float f=float(k),N=26.+f*15.; float y=1.-uv.y; float x=uv.x*as*N/1.6+f*7.3+.55*sin(y*2.1+T*.13+f*2.)*y+.25*sin(y*5.+uv.x*3.+T*.1); float id=floor(x),u=fract(x)-.5-(h1(id+f*9.)-.5)*.5; float len=.55+.43*h1(id*1.7+f*3.); float on=smoothstep(len+.004,len-.004,y); vec3 col=mix(A,B,.5+.5*sin(id*.09+T*.11+f)); col=mix(col,vec3(1),.12+.1*f*.5+.3*hd); float run=pow(.5+.5*sin(y*5.5-T*.5+h1(id+f)*6.28),4.); float dep=.45+.28*f; c+=col*exp(-u*u*150.)*on*(.13+.5*run)*dep; vec2 d=vec2(u*1.6/N,(y-len)); float tw=.65+.35*sin(T*.45+h1(id+4.)*6.28); c+=mix(col,vec3(1),.5)*(.000018/(dot(d,d)+.000016))*tw*dep*.8; } return film(c*1.25); }`,
+  oil: `vec3 fx(vec2 uv,vec2 p){ vec2 aw=away(p,.3); p-=aw*.22+vec2(-aw.y,aw.x)*.16; vec2 q=rot(T*.018)*p*1.15; vec2 w=vec2(fb3(q*1.1+T*.03),fb3(q*1.1+vec2(4.7,2.1)-T*.026)); float a=fb3(q*.95+w*1.5+T*.016),b=fb3(q*1.05-w*1.3+vec2(8.,3.)-T*.019); vec3 C=mix(A,vec3(1.,.62,.28),.75); vec3 c=mix(A,B,smoothstep(.46,.5,a)); c=mix(c,C,smoothstep(.54,.585,b)); float e1=abs(a-.48),e2=abs(b-.562); float skin=smoothstep(.0,.035,e1)*smoothstep(.0,.035,e2); float body=.55+.6*fb3(q*2.+w*2.); c*=(.35+body)*(.5+.5*skin); c+=vec3(1)*exp(-e1*130.)*.07; return film(c*1.15); }`,
   jelly: `vec3 fx(vec2 uv,vec2 p){ vec2 h=R/min(R.x,R.y)*.5; vec3 c=A*(.035+.1*uv.y)+A*.05*fb3(p*2.+T*.03)*uv.y; for(int i=0;i<12;i++){ float f=float(i); vec2 g=vec2((h1(f+3.)*2.-1.)*h.x+.03*sin(T*.1+f),mod(h1(f+8.)*2.*h.y+T*.012*(.5+h1(f)),2.*h.y)-h.y); c+=A*.00005/(dot(p-g,p-g)+.00006)*.25; }
-   for(int i=0;i<5;i++){ float f=float(i),s=.1+.075*h1(f*3.1+.7),ph=T*.62+f*1.7,pu=sin(ph); float sp=.011+.007*h1(f+6.); float span=2.*h.y+s*7.; vec2 o=vec2(h.x*.78*(-1.+.5*f)*.98+.07*sin(T*.07+f*2.),mod(h1(f*5.3+1.)*span+T*sp+.006*sin(ph-.7),span)-h.y-s*2.2); vec2 q=(p-o)/s; q.x-=.12*sin(T*.16+f+q.y*.5); if(abs(q.x)>2.4||q.y>1.6||q.y<-4.4) continue; vec3 col=mix(A,B,fract(f*.41)); col=mix(col,vec3(1),.15); float wd=1.+.09*pu,ht=.86-.1*pu; vec2 b=vec2(q.x/wd,q.y/ht); float r=length(b); float hem=-.16+.05*cos(q.x*9.+f)+.1*b.x*b.x; float up=smoothstep(hem-.05,hem+.03,b.y),in_=smoothstep(1.03,.95,r)*up; float rim=pow(clamp(r,0.,1.),5.); float ribs=.72+.28*cos(b.x*13./max(.35,sqrt(max(0.,1.05-b.y*b.y)))); c+=col*in_*(.2+.75*rim+.3*ribs*(1.-r)); c+=mix(col,vec3(1),.5)*in_*exp(-dot(b-vec2(0,.12),b-vec2(0,.12))*9.)*.55; c+=col*exp(-max(r-1.,0.)*4.5)*.1*smoothstep(-1.2,.3,q.y);
+   for(int i=0;i<5;i++){ float f=float(i),s=.1+.075*h1(f*3.1+.7),ph=T*.62+f*1.7,pu=sin(ph); float sp=.011+.007*h1(f+6.); float span=2.*h.y+s*7.; vec2 o=vec2(h.x*.78*(-1.+.5*f)*.98+.07*sin(T*.07+f*2.),mod(h1(f*5.3+1.)*span+T*sp+.006*sin(ph-.7),span)-h.y-s*2.2); float lit=0.; for(int j=0;j<8;j++){ vec2 d=P[j].xy-o; float k=P[j].z*exp(-dot(d,d)/.5); o+=d*k*.2; lit+=k; } lit=min(lit,1.); vec2 q=(p-o)/s; q.x-=.12*sin(T*.16+f+q.y*.5); if(abs(q.x)>2.4||q.y>1.6||q.y<-4.4) continue; vec3 col=mix(A,B,fract(f*.41)); col=mix(col,vec3(1),.15+.2*lit)*(1.+.3*lit+.4*V); float wd=1.+.09*pu,ht=.86-.1*pu; vec2 b=vec2(q.x/wd,q.y/ht); float r=length(b); float hem=-.16+.05*cos(q.x*9.+f)+.1*b.x*b.x; float up=smoothstep(hem-.05,hem+.03,b.y),in_=smoothstep(1.03,.95,r)*up; float rim=pow(clamp(r,0.,1.),5.); float ribs=.72+.28*cos(b.x*13./max(.35,sqrt(max(0.,1.05-b.y*b.y)))); c+=col*in_*(.2+.75*rim+.3*ribs*(1.-r)); c+=mix(col,vec3(1),.5)*in_*exp(-dot(b-vec2(0,.12),b-vec2(0,.12))*9.)*.55; c+=col*exp(-max(r-1.,0.)*4.5)*.1*smoothstep(-1.2,.3,q.y);
      if(q.y<.1){ float d=-q.y; for(int j=0;j<7;j++){ float g=float(j)-3.; float L=2.1+1.5*h1(g+f*7.); float xx=g*.24*wd*(1.-.12*d)+(.05+.1*d)*sin(d*1.9-ph*.9+g*1.3+f); float a=exp(-pow((q.x-xx)*(13.-1.3*abs(g)),2.))*smoothstep(-.05,.25,d)*smoothstep(L,L*.25,d); c+=col*a*(abs(g)<1.5?.5:.3); } } } return film(c*1.35); }`,
-  swing: `vec3 fx(vec2 uv,vec2 p){ vec2 h=R/min(R.x,R.y)*.5; vec3 c=A*(.03+.06*uv.y); float W=min(h.x*.86,1.15); for(int i=0;i<15;i++){ float f=float(i),k=f/14.; float x=(k*2.-1.)*W; float a=cos(TAU*T*(17.+f)/90.); float y=-h.y*.06+a*h.y*.52; float r=min(W/15.*.82,h.y*.1); vec3 col=mix(A,B,k); float tr=smoothstep(r*1.1,0.,abs(p.x-x))*smoothstep(h.y*.52+r,h.y*.1,abs(p.y+h.y*.06)); c+=col*tr*.07; vec2 d=(p-vec2(x,y))/r; float q=length(d); float sph=smoothstep(1.,.94,q); float z=sqrt(max(0.,1.-q*q)); float df=clamp(dot(vec3(d,z),normalize(vec3(-.4,.6,.75))),0.,1.); c=mix(c,col*(.28+.85*df)+vec3(1)*pow(df,22.)*.35,sph); c+=col*exp(-max(q-1.,0.)*2.6)*.11*(1.-sph); } return film(c*1.25); }`,
-  breath: `vec3 fx(vec2 uv,vec2 p){ float u=mod(T,10.); float s=u<4.?u/4.:1.-(u-4.)/6.; s=s*s*(3.-2.*s); float r0=.13+.22*s,r=length(p),an=atan(p.y,p.x); vec3 c=mix(A,B,.5+.5*sin(p.y*2.+T*.05))*.07; for(int i=0;i<6;i++){ float k=float(i)/6.*TAU+T*.03+s*.35; vec2 o=vec2(cos(k),sin(k))*r0*.5; float d=length(p-o)/(r0*.62); vec3 col=mix(A,B,float(i)/5.); c+=col*(smoothstep(1.02,.94,d)*.13+exp(-pow((d-.97)*16.,2.))*.13); } c+=mix(A,vec3(1),.3)*exp(-r*r/(r0*r0)*1.5)*.34; c+=mix(A,vec3(1),.35)*exp(-pow((r-.355)*120.,2.))*.13; return film(c*1.35); }`,
+  swing: `vec3 fx(vec2 uv,vec2 p){ vec2 h=R/min(R.x,R.y)*.5; vec3 c=A*(.03+.06*uv.y); float W=min(h.x*.86,1.15); for(int i=0;i<15;i++){ float f=float(i),k=f/14.; float x=(k*2.-1.)*W; float a=cos(TAU*T*(17.+f)/90.); float y=-h.y*.06+a*h.y*.52; float hd=hand(vec2(x,y),.24); float r=min(W/15.*.82,h.y*.1)*(1.+.28*hd); vec3 col=mix(A,B,k); col=mix(col,vec3(1.,.85,.6),hd*.5)*(1.+.5*hd); float tr=smoothstep(r*1.1,0.,abs(p.x-x))*smoothstep(h.y*.52+r,h.y*.1,abs(p.y+h.y*.06)); c+=col*tr*.07; vec2 d=(p-vec2(x,y))/r; float q=length(d); float sph=smoothstep(1.,.94,q); float z=sqrt(max(0.,1.-q*q)); float df=clamp(dot(vec3(d,z),normalize(vec3(-.4,.6,.75))),0.,1.); c=mix(c,col*(.28+.85*df)+vec3(1)*pow(df,22.)*.35,sph); c+=col*exp(-max(q-1.,0.)*2.6)*.11*(1.-sph); } return film(c*1.25); }`,
+  breath: `vec3 fx(vec2 uv,vec2 p){ float u=mod(T,10.); float s=u<4.?u/4.:1.-(u-4.)/6.; s=s*s*(3.-2.*s); s=mix(s,K.x,K.y); float r0=.13+.22*s,r=length(p),an=atan(p.y,p.x); vec3 c=mix(A,B,.5+.5*sin(p.y*2.+T*.05))*.07; for(int i=0;i<6;i++){ float k=float(i)/6.*TAU+T*.03+s*.35; vec2 o=vec2(cos(k),sin(k))*r0*.5; float d=length(p-o)/(r0*.62); vec3 col=mix(A,B,float(i)/5.); c+=col*(smoothstep(1.02,.94,d)*.13+exp(-pow((d-.97)*16.,2.))*.13); } c+=mix(A,vec3(1),.3)*exp(-r*r/(r0*r0)*1.5)*.34; c+=mix(A,vec3(1),.35)*exp(-pow((r-.355)*120.,2.))*.13; return film(c*1.35); }`,
 } satisfies Partial<Record<EffectId, string>>;
 export type ShaderId = keyof typeof SRC;
 export const SHADERS = Object.keys(SRC) as ShaderId[];
 export const isShader = (id: EffectId): id is ShaderId => id in SRC;
 
-type Prog = { p: WebGLProgram; R: WebGLUniformLocation | null; T: WebGLUniformLocation | null; L: WebGLUniformLocation | null; A: WebGLUniformLocation | null; B: WebGLUniformLocation | null };
+type Prog = { p: WebGLProgram; R: WebGLUniformLocation | null; T: WebGLUniformLocation | null; L: WebGLUniformLocation | null; A: WebGLUniformLocation | null; B: WebGLUniformLocation | null; P: WebGLUniformLocation | null; V: WebGLUniformLocation | null; K: WebGLUniformLocation | null };
 type Gpu = { c: HTMLCanvasElement; gl: WebGLRenderingContext; progs: Map<ShaderId, Prog | null> };
 let gpu: Gpu | null | undefined;
 function start(): Gpu | null {
@@ -122,7 +127,7 @@ function program(g: Gpu, id: ShaderId): Prog | null {
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) console.warn(`Effect ${id}:`, gl.getShaderInfoLog(s));
   }
   gl.bindAttribLocation(p, 0, "v"); gl.linkProgram(p);
-  const u = (k: string) => gl.getUniformLocation(p, k), out = gl.getProgramParameter(p, gl.LINK_STATUS) ? { p, R: u("R"), T: u("T"), L: u("L"), A: u("A"), B: u("B") } : null;
+  const u = (k: string) => gl.getUniformLocation(p, k), out = gl.getProgramParameter(p, gl.LINK_STATUS) ? { p, R: u("R"), T: u("T"), L: u("L"), A: u("A"), B: u("B"), P: u("P"), V: u("V"), K: u("K") } : null;
   g.progs.set(id, out); return out;
 }
 
@@ -150,8 +155,11 @@ export function partner([r, g, b]: [number, number, number]): [number, number, n
   return [y + 0.956 * I + 0.621 * Q, y - 0.272 * I - 0.647 * Q, y - 1.106 * I + 1.703 * Q].map((v) => Math.min(1, Math.max(0, v))) as [number, number, number];
 }
 
+/** What the person is doing, with places in short sides of the box (w by h of them). */
+export type Playing = { hands: Hand[]; w: number; h: number; hum: number; breath: { at: number; follow: number } | null };
+const spots = new Float32Array(24);
 /** Paint one effect into a box. False when this device can't, so the drawn version is used. */
-export function shade(ctx: CanvasRenderingContext2D, id: ShaderId, b: { x: number; y: number; w: number; h: number }, colour: string, t: number, level: number): boolean {
+export function shade(ctx: CanvasRenderingContext2D, id: ShaderId, b: { x: number; y: number; w: number; h: number }, colour: string, t: number, level: number, play: Playing | null = null): boolean {
   if (gpu === undefined) gpu = start();
   if (!gpu || gpu.gl.isContextLost()) return false;
   const pr = program(gpu, id); if (!pr || b.w < 1 || b.h < 1) return !!pr;
@@ -161,6 +169,8 @@ export function shade(ctx: CanvasRenderingContext2D, id: ShaderId, b: { x: numbe
   gl.viewport(0, 0, w, h); gl.useProgram(pr.p);
   const a = rgbOf(colour), two = band().tint ? rgbOf(band().c2 ?? C2) : partner(a);
   gl.uniform2f(pr.R, w, h); gl.uniform1f(pr.T, t); gl.uniform1f(pr.L, level); gl.uniform3f(pr.A, ...a); gl.uniform3f(pr.B, ...two);
+  spots.fill(0); play?.hands.slice(0, 8).forEach((q, i) => spots.set([q.x - play.w / 2, play.h / 2 - q.y, q.s], i * 3));
+  gl.uniform3fv(pr.P, spots); gl.uniform1f(pr.V, play?.hum ?? 0); gl.uniform2f(pr.K, play?.breath?.at ?? 0, play?.breath?.follow ?? 0);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
   ctx.drawImage(c, 0, c.height - h, w, h, b.x, b.y, b.w, b.h);

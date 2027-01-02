@@ -90,7 +90,7 @@ export type EffectId = "wash" | "strobe" | "pulse" | "chase" | "sweep" | "sparkl
   | "plasma" | "tunnel" | "spiral" | "stripes" | "checker" | "starfield" | "snow" | "rain" | "smoke" | "bubbles"
   | "spotlight" | "outline" | "lightning" | "breathe" | "confetti" | "ripple"
   | "lasers" | "aurora" | "disco" | "kaleido" | "vortex" | "hex" | "matrix" | "water" | "fireflies" | "embers" | "lava" | "petals" | "meteors"
-  | "bubbletube" | "fibre" | "oil" | "jelly" | "clouds" | "drift" | "swing" | "breath" | "touch" | "burst" | "dance" | "facet" | "trace" | "hollow" | "blocks" | "lines"
+  | "bubbletube" | "fibre" | "oil" | "jelly" | "clouds" | "drift" | "swing" | "breath" | "touch" | "koi" | "meadow" | "silk" | "garden" | "lanterns" | "burst" | "dance" | "facet" | "trace" | "hollow" | "blocks" | "lines"
   | "fireworks" | "hearts" | "wisps" | "eyes" | "bats" | "candle" | "static" | "scope";
 export type Blend = "screen" | "add" | "multiply" | "normal";
 export type FontId = "modern" | "poster" | "elegant" | "classic" | "script" | "hand" | "type" | "neon" | "spooky" | "gothic";
@@ -133,6 +133,7 @@ export type Band = {
 export type Sensory = {
   on?: boolean; bright?: number; pace?: number; colour?: number; /** One low, still light instead of everything. */ quiet?: boolean;
   /** What's showing, and what the controller may offer (none: everything). */ room?: string; choices?: string[];
+  /** How loud soft notes are, 0–1. Off to begin with. */ sound?: number;
 };
 export type MidiBind = { type: "note" | "pc" | "cc"; ch: number; num: number; do: MidiDo };
 /** A saved list of cues, kept apart from the list being worked on. (Not the 3D scene.) */

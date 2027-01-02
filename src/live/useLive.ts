@@ -18,6 +18,8 @@ import { useMidi } from "./useMidi";
 import { pagesOf, type PageId } from "./pages";
 import { blocks } from "./song";
 import { useSong } from "./useSong";
+import { noteLetGo, playNote } from "./notes";
+import { comfort } from "./sensory";
 
 export const DEFAULT_OUTPUT: OutputSettings = { flipH: false, flipV: false, rotate: 0, brightness: 1 };
 export const outputOf = (s: Session) => ({ ...DEFAULT_OUTPUT, ...s.output });
@@ -105,6 +107,8 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   const softly = useCallback((then: (s: Session) => void) => { forget(changing.current); send({ type: "fade", ms: 4000 }); changing.current = after(() => cur.current && then(cur.current), 2000); }, []);
   const room = useCallback((id: RoomId) => { clearTimers(); songRef.current.end(); softly((s) => play(roomOn(s, id, () => makeSurface("rect", rect(0, 0, 1, 1), "Sensory wall")))); }, [softly, play]);
   const quiet = useCallback((on: boolean) => softly((s) => play({ sensory: { ...s.sensory, on: true, quiet: on } })), [softly, play]);
+  // soft notes: only this window plays them, whoever is touching
+  useEffect(() => listen((m) => { if (m.type !== "touch") return; const s = cur.current?.sensory, id = m.id ?? "one"; if (m.on === false) noteLetGo(id); else if (s?.on && !s.quiet) playNote(id, m.x, comfort(s).sound); }), []);
   useEffect(() => onKick((v) => send({ type: "hit", v })), []);
   useEffect(() => setKickSense(session?.band?.sense), [session?.band?.sense]);
 
@@ -129,6 +133,8 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT")) return;
       // a button reached with the keyboard keeps Enter and Space for itself (one that was clicked lets go of them, below)
       if ((e.key === "Enter" || e.key === " ") && t?.closest?.("button, a, summary, [role=button]")) return;
+      // in a sensory space Space is the one big button, which is what most adapted switches press
+      if (e.key === " " && cur.current?.sensory?.on) { e.preventDefault(); if (!e.repeat) glow(true); return; }
       if (e.key === " " && !performing.current && songRef.current.loaded()) { e.preventDefault(); hold(); } // while editing, Space plays and pauses the song; in Perform it is always GO
       else if (e.key === " " || e.key === "ArrowRight" || e.key === "PageDown" || e.key === "Enter") { e.preventDefault(); go(); }
       else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); back(); }
@@ -138,9 +144,10 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
       else if (PADS[+e.key - 1]) { if (!e.repeat) { down.add(e.key); pad(PADS[+e.key - 1].id, true); } }
       else if (e.key === String(PADS.length + 1) && !e.repeat) setBand({ solo: !cur.current?.band?.solo });
     };
+    let glowing = 0; const glow = (on: boolean) => { clearInterval(glowing); const tell = (v: boolean) => send({ type: "touch", id: "key-button", x: 0.5, y: 0.5, on: v }); if (on) { tell(true); glowing = window.setInterval(() => tell(true), 500); } else if (glowing) tell(false); if (!on) glowing = 0; };
     const down = new Set<string>(); // pads held on the keyboard
-    const onUp = (e: KeyboardEvent) => { if (down.delete(e.key)) pad(PADS[+e.key - 1].id, false); };
-    const letGo = () => { down.forEach((k) => pad(PADS[+k - 1].id, false)); down.clear(); };
+    const onUp = (e: KeyboardEvent) => { if (e.key === " ") glow(false); if (down.delete(e.key)) pad(PADS[+e.key - 1].id, false); };
+    const letGo = () => { glow(false); down.forEach((k) => pad(PADS[+k - 1].id, false)); down.clear(); };
     const onClick = (e: MouseEvent) => { const a = document.activeElement as HTMLElement | null; if (e.detail > 0 && a?.closest("button, [role=button]")) a.blur(); };
     window.addEventListener("keyup", onUp); window.addEventListener("blur", letGo);
     window.addEventListener("keydown", onKey); window.addEventListener("click", onClick);
@@ -198,7 +205,8 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
       else if (c.cmd === "break") rest(c.mins && Number.isFinite(c.mins) ? Math.min(120, Math.max(1, c.mins)) : null);
       else if (c.cmd === "comfort") setSensory(safeComfort(c.p)); else if (c.cmd === "quiet") quiet(!!c.on);
       else if (c.cmd === "room") { if (isRoom(c.id)) room(c.id); }
-      else if (c.cmd === "touch") { if (Number.isFinite(c.x) && Number.isFinite(c.y)) send({ type: "touch", x: c.x, y: c.y }); }
+      else if (c.cmd === "touch") { if (Number.isFinite(c.x) && Number.isFinite(c.y)) send({ type: "touch", x: c.x, y: c.y, id: `r${String(c.id ?? "").slice(0, 20)}`, on: c.on !== false }); }
+      else if (c.cmd === "hum") { if (Number.isFinite(c.v)) send({ type: "hum", v: c.v }); }
       else if (c.cmd === "tap") { lineUp(); if (c.bpm && c.bpm >= 40 && c.bpm <= 240) play({ fx: { ...s.fx, bpm: Math.round(c.bpm) } }); }
       else if (c.cmd === "edit") { seen.current = { ...seen.current, [c.from]: c.n }; update(safeEdits(c.edits)); tellEdit(); }
       else if (c.cmd === "undo") historyRef.current.undo(); else if (c.cmd === "redo") historyRef.current.redo();

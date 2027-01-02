@@ -5,22 +5,20 @@ import type { Effect, EffectId, Sensory, Session, Surface } from "../store/sessi
 import { backdropOf } from "./band";
 import { listen } from "./bus";
 
-export type RoomId = "jelly" | "tubes" | "fibre" | "oil" | "clouds" | "drift" | "water" | "swing" | "breath" | "touch";
-export const ROOMS: { id: RoomId; label: string; icon: string; effects: () => Effect[] }[] = [
-  { id: "touch", label: "Touch light", icon: "👆", effects: () => [makeEffect("touch", "#5ec8ff")] },
-  { id: "tubes", label: "Bubble tubes", icon: "🫧", effects: () => [makeEffect("bubbletube", "#3fa9ff")] },
-  { id: "jelly", label: "Jellyfish", icon: "🪼", effects: () => [makeEffect("jelly", "#6f9bff")] },
-  { id: "fibre", label: "Light strands", icon: "✨", effects: () => [makeEffect("fibre", "#8f7bff")] },
-  { id: "oil", label: "Oil wheel", icon: "🎨", effects: () => [makeEffect("oil", "#e0468f")] },
-  { id: "swing", label: "Pendulums", icon: "🔵", effects: () => [makeEffect("swing", "#4fd1c5")] },
-  { id: "clouds", label: "Clouds", icon: "☁️", effects: () => [makeEffect("clouds", "#7fb2e5")] },
-  { id: "water", label: "Water", icon: "💧", effects: () => [makeEffect("water", "#3ec8ff", { speed: 0.5, intensity: 0.8 })] },
-  { id: "drift", label: "Slow colour", icon: "🌈", effects: () => [makeEffect("drift", "#4c7dff")] },
-  { id: "breath", label: "Breathing", icon: "🌬️", effects: () => [makeEffect("breath", "#62d0c0")] },
+export type RoomId = "koi" | "garden" | "meadow" | "lanterns" | "tubes" | "jelly" | "aurora" | "breath";
+export const ROOMS: { id: RoomId; label: string; /** What a hand does here. */ hint: string; effects: () => Effect[] }[] = [
+  { id: "koi", label: "Koi pond", hint: "Call the fish", effects: () => [makeEffect("koi", "#ff7436")] },
+  { id: "garden", label: "Glow garden", hint: "Grow a flower", effects: () => [makeEffect("garden", "#ff6fae")] },
+  { id: "meadow", label: "Fireflies", hint: "Gather the fireflies", effects: () => [makeEffect("meadow", "#ffc65c")] },
+  { id: "lanterns", label: "Sky lanterns", hint: "Let a lantern go", effects: () => [makeEffect("lanterns", "#ff9d45")] },
+  { id: "tubes", label: "Bubble tubes", hint: "Gather the bubbles", effects: () => [makeEffect("bubbletube", "#3fa9ff")] },
+  { id: "jelly", label: "Jellyfish", hint: "Call the jellyfish", effects: () => [makeEffect("jelly", "#6f9bff")] },
+  { id: "aurora", label: "Northern lights", hint: "Brighten the sky", effects: () => [makeEffect("aurora", "#3dffa2", { speed: 0.5, intensity: 0.9 })] },
+  { id: "breath", label: "Breathing", hint: "Hold to breathe in, let go to breathe out", effects: () => [makeEffect("breath", "#62d0c0")] },
 ];
 export const isRoom = (v: unknown): v is RoomId => ROOMS.some((r) => r.id === v);
 /** The effects that run on real seconds rather than the beat. */
-const SLOW = new Set<EffectId>(["bubbletube", "fibre", "oil", "jelly", "clouds", "drift", "swing", "breath", "touch"]);
+const SLOW = new Set<EffectId>(["bubbletube", "fibre", "oil", "jelly", "clouds", "drift", "swing", "breath", "touch", "koi", "garden", "meadow", "silk", "lanterns"]);
 /** These flash, jump or twinkle fast. In a sensory space a slow drift of the same colour takes their place. */
 export const FLASHY = new Set<EffectId>(["strobe", "pulse", "chase", "checker", "lightning", "glitch", "static", "burst", "fireworks", "sparkle", "matrix", "bars", "scope", "candle", "fire", "disco", "blocks", "lines", "bats", "eyes",
   // strong stripes and sweeping light bother some people as much as flashing does
@@ -32,7 +30,7 @@ export const setSensory = (s: Sensory | undefined) => { cur = s ?? {}; };
 export const sensoryOn = () => !!cur.on;
 export const isQuiet = () => !!cur.on && !!cur.quiet;
 const unit = (v: number | undefined, d: number) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v!)) : d);
-export const comfort = (s: Sensory = cur) => ({ bright: unit(s.bright, 0.7), pace: unit(s.pace, 0.5), colour: unit(s.colour, 0.8) });
+export const comfort = (s: Sensory = cur) => ({ bright: unit(s.bright, 0.7), pace: unit(s.pace, 0.5), colour: unit(s.colour, 0.9), sound: unit(s.sound, 0) });
 /** How fast things move: 0 is completely still, the middle is the speed they were made at. */
 export const paceRate = (p: number) => (p <= 0.5 ? p * 2 : 1 + (p - 0.5) * 1.6);
 /** Never brighter or stronger than the picture as made. 15% is the least, so a wall is never lost by accident. */
@@ -72,7 +70,7 @@ export function addTouch(x: number, y: number, now = performance.now()) {
   touches = [...touches.filter((t) => now - t.at < TOUCH_MS).slice(-69), { x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)), at: now }];
 }
 export const touchesNow = (now = performance.now()) => touches.filter((t) => now - t.at < TOUCH_MS);
-if (typeof window !== "undefined") listen((m) => { if (m.type === "touch") addTouch(m.x, m.y); });
+if (typeof window !== "undefined") listen((m) => { if (m.type === "touch" && m.on !== false) addTouch(m.x, m.y); });
 
 /** Put a room on the biggest shape, whatever is selected, or on a new one that fills the picture. */
 export function roomOn(s: Session, id: RoomId, blankShape: () => Surface): Partial<Session> {
@@ -85,6 +83,6 @@ export const offered = (s: Sensory | undefined) => { const c = s?.choices?.filte
 /** Only comfort settings, and only sensible ones: these arrive from another device. */
 export function safeComfort(p: unknown): Partial<Sensory> {
   const o = (p && typeof p === "object" ? p : {}) as Record<string, unknown>, out: Partial<Sensory> = {};
-  for (const k of ["bright", "pace", "colour"] as const) if (typeof o[k] === "number" && Number.isFinite(o[k])) out[k] = Math.min(1, Math.max(0, o[k] as number));
+  for (const k of ["bright", "pace", "colour", "sound"] as const) if (typeof o[k] === "number" && Number.isFinite(o[k])) out[k] = Math.min(1, Math.max(0, o[k] as number));
   return out;
 }

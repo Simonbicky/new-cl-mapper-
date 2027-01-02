@@ -6,6 +6,10 @@ import { paintTouch, touchGlow } from "../src/modes/fx/calmFx";
 import { EFFECTS, makeEffect } from "../src/modes/fx/effects";
 import { intoShape } from "../src/modes/frames/WarpSurface";
 import { makeSurface, rect } from "../src/modes/frames/model";
+import { handsNow, humNow, MOST, resetPlay, setHand, setHum, stepPlay } from "../src/live/play";
+import { noteAt, playNote } from "../src/live/notes";
+import { humFrom } from "../src/live/Play";
+import { LIVING, paintLiving } from "../src/modes/fx/livingFx";
 import { safeEdits } from "../src/live/remote";
 import { newSession } from "../src/store/session";
 
@@ -42,4 +46,17 @@ describe("sensory space", () => {
     paintTouch(ctx, { x: 0, y: 0, w: 300, h: 200 }, "#5ec8ff", 3, 2e6 + 310);
   });
   it("lands in the right place on a shape that isn't the whole picture", () => { const p = intoShape(makeSurface("rect", rect(0.5, 0, 0.5, 0.5), "x"))({ x: 0.75, y: 0.25 })!; expect(p.x).toBeCloseTo(0.5); expect(p.y).toBeCloseTo(0.5); });
+  it("gathers and lets go of light slowly, and never darts about", () => {
+    resetPlay(); let now = 5e6; const go = (ms: number) => { for (let i = 0; i < ms; i += 16) stepPlay((now += 16)); };
+    setHand("a", 0.2, 0.2, true, now); go(100); expect(handsNow()[0].s).toBeLessThan(0.15); go(700); expect(handsNow()[0].s).toBeGreaterThan(0.95);
+    setHand("a", 0.9, 0.9, true, now); go(50); expect(handsNow()).toHaveLength(2); expect(handsNow()[0].x).toBeCloseTo(0.2, 1); // the old light stays put and fades
+    go(2000); expect(handsNow().length).toBeLessThanOrEqual(2); go(4000); expect(handsNow()).toHaveLength(0); // a device that went away lets go by itself
+    for (let i = 0; i < 60; i++) { setHand("b", (i * 0.37) % 1, (i * 0.61) % 1, true, now); go(60); } expect(handsNow().length).toBeLessThanOrEqual(MOST);
+    setHand("c", NaN, 0, true, now); setHum(Infinity, now); setHum(1, now); go(100); expect(humNow()).toBeLessThan(0.1); resetPlay();
+  });
+  it("hears a hum and not a quiet room, and notes always fit together", () => { expect(humFrom(0.03)).toBe(0); expect(humFrom(0.4)).toBeGreaterThan(0.8); expect(noteAt(-4).n).toBe(0); expect(noteAt(9).n).toBe(10); expect(noteAt(1).hz / noteAt(0).hz).toBeCloseTo(4); expect(playNote("x", 0.5, 0)).toBe(false); });
+  it("paints every living scene on any shape, with hands or none", () => {
+    const ctx: any = new Proxy({ globalAlpha: 1 } as any, { set: (o, k, v) => { o[k] = v; return true; }, get: (o, k: string) => (k in o ? o[k] : (...a: unknown[]) => { a.forEach((n) => { if (typeof n === "number" && !Number.isFinite(n)) throw new Error(k); }); return { addColorStop() {} }; }) });
+    for (const id of LIVING) for (const [w, h] of [[300, 200], [60, 400], [900, 100]]) for (let i = 0; i < 60; i++) paintLiving(ctx, id, { x: 5, y: 5, w, h }, "#ff8844", i * 0.1, i > 20 ? [{ x: 0.5, y: 0.4, s: 1 }] : [], 0.5, 9e6 + i * 100);
+  });
 });

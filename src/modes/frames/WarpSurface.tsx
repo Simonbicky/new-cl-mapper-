@@ -7,7 +7,7 @@ import { isAway } from "../../store/db";
 import { clipEl } from "../fx/paint";
 import { beatAt } from "../fx/tempo";
 import { band, breakLeft, KIT, lookFilter } from "../../live/band";
-import { isQuiet, sensoryOn } from "../../live/sensory";
+import { isQuiet, isSlow, sensoryOn } from "../../live/sensory";
 import { padsBusy } from "../../live/pads";
 import { holdDance } from "../../media/dance";
 import { apply, homography } from "./homography";
@@ -88,7 +88,7 @@ export function WarpSurface({ s, W, H, test, bpm, editing, energy, calm }: { cal
       if (flat.width !== fw || flat.height !== fh) { flat.width = fw; flat.height = fh; }
       const a = frameAudio(t);
       fctx.setTransform(fw / fw0, 0, 0, fh / fh0, 0, 0); // effects are drawn in screen pixels, so line widths match
-      paintSurface(fctx, s, fw0, fh0, beatAt(t, bpm), a.level, a.bands, test, editing, hasFx(s, "burst") ? kitIn(s, band().kit ?? KIT) : null, hasFx(s, "touch") ? intoShape(s) : null);
+      paintSurface(fctx, s, fw0, fh0, beatAt(t, bpm), a.level, a.bands, test, editing, hasFx(s, "burst") ? kitIn(s, band().kit ?? KIT) : null, sensoryOn() || contentsOf(s).some((x) => x.effects?.some((e) => isSlow(e.id))) ? intoShape(s) : null);
       drawWarped(ctx, flat, geo, edge, (x, y) => ({ x: (x * W - x0) * dpr, y: (y * H - y0) * dpr }));
     };
     loop();

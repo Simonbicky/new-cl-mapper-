@@ -22,7 +22,7 @@ import { liftFor } from "../../shell/snap";
 import { Loupe } from "./Loupe";
 import { DrummerLight, KitRing } from "./Drummer";
 import { setBand } from "../../live/band";
-import { setSensory } from "../../live/sensory";
+import { isSlow, setSensory } from "../../live/sensory";
 import { TouchLayer } from "./TouchLayer";
 import type { Sensory } from "../../store/session";
 import { CameraBackdrop } from "../../media/CameraBackdrop";
@@ -299,7 +299,7 @@ export function FramesStage(props: ModeProps) {
         <SurfaceView key={s.id} s={s} energy={session.band?.energy} calm={session.sensory} W={W} H={H} test={f.test} editing={editing} selected={s.id === sel?.id} picked={!!f.picking && !!f.pick?.includes(s.id)} selCell={f.selCell} bpm={session.fx.bpm} onDown={(e) => begin(e, s, null)} />
       ))}
       <DrummerLight b={session.band} />
-      {!editing && f.surfaces.some((x) => contentsOf(x).some((c) => c.effects?.some((e) => e.id === "touch"))) && <TouchLayer />}
+      {!editing && (session.sensory?.on || f.surfaces.some((x) => contentsOf(x).some((c) => c.effects?.some((e) => isSlow(e.id))))) && <TouchLayer />}
       {f.blackout && <div className="blackout" />}
       {editing && session.band?.placing && <KitRing b={session.band} W={W} H={H} onChange={(p) => update({ band: { ...session.band, ...p } })} onDone={() => { update({ band: { ...session.band, placing: undefined } }); props.openSheet(); }} />}
       {guides && editing && (

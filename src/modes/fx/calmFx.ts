@@ -1,11 +1,17 @@
 // Touch light: soft light that blooms wherever someone touches and fades away slowly. Nothing else on the wall moves by itself.
 import { TOUCH_MS, touchesNow } from "../../live/sensory";
+import { breathNow, handsNow, humNow, stepPlay } from "../../live/play";
 import type { Pt } from "../../store/session";
-import { rgbOf, partner } from "./shaderFx";
+import { rgbOf, partner, type Playing } from "./shaderFx";
 
 /** Turns a place on the whole picture into a place in the box being painted (pixels). */
 let place: ((p: Pt) => Pt | null) | null = null;
 export const setTouchPlace = (f: typeof place) => { place = f; };
+/** What the person is doing, as places in this box. A hand far outside the shape isn't felt. */
+export function playIn(b: { x: number; y: number; w: number; h: number }): Playing {
+  stepPlay(); const m = Math.min(b.w, b.h) || 1, hands = handsNow().flatMap((q) => { const p = place ? place(q) : { x: b.x + q.x * b.w, y: b.y + q.y * b.h }; return p ? [{ x: (p.x - b.x) / m, y: (p.y - b.y) / m, s: q.s }] : []; }).filter((q) => q.x > -0.3 && q.y > -0.3 && q.x < b.w / m + 0.3 && q.y < b.h / m + 0.3);
+  return { hands, w: b.w / m, h: b.h / m, hum: humNow(), breath: breathNow() };
+}
 const ease = (v: number) => { const c = Math.min(1, Math.max(0, v)); return c * c * (3 - 2 * c); };
 /** Comes up over half a second and takes the rest to go, so a touch is never a flash. */
 export const touchGlow = (age: number) => ease(age / 500) * (1 - ease((age - 900) / (TOUCH_MS - 900)));

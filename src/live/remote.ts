@@ -18,7 +18,7 @@ export type RemoteCmd =
   | { cmd: "edit"; from: string; n: number; edits: Edits } | { cmd: "undo" } | { cmd: "redo" } | { cmd: "hello-edit" } | { cmd: "library" }
   | { cmd: "pad"; id: PadId; on: boolean } | { cmd: "energy"; v: number } | { cmd: "solo"; on: boolean } | { cmd: "shield"; on: boolean }
   /** bpm is worked out on the remote, so a slow connection can't bend it. */ | { cmd: "tap"; bpm?: number } | { cmd: "break"; mins: number | null }
-  | { cmd: "comfort"; p: Partial<Sensory> } | { cmd: "room"; id: RoomId } | { cmd: "quiet"; on: boolean } | { cmd: "touch"; x: number; y: number }
+  | { cmd: "comfort"; p: Partial<Sensory> } | { cmd: "room"; id: RoomId } | { cmd: "quiet"; on: boolean } | { cmd: "touch"; x: number; y: number; id?: string; on?: boolean } | { cmd: "hum"; v: number }
   | { cmd: "add"; req: string; name: string; type: string; ghost: boolean; data: ArrayBuffer };
 /** The parts of a show a remote may change. */
 export type Edits = Partial<Pick<Session, "frames" | "fx" | "snap" | "loopAll" | "loops" | "output" | "mode" | "band" | "sensory">>;

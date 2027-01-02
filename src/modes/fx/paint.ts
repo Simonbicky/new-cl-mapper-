@@ -2,8 +2,9 @@ import { clipOf, clipVideo } from "../../media/clip";
 import type { ClipSet } from "../../store/session";
 import { MORE, type MoreId } from "./moreFx";
 import { isShader, shade } from "./shaderFx";
-import { paintSoft, paintTouch } from "./calmFx";
-import { isSlow } from "../../live/sensory";
+import { paintSoft, paintTouch, playIn } from "./calmFx";
+import { isLiving, paintLiving } from "./livingFx";
+import { isSlow, sensoryOn } from "../../live/sensory";
 import { paintText } from "./textFx";
 import { BOX_FX, type BoxFxId } from "./boxFx";
 import { BAND_FX, type BandFxId } from "./bandFx";
@@ -219,7 +220,10 @@ export function paint(ctx: CanvasRenderingContext2D, s: { points: Pt[] }, e: Eff
   ctx.fillStyle = e.color;
   beat = timeFor(e.id, beat);
   const t = beat * e.speed;
-  if (isShader(e.id) && shade(ctx, e.id, b, e.color, t, e.react ? level : 0.75)) {
+  const play = sensoryOn() || isSlow(e.id) ? playIn(b) : null;
+  if (isLiving(e.id)) {
+    paintLiving(ctx, e.id, b, e.color, t, play?.hands ?? [], play?.hum ?? 0);
+  } else if (isShader(e.id) && shade(ctx, e.id, b, e.color, t, e.react ? level : 0.75, play)) {
     // painted by the graphics chip; below are the drawn versions
   } else if (e.id === "touch") {
     paintTouch(ctx, b, e.color, t);
