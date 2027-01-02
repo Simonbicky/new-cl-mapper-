@@ -17,6 +17,8 @@ import { useLive, outputOf } from "./live/useLive";
 import { Guides } from "./live/Guides";
 import { OutputWrap } from "./live/OutputWrap";
 import { BandPanel } from "./live/BandPanel";
+import { SensoryPanel } from "./live/SensoryPanel";
+import { Comfort } from "./live/Comfort";
 import { CueDeck } from "./live/CueDeck";
 import { EnergyFader, HitPads } from "./live/HitPads";
 import { useDesk } from "./shell/useDesk";
@@ -124,6 +126,7 @@ export function App() {
           <button className="new-blank" onClick={onBlank}><b>＋ New blank session</b><small>Saves this one first</small></button>
           {tabs.filter((t) => !MORE_TABS.includes(t.id as ModeId)).map((t) => <button key={t.id} className={t.id === session.mode ? "on" : ""} aria-current={t.id === session.mode ? "page" : undefined} onClick={() => pickTab(t.id)}><b>{t.name}</b><small>{t.note}</small></button>)}
           <button onClick={() => { if (session.mode !== "frames") { update({ mode: "frames" }); setTab("frames"); } open("band"); }}><b>Band</b><small>Names, drummer, hit pads, dancefloor, break</small></button>
+          <button onClick={() => { if (session.mode !== "frames") { update({ mode: "frames" }); setTab("frames"); } open("sensory"); }}><b>Sensory</b><small>A calm space someone can control themselves</small></button>
           <button className={MORE_TABS.includes(session.mode) ? "on" : ""} onClick={() => open("progress")}><b>In progress ›</b><small>Ghost planner, Railway and 3D scene</small></button>
         </div>}
         {shown === "progress" && <div className="mode-list">
@@ -132,12 +135,13 @@ export function App() {
           <button className="wide" onClick={() => open("modes")}><b>‹ Back to the menu</b></button>
         </div>}
         {shown === "band" && <BandPanel session={session} update={update} live={live} advanced={advanced} toast={toast} close={close} pads={!desk} />}
+        {shown === "sensory" && <SensoryPanel session={session} update={update} live={live} toast={toast} dock={desk} />}
         {shown === "projector" && <ProjectorPanel session={session} update={update} toast={toast} />}
-        <div hidden={shown === "modes" || shown === "band" || shown === "progress" || shown === "projector"}>
+        <div hidden={shown === "modes" || shown === "band" || shown === "sensory" || shown === "progress" || shown === "projector"}>
           {panelDef ? <panelDef.Panel {...props} /> : tab === "live" ? <LivePanel deck={!desk} session={session} update={update} live={live} advanced={advanced} toast={toast} /> : <ShowPanel session={session} replace={replace} startBlank={onBlank} update={update} seed={seed} toast={toast} />}
         </div>
   </>;
-  const place = shut ? (session.mode === "frames" ? "map" : "progress") : shown === "band" ? "band" : shown === "panel" && (tab === "live" || tab === "show") ? tab : shown === "projector" ? "live" : shown === "modes" || shown === "progress" ? "progress" : session.mode === "frames" ? "map" : "progress";
+  const place = shut ? (session.mode === "frames" ? "map" : "progress") : shown === "band" || shown === "sensory" ? shown : shown === "panel" && (tab === "live" || tab === "show") ? tab : shown === "projector" ? "live" : shown === "modes" || shown === "progress" ? "progress" : session.mode === "frames" ? "map" : "progress";
   const toMap = () => { if (session.mode !== "frames") update({ mode: "frames" }); setTab("frames"); setSnap("hidden"); setTool(null); };
   const tools = session.mode === "frames" ? BAR[bar === "corner" || bar === "draw" && f0.sel ? "shape" : bar === "shape" ? "shape" : "idle"].filter((i) => !["undo", "redo", "perform"].includes(i)) : [];
   const goPerform = () => { close(); perform.enter(); playEverything(); };
@@ -156,6 +160,7 @@ export function App() {
           <nav className="desk-places" aria-label="Parts of the app">
             <button className={place === "map" ? "on" : ""} aria-pressed={place === "map"} onClick={toMap}>Map</button>
             <button className={place === "band" ? "on" : ""} aria-pressed={place === "band"} onClick={() => { if (session.mode !== "frames") { update({ mode: "frames" }); setTab("frames"); } open("band"); }}>Band</button>
+            <button className={place === "sensory" ? "on" : ""} aria-pressed={place === "sensory"} onClick={() => { if (session.mode !== "frames") { update({ mode: "frames" }); setTab("frames"); } open("sensory"); }}>Sensory</button>
             <button className={place === "live" ? "on" : ""} aria-pressed={place === "live"} onClick={() => pickTab("live")}>Output</button>
             <button className={place === "show" ? "on" : ""} aria-pressed={place === "show"} onClick={() => pickTab("show")}>Shows</button>
             <button className={place === "progress" ? "on" : ""} aria-pressed={place === "progress"} aria-label="More parts of the app" onClick={() => open("progress")}>•••</button>
@@ -176,7 +181,7 @@ export function App() {
         </div>
         <section className="desk-bottom" aria-label="Show controls">
           <div className="desk-deck">{litNow?.changed && <button className="mode-btn upd" onClick={() => { update(updateLook(session, litNow.page.id, litNow.cue.id, takeThumb(session))); toast(`${litNow.cue.name} updated to what's on screen`); }}>⟳ Update {litNow.cue.name}</button>}<CueDeck session={session} update={update} live={live} toast={toast} /></div>
-          <div className="desk-play"><HitPads hit={live.pad} solo={!!session.band?.solo} onSolo={() => live.setBand({ solo: !session.band?.solo })} /><EnergyFader value={session.band?.energy ?? 0.5} onChange={(energy) => live.setBand({ energy })} /></div>
+          <div className="desk-play">{session.sensory?.on ? <Comfort s={session.sensory} onChange={live.setSensory} onQuiet={live.quiet} /> : <><HitPads hit={live.pad} solo={!!session.band?.solo} onSolo={() => live.setBand({ solo: !session.band?.solo })} /><EnergyFader value={session.band?.energy ?? 0.5} onChange={(energy) => live.setBand({ energy })} /></>}</div>
         </section>
       </>}
       {!perform.on && !desk && <>

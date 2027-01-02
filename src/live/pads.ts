@@ -2,6 +2,7 @@
 import { canvasFont, fontOf } from "../modes/fx/fonts";
 import { addHit, band, breakLeft, C1, C2, clock, names } from "./band";
 import { listen } from "./bus";
+import { sensoryOn } from "./sensory";
 
 export type PadId = "confetti" | "hearts" | "white" | "drop" | "kick";
 export const PADS: { id: PadId; label: string; icon: string; hint: string }[] = [
@@ -34,7 +35,7 @@ export const heart = (ctx: Ctx, x: number, y: number, r: number) => { ctx.beginP
 
 /** Over one shape's flat picture, and only where that shape is. */
 export function paintPads(ctx: Ctx, w: number, h: number, now = performance.now()) {
-  if (!padsBusy(now)) return;
+  if (!padsBusy(now) || sensoryOn()) return; // no sudden things in a sensory space
   const b = band(), c1 = b.c1 ?? C1, c2 = b.c2 ?? C2, size = Math.min(w, h);
   ctx.save(); ctx.globalCompositeOperation = "source-atop";
   const con = padNow("confetti", now), love = padNow("hearts", now), white = padNow("white", now), drop = padNow("drop", now);

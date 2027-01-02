@@ -11,7 +11,7 @@ import { surfaceContent } from "./layouts";
 import { makeMask, maskPx, moveMask } from "./masks";
 import { insideShape, outerPolys, svgD } from "./shapes";
 import { snapMove, snapPoint, type Guides } from "./snapping";
-import { showsLive, WarpSurface } from "./WarpSurface";
+import { contentsOf, showsLive, WarpSurface } from "./WarpSurface";
 import { live, LIVE_ID, onLive, startLive } from "../../media/live";
 import { isAway } from "../../store/db";
 import { mediaTrouble, onTrouble } from "../fx/paint";
@@ -22,6 +22,9 @@ import { liftFor } from "../../shell/snap";
 import { Loupe } from "./Loupe";
 import { DrummerLight, KitRing } from "./Drummer";
 import { setBand } from "../../live/band";
+import { setSensory } from "../../live/sensory";
+import { TouchLayer } from "./TouchLayer";
+import type { Sensory } from "../../store/session";
 import { CameraBackdrop } from "../../media/CameraBackdrop";
 import { MediaView } from "../../media/MediaPicker";
 
@@ -67,8 +70,8 @@ function EditLabels({ s, W, H }: { s: Surface; W: number; H: number }) {
   })}</>;
 }
 
-function SurfaceView({ s, energy, W, H, test, editing, selected, picked, selCell, bpm, onDown }: {
-  s: Surface; energy?: number; W: number; H: number; test: boolean; editing: boolean; selected: boolean; picked: boolean; selCell?: string; bpm: number; onDown: (e: React.PointerEvent) => void;
+function SurfaceView({ s, energy, calm, W, H, test, editing, selected, picked, selCell, bpm, onDown }: {
+  s: Surface; energy?: number; calm?: Sensory; W: number; H: number; test: boolean; editing: boolean; selected: boolean; picked: boolean; selCell?: string; bpm: number; onDown: (e: React.PointerEvent) => void;
 }) {
   const at = surfaceMap(s), px = (p: Pt) => { const q = at(p.x, p.y); return { x: q.x * W, y: q.y * H }; };
   const cell = selected ? s.cells?.find((c) => c.id === selCell) : undefined;
@@ -76,7 +79,7 @@ function SurfaceView({ s, energy, W, H, test, editing, selected, picked, selCell
   const area = () => svgD(outerPolys(s).map((r) => r.flatMap((p, i) => { const n = r[(i + 1) % r.length]; return Array.from({ length: s.mesh ? 12 : 1 }, (_, k) => ({ x: p.x + ((n.x - p.x) * k) / 12, y: p.y + ((n.y - p.y) * k) / 12 })); })), px);
   return (
     <>
-      <WarpSurface s={s} W={W} H={H} test={test} bpm={bpm} editing={editing} energy={energy} />
+      <WarpSurface s={s} W={W} H={H} test={test} bpm={bpm} editing={editing} energy={energy} calm={calm} />
       {editing && (
         <svg className="surface-hit" width={W} height={H}>
           <path d={area()} fillRule="evenodd" className={picked ? "picked" : ""} onPointerDown={onDown} onClick={() => { if (!isAway() && showsLive(s) && live.status !== "on") startLive(); }} />
@@ -124,7 +127,7 @@ export function FramesStage(props: ModeProps) {
   /** Size while resizing, as a share of where it started. */
   const [pct, setPct] = useState<number | null>(null);
   const [guides, setGuides] = useState<Guides | null>(null);
-  setBand(session.band, f.surfaces); // before the shapes paint
+  setBand(session.band, f.surfaces); setSensory(session.sensory); // before the shapes paint
   const snapOn = session.snap !== false;
   const editing = !perform;
   const sel = editing ? f.surfaces.find((s) => s.id === f.sel) : undefined;
@@ -293,9 +296,10 @@ export function FramesStage(props: ModeProps) {
         f.bg.kind === "camera" ? <CameraBackdrop fit={f.bg.fit ?? "fill"} /> : f.bg.kind === "photo" ? f.bg.photoId && <div className="map-bg"><MediaView id={f.bg.photoId} fit={f.bg.fit ?? "fill"} /></div> : <SceneBackdrop props={props} />
       )}
       {f.surfaces.map((s) => (
-        <SurfaceView key={s.id} s={s} energy={session.band?.energy} W={W} H={H} test={f.test} editing={editing} selected={s.id === sel?.id} picked={!!f.picking && !!f.pick?.includes(s.id)} selCell={f.selCell} bpm={session.fx.bpm} onDown={(e) => begin(e, s, null)} />
+        <SurfaceView key={s.id} s={s} energy={session.band?.energy} calm={session.sensory} W={W} H={H} test={f.test} editing={editing} selected={s.id === sel?.id} picked={!!f.picking && !!f.pick?.includes(s.id)} selCell={f.selCell} bpm={session.fx.bpm} onDown={(e) => begin(e, s, null)} />
       ))}
       <DrummerLight b={session.band} />
+      {!editing && f.surfaces.some((x) => contentsOf(x).some((c) => c.effects?.some((e) => e.id === "touch"))) && <TouchLayer />}
       {f.blackout && <div className="blackout" />}
       {editing && session.band?.placing && <KitRing b={session.band} W={W} H={H} onChange={(p) => update({ band: { ...session.band, ...p } })} onDone={() => { update({ band: { ...session.band, placing: undefined } }); props.openSheet(); }} />}
       {guides && editing && (

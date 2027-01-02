@@ -1,9 +1,11 @@
 // Everything that runs a show live: cue Go/Back with a fade, keyboard and page-turner pedals,
 // keeping an output window in step, and answering a phone remote.
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Band, OutputSettings, Session } from "../store/session";
+import type { Band, OutputSettings, Sensory, Session } from "../store/session";
 import { micBands, micLevel, micOn, onKick, onMic, setKickSense } from "../modes/fx/audio";
 import { lineUp, tellBeat } from "../modes/fx/tempo";
+import { isRoom, roomOn, safeComfort, type RoomId } from "./sensory";
+import { makeSurface, rect } from "../modes/frames/model";
 import { isPad, PADS, type PadId } from "./pads";
 import { listen, post, send } from "./bus";
 import { applyCue, autoNext, cuesIn, isStopped, loops, stepIdx, stepOf, stopped } from "./cues";
@@ -61,7 +63,7 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
     // another scene takes over from a song; a cue tapped in the song's own scene shows until the next one placed on it
     if (!from && songRef.current.loaded() && songRef.current.state?.page !== (inScene || null)) songRef.current.end();
     const cue = stepOf(top, step);
-    const ms = from?.cut ? 0 : Math.max(0, cue.fade) * 1000;
+    const ms = s.sensory?.on ? Math.max(3, cue.fade) * 1000 : from?.cut ? 0 : Math.max(0, cue.fade) * 1000; // nothing changes suddenly in a sensory space
     const run = () => {
       const now = cur.current!, fromStop = isStopped(now);
       play({ ...applyCue(now, cue), cueIdx: idx, playing: inScene || undefined });
@@ -97,6 +99,12 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   const setBand = useCallback((p: Partial<Band>) => { const s = cur.current; if (s) play({ band: { ...s.band, ...p } }); }, [play]);
   const pad = useCallback((id: PadId, on: boolean) => send({ type: "pad", id, on }), []);
   const rest = useCallback((mins: number | null) => setBand({ breakEnd: mins ? Date.now() + mins * 60000 : undefined }), [setBand]);
+  // the sensory space: changes of scene always fade, two seconds down and two up
+  const setSensory = useCallback((p: Partial<Sensory>) => { const s = cur.current; if (s) play({ sensory: { ...s.sensory, ...p } }); }, [play]);
+  const changing = useRef(0);
+  const softly = useCallback((then: (s: Session) => void) => { forget(changing.current); send({ type: "fade", ms: 4000 }); changing.current = after(() => cur.current && then(cur.current), 2000); }, []);
+  const room = useCallback((id: RoomId) => { clearTimers(); songRef.current.end(); softly((s) => play(roomOn(s, id, () => makeSurface("rect", rect(0, 0, 1, 1), "Sensory wall")))); }, [softly, play]);
+  const quiet = useCallback((on: boolean) => softly((s) => play({ sensory: { ...s.sensory, on: true, quiet: on } })), [softly, play]);
   useEffect(() => onKick((v) => send({ type: "hit", v })), []);
   useEffect(() => setKickSense(session?.band?.sense), [session?.band?.sense]);
 
@@ -188,6 +196,9 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
       else if (c.cmd === "energy") { if (Number.isFinite(c.v)) setBand({ energy: Math.min(1, Math.max(0, c.v)) }); }
       else if (c.cmd === "solo") setBand({ solo: !!c.on }); else if (c.cmd === "shield") setBand({ shield: !!c.on });
       else if (c.cmd === "break") rest(c.mins && Number.isFinite(c.mins) ? Math.min(120, Math.max(1, c.mins)) : null);
+      else if (c.cmd === "comfort") setSensory(safeComfort(c.p)); else if (c.cmd === "quiet") quiet(!!c.on);
+      else if (c.cmd === "room") { if (isRoom(c.id)) room(c.id); }
+      else if (c.cmd === "touch") { if (Number.isFinite(c.x) && Number.isFinite(c.y)) send({ type: "touch", x: c.x, y: c.y }); }
       else if (c.cmd === "tap") { lineUp(); if (c.bpm && c.bpm >= 40 && c.bpm <= 240) play({ fx: { ...s.fx, bpm: Math.round(c.bpm) } }); }
       else if (c.cmd === "edit") { seen.current = { ...seen.current, [c.from]: c.n }; update(safeEdits(c.edits)); tellEdit(); }
       else if (c.cmd === "undo") historyRef.current.undo(); else if (c.cmd === "redo") historyRef.current.redo();
@@ -202,10 +213,10 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   useEffect(tellEdit, [session, history.canUndo, history.canRedo, tellEdit]);
   useEffect(() => {
     if (!session || !host.current) return;
-    host.current.broadcast({ name: session.name, cues: cuesIn(session).map((c) => c.name), scenes: session.scenes?.map((x) => ({ id: x.id, name: x.name })), playing: session.playing, idx: session.cueIdx ?? -1, blackout: session.frames.blackout, brightness: outputOf(session).brightness, performing: perform.on, energy: session.band?.energy, solo: session.band?.solo, shield: session.band?.shield, breakEnd: session.band?.breakEnd, bpm: session.fx.bpm, timed: auto ? (auto.held !== undefined ? "held" : "on") : undefined });
-  }, [session?.cues, session?.scenes, session?.playing, session?.cueIdx, session?.frames.blackout, session?.output, session?.name, session?.band, session?.fx.bpm, perform.on, status.remotes, auto]);
+    host.current.broadcast({ name: session.name, cues: cuesIn(session).map((c) => c.name), scenes: session.scenes?.map((x) => ({ id: x.id, name: x.name })), playing: session.playing, idx: session.cueIdx ?? -1, blackout: session.frames.blackout, brightness: outputOf(session).brightness, performing: perform.on, energy: session.band?.energy, solo: session.band?.solo, shield: session.band?.shield, breakEnd: session.band?.breakEnd, bpm: session.fx.bpm, sensory: session.sensory, timed: auto ? (auto.held !== undefined ? "held" : "on") : undefined });
+  }, [session?.cues, session?.scenes, session?.playing, session?.cueIdx, session?.frames.blackout, session?.output, session?.name, session?.band, session?.sensory, session?.fx.bpm, perform.on, status.remotes, auto]);
 
   useEffect(() => () => timers.current.forEach(forget), []);
-  return { go, back, goto, stop, hold, cancel, auto, blackout, midi, song, startScene, setBand, pad, rest, remote: { on: remoteOn, setOn: setRemoteOn, code, newCode: () => setCode(newCode()), status } };
+  return { go, back, goto, stop, hold, cancel, auto, blackout, midi, song, startScene, setBand, pad, rest, setSensory, room, quiet, remote: { on: remoteOn, setOn: setRemoteOn, code, newCode: () => setCode(newCode()), status } };
 }
 export type Live = ReturnType<typeof useLive>;

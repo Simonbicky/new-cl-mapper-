@@ -2,6 +2,8 @@
 // The effects are painted outside React, so the show being drawn is kept here for them to read.
 import type { Band, Effect, Surface } from "../store/session";
 import { listen } from "./bus";
+import { calmFilter, comfort, isSlow, paceRate, sensoryOn, slowTime } from "./sensory";
+import type { Sensory } from "../store/session";
 
 export const KIT = { x: 0.5, y: 0.78, w: 0.26, h: 0.4 };
 export const C1 = "#f5b04c", C2 = "#ff9fb8";
@@ -36,7 +38,8 @@ export function energyLook(e = 0.5): { rate: number; bright: number; sat: number
   return { rate: mix(0.35, 2), bright: mix(0.6, 1.2), sat: mix(0.7, 1.5) };
 }
 /** Goes with the picture's own brightness, as a CSS filter. */
-export function lookFilter(brightness: number, e?: number): string | undefined {
+export function lookFilter(brightness: number, e?: number, calm?: Sensory): string | undefined {
+  if (calm?.on) return calmFilter(brightness, calm);
   const k = energyLook(e), b = brightness * k.bright;
   return [b !== 1 && `brightness(${+b.toFixed(3)})`, k.sat !== 1 && `saturate(${+k.sat.toFixed(3)})`].filter(Boolean).join(" ") || undefined;
 }
@@ -45,8 +48,9 @@ const ON_BEAT = new Set<Effect["id"]>(["pulse", "strobe", "chase", "checker", "r
 let flowBeat: number | null = null, extra = 0;
 /** Time for everything else, running faster or slower. It is added up as it goes, so moving the fader never makes a picture jump. */
 export function timeFor(id: Effect["id"], beat: number): number {
+  if (isSlow(id)) return slowTime(id);
   if (ON_BEAT.has(id)) return beat;
-  if (flowBeat !== null && beat !== flowBeat) { const d = beat - flowBeat; if (d > 0 && d < 8) extra += d * (energyLook(cur.energy).rate - 1); }
+  if (flowBeat !== null && beat !== flowBeat) { const d = beat - flowBeat; if (d > 0 && d < 8) extra += d * ((sensoryOn() ? paceRate(comfort().pace) * 0.6 : energyLook(cur.energy).rate) - 1); }
   flowBeat = beat;
   return beat + extra;
 }

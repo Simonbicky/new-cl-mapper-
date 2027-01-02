@@ -2,6 +2,8 @@ import { clipOf, clipVideo } from "../../media/clip";
 import type { ClipSet } from "../../store/session";
 import { MORE, type MoreId } from "./moreFx";
 import { isShader, shade } from "./shaderFx";
+import { paintSoft, paintTouch } from "./calmFx";
+import { isSlow } from "../../live/sensory";
 import { paintText } from "./textFx";
 import { BOX_FX, type BoxFxId } from "./boxFx";
 import { BAND_FX, type BandFxId } from "./bandFx";
@@ -219,6 +221,10 @@ export function paint(ctx: CanvasRenderingContext2D, s: { points: Pt[] }, e: Eff
   const t = beat * e.speed;
   if (isShader(e.id) && shade(ctx, e.id, b, e.color, t, e.react ? level : 0.75)) {
     // painted by the graphics chip; below are the drawn versions
+  } else if (e.id === "touch") {
+    paintTouch(ctx, b, e.color, t);
+  } else if (isSlow(e.id)) {
+    paintSoft(ctx, b, e.color, t);
   } else if (e.id === "rainbow") {
     const g = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h), h0 = (t * 60 + index * 45) % 360;
     for (let k = 0; k <= 6; k++) g.addColorStop(k / 6, `hsl(${(h0 + k * 60) % 360} 95% 55%)`);

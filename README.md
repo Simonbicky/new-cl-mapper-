@@ -46,6 +46,15 @@ Phone-first projection mapping app for Simon Byrne's Minor Project (DkIT, MA Cre
 - **Edit from the phone remote** (Edit the projection): the same shapes, tools and effects, changing the wall as you go. Photos and videos added on the remote are sent to the show device. Camera Snap there measures from the projector's lit picture.
 - **Loop**: per video, plus **Loop all videos** (Map → Show, or Live → Output). With loop off a video holds its last frame.
 
+## Sensory (top-left menu, or the Sensory tab on a laptop)
+
+A calm space that the person in it can control. Everyone's needs differ, so nothing here is a treatment or a promise.
+
+- **On the wall**: touch light, bubble tubes, jellyfish, light strands, oil wheel, pendulums, clouds, water, slow colour and a breathing circle (4 seconds in, 6 out).
+- **Comfort**: brightness, movement (right down to still) and colour. **All quiet** fades to one low, warm light.
+- **Controller**: with the remote on, another device shows pictures with words, a touch pad, the three sliders and All quiet. Choose which pictures it offers. Hold the small button for the full remote.
+- **While it's on**: effects that flash, or have strong stripes or sweeping beams, become a slow colour. Hit pads stop, effects ignore sound, and every change fades. Your own videos aren't changed.
+
 ## Laptop layout
 
 On a screen at least 1000 × 600, controls stay open down the left (Map, Band, Output, Shows) and along the bottom (cues, GO, hit pads, energy), with the picture top right in its true shape. **Big picture** goes back to the full-window stage; **Show panels** returns. Phones keep the full-screen stage.

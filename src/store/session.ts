@@ -90,7 +90,7 @@ export type EffectId = "wash" | "strobe" | "pulse" | "chase" | "sweep" | "sparkl
   | "plasma" | "tunnel" | "spiral" | "stripes" | "checker" | "starfield" | "snow" | "rain" | "smoke" | "bubbles"
   | "spotlight" | "outline" | "lightning" | "breathe" | "confetti" | "ripple"
   | "lasers" | "aurora" | "disco" | "kaleido" | "vortex" | "hex" | "matrix" | "water" | "fireflies" | "embers" | "lava" | "petals" | "meteors"
-  | "burst" | "dance" | "facet" | "trace" | "hollow" | "blocks" | "lines"
+  | "bubbletube" | "fibre" | "oil" | "jelly" | "clouds" | "drift" | "swing" | "breath" | "touch" | "burst" | "dance" | "facet" | "trace" | "hollow" | "blocks" | "lines"
   | "fireworks" | "hearts" | "wisps" | "eyes" | "bats" | "candle" | "static" | "scope";
 export type Blend = "screen" | "add" | "multiply" | "normal";
 export type FontId = "modern" | "poster" | "elegant" | "classic" | "script" | "hand" | "type" | "neon" | "spooky" | "gothic";
@@ -129,6 +129,11 @@ export type Band = {
   /** 0 first dance, 0.5 as made, 1 last song. */ energy?: number; /** How easily the mic counts something as a kick, 0–1. */ sense?: number;
   /** When the band is back on (clock time, ms), and photos for the break. */ breakEnd?: number; photos?: string[];
 };
+/** A sensory space. The three comfort settings are 0–1; 0.5 movement is the speed things were made at. */
+export type Sensory = {
+  on?: boolean; bright?: number; pace?: number; colour?: number; /** One low, still light instead of everything. */ quiet?: boolean;
+  /** What's showing, and what the controller may offer (none: everything). */ room?: string; choices?: string[];
+};
 export type MidiBind = { type: "note" | "pc" | "cc"; ch: number; num: number; do: MidiDo };
 /** A saved list of cues, kept apart from the list being worked on. (Not the 3D scene.) */
 export type CueScene = { id: string; name: string; cues: Cue[]; loop?: boolean; song?: Song };
@@ -145,7 +150,7 @@ export type Session = {
   cues?: Cue[]; cueIdx?: number; cueLoop?: boolean;
   scenes?: CueScene[]; /** The scene GO, Back and cueIdx are working through; none means the cue list. */ playing?: string;
   /** The scene tab being looked at, and the first tab's name. */ page?: string; mainName?: string; mainSong?: Song;
-   output?: OutputSettings; snap?: boolean; band?: Band;
+   output?: OutputSettings; snap?: boolean; band?: Band; sensory?: Sensory;
   midi?: MidiBind[]; /** What program numbers pick by themselves: cues unless set, scenes, or nothing. */ midiPrograms?: false | "scene";
   /** Looping: the setting for every video, and videos that differ from it (by library id). */
   loopAll?: boolean; loops?: Record<string, boolean>;
