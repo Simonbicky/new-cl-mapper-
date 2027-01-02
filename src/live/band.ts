@@ -5,14 +5,28 @@ import { listen } from "./bus";
 import { calmFilter, comfort, isSlow, paceRate, sensoryOn, slowTime } from "./sensory";
 import type { Sensory } from "../store/session";
 
-export const KIT = { x: 0.5, y: 0.78, w: 0.26, h: 0.4 };
 export const C1 = "#f5b04c", C2 = "#ff9fb8";
 
 let cur: Band = {}, biggest: string | undefined, order = new Map<string, number>();
 const area = (s: Surface) => { const [a, b, c, d] = s.corners; return Math.abs((a.x * b.y - b.x * a.y) + (b.x * c.y - c.x * b.y) + (c.x * d.y - d.x * c.y) + (d.x * a.y - a.x * d.y)) / 2; };
 /** The largest shape: on a gig that's the backdrop. */
 export const backdropOf = (list: Surface[]): Surface | undefined => list.reduce<Surface | undefined>((m, s) => (!m || area(s) > area(m) ? s : m), undefined);
-export function setBand(b: Band | undefined, surfaces: Surface[]) { cur = b ?? {}; biggest = backdropOf(surfaces)?.id; order = new Map(surfaces.map((s, i) => [s.id, i])); }
+type Place = { x: number; y: number; w: number; h: number; of: number; middle: boolean; sw: number; sh: number };
+let group = new Map<string, Place>();
+/** Where the whole picture lies, seen from one backdrop's box: every backdrop shows its own part of it. */
+export function groupPlace(id: string, b: { x: number; y: number; w: number; h: number }) { const p = group.get(id); if (!p) return { ...b, of: 1, middle: true }; const kx = b.w / p.sw, ky = b.h / p.sh; return { x: b.x - p.x * kx, y: b.y - p.y * ky, w: p.w * kx, h: p.h * ky, of: p.of, middle: p.middle }; }
+function line(surfaces: Surface[], aspect: number) {
+  const list = surfaces.filter((s) => !s.cells && s.content?.kind === "effects" && s.content.effects?.some((e) => e.id === "band" || e.id === "words")).map((s) => { const xs = s.corners.map((c) => c.x * aspect), ys = s.corners.map((c) => c.y), x = Math.min(...xs), y = Math.min(...ys); return { id: s.id, x, y, w: Math.max(0.01, Math.max(...xs) - x), h: Math.max(0.01, Math.max(...ys) - y) }; });
+  const x0 = Math.min(...list.map((p) => p.x)), y0 = Math.min(...list.map((p) => p.y)), W = Math.max(...list.map((p) => p.x + p.w)) - x0, H = Math.max(...list.map((p) => p.y + p.h)) - y0;
+  const mid = [...list].sort((a, b) => a.x + a.w / 2 - b.x - b.w / 2)[Math.floor((list.length - 1) / 2)]?.id;
+  group = new Map(list.map((p) => [p.id, { x: p.x - x0, y: p.y - y0, w: W, h: H, of: list.length, middle: p.id === mid, sw: p.w, sh: p.h }]));
+}
+let fast = false;
+/** Looks that hit on the beat go at half time in fast songs, so nothing ever flashes more than about twice a second. */
+export const danceTime = (t: number) => (fast ? t / 2 : t);
+/** Kicks close together count as one. */
+export function steady<T extends { age: number }>(hits: T[], gap = 0.84): T[] { const out: T[] = []; for (const h of [...hits].sort((a, b) => b.age - a.age)) if (!out.length || out.at(-1)!.age - h.age >= gap) out.push(h); return out; }
+export function setBand(b: Band | undefined, surfaces: Surface[], aspect = 16 / 9, bpm = 120) { cur = b ?? {}; fast = bpm > 130; biggest = backdropOf(surfaces)?.id; line(surfaces, aspect); order = new Map(surfaces.map((s, i) => [s.id, i])); }
 /** A shape's place in the list, so Chase runs from one shape to the next. */
 export const orderOf = (id: string) => order.get(id) ?? 0;
 export const band = () => cur;
@@ -31,26 +45,19 @@ export const clock = (sec: number) => `${Math.floor(sec / 60)}:${two(sec % 60)}`
 export const fillWords = (text: string, b = cur, now = Date.now()) => (!text.includes("{") ? text
   : text.replace(/\{names\}/gi, names(b)).replace(/\{date\}/gi, b.date?.trim() ?? "").replace(/\{countdown\}/gi, clock(breakLeft(b, now) ?? 0)));
 
-// energy
-/** What the fader does: 0 is a first dance, 0.5 leaves everything as it was made, 1 is the last song. */
-export function energyLook(e = 0.5): { rate: number; bright: number; sat: number } {
-  const v = Math.min(1, Math.max(0, e)), mix = (lo: number, hi: number) => (v < 0.5 ? lo + (1 - lo) * v * 2 : 1 + (hi - 1) * (v - 0.5) * 2);
-  return { rate: mix(0.35, 2), bright: mix(0.6, 1.2), sat: mix(0.7, 1.5) };
-}
 /** Goes with the picture's own brightness, as a CSS filter. */
-export function lookFilter(brightness: number, e?: number, calm?: Sensory): string | undefined {
+export function lookFilter(brightness: number, calm?: Sensory): string | undefined {
   if (calm?.on) return calmFilter(brightness, calm);
-  const k = energyLook(e), b = brightness * k.bright;
-  return [b !== 1 && `brightness(${+b.toFixed(3)})`, k.sat !== 1 && `saturate(${+k.sat.toFixed(3)})`].filter(Boolean).join(" ") || undefined;
+  return brightness !== 1 ? `brightness(${+brightness.toFixed(3)})` : undefined;
 }
 /** Effects that land on the beat keep to it, however lively things are. */
 const ON_BEAT = new Set<Effect["id"]>(["pulse", "strobe", "chase", "checker", "ripple", "hearts", "burst", "text"]);
 let flowBeat: number | null = null, extra = 0;
-/** Time for everything else, running faster or slower. It is added up as it goes, so moving the fader never makes a picture jump. */
+/** Time for everything else. In a sensory space it runs slower, and is added up as it goes, so moving the slider never makes a picture jump. */
 export function timeFor(id: Effect["id"], beat: number): number {
   if (isSlow(id)) return slowTime(id);
   if (ON_BEAT.has(id)) return beat;
-  if (flowBeat !== null && beat !== flowBeat) { const d = beat - flowBeat; if (d > 0 && d < 8) extra += d * ((sensoryOn() ? paceRate(comfort().pace) * 0.6 : energyLook(cur.energy).rate) - 1); }
+  if (sensoryOn() && flowBeat !== null && beat !== flowBeat) { const d = beat - flowBeat; if (d > 0 && d < 8) extra += d * ((paceRate(comfort().pace) * 0.6) - 1); }
   flowBeat = beat;
   return beat + extra;
 }

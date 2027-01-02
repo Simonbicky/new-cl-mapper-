@@ -1,7 +1,7 @@
 // Phone remote: another phone (anywhere with internet) controls the device running the show.
 // Peers find each other through PeerJS's free relay; after that only tiny control messages are sent,
 // never the media.
-import type { Sensory, Session } from "../store/session";
+import type { LookId, Sensory, Session } from "../store/session";
 import type { RoomId } from "./sensory";
 import type { PadId } from "./pads";
 import Peer, { type DataConnection } from "peerjs";
@@ -11,12 +11,12 @@ const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I mix-ups
 export const newCode = () => Array.from({ length: 5 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join("");
 export const remoteLink = (code: string) => `${location.origin}${location.pathname}#remote=${code}`;
 
-export type RemoteState = { name: string; cues: string[]; idx: number; blackout: boolean; brightness: number; performing: boolean; timed?: "on" | "held"; energy?: number; solo?: boolean; shield?: boolean; breakEnd?: number; bpm?: number; sensory?: Sensory; scenes?: { id: string; name: string }[]; playing?: string };
+export type RemoteState = { name: string; cues: string[]; idx: number; blackout: boolean; brightness: number; performing: boolean; timed?: "on" | "held"; look?: LookId; card?: string; cards?: { id: string; words: string }[]; breakEnd?: number; bpm?: number; sensory?: Sensory; scenes?: { id: string; name: string }[]; playing?: string };
 export type RemoteCmd =
   | { cmd: "go" } | { cmd: "back" } | { cmd: "stop" } | { cmd: "hold" } | { cmd: "scene"; id: string | null } | { cmd: "cue"; idx: number }
   | { cmd: "blackout"; on: boolean } | { cmd: "bright"; v: number } | { cmd: "perform"; on: boolean }
   | { cmd: "edit"; from: string; n: number; edits: Edits } | { cmd: "undo" } | { cmd: "redo" } | { cmd: "hello-edit" } | { cmd: "library" }
-  | { cmd: "pad"; id: PadId; on: boolean } | { cmd: "energy"; v: number } | { cmd: "solo"; on: boolean } | { cmd: "shield"; on: boolean }
+  | { cmd: "pad"; id: PadId; on: boolean } | { cmd: "look"; id: LookId } | { cmd: "card"; id: string | null } | { cmd: "say"; words: string }
   /** bpm is worked out on the remote, so a slow connection can't bend it. */ | { cmd: "tap"; bpm?: number } | { cmd: "break"; mins: number | null }
   | { cmd: "comfort"; p: Partial<Sensory> } | { cmd: "room"; id: RoomId } | { cmd: "quiet"; on: boolean } | { cmd: "touch"; x: number; y: number; id?: string; on?: boolean } | { cmd: "hum"; v: number }
   | { cmd: "add"; req: string; name: string; type: string; ghost: boolean; data: ArrayBuffer };

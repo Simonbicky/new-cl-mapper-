@@ -46,6 +46,15 @@ Phone-first projection mapping app for Simon Byrne's Minor Project (DkIT, MA Cre
 - **Edit from the phone remote** (Edit the projection): the same shapes, tools and effects, changing the wall as you go. Photos and videos added on the remote are sent to the show device. Camera Snap there measures from the projector's lit picture.
 - **Loop**: per video, plus **Loop all videos** (Map → More). With loop off a video holds its last frame.
 
+## Band (top-left menu, or the Band tab on a laptop)
+
+For a wedding band in front of one, two or three white backdrops. It works from an empty show: the first tap makes a backdrop.
+
+- **Play**: eight looks (Names, First dance, Fairy lights, Party, Disco, Rock, Trad, Last song), each one picture running across every backdrop. Three big moments: Confetti, The drop, Big hit (keys 1 to 3, MIDI, or the phone remote). Tap the tempo or turn on the mic. Break puts up fairy lights and a clock, and coming back brings back what was there.
+- **Text**: cards to put up and take down, in eight designs (gold, signature, neon, light bulbs, retro, big block, party, clean). The first line is big and the rest sit under it. Choose colour, size, movement, height and where. Changes show as you type, and a message can be sent from the phone remote.
+- **Set-up**: how many backdrops, the couple's names, date and colours.
+- Cues save the look and the words. Above 130 beats a minute the looks move at half time, so they never flash more than three times a second.
+
 ## Sensory (top-left menu, or the Sensory tab on a laptop)
 
 A calm space that the person in it can control. Everyone's needs differ, so nothing here is a treatment or a promise.
@@ -59,7 +68,7 @@ A calm space that the person in it can control. Everyone's needs differ, so noth
 
 ## Laptop layout
 
-On a screen at least 1000 × 600, controls stay open down the left (Map, Band, Sensory, Output, Shows, Extras), with the picture top right in its true shape. The bottom row is slim until there are cues, then holds the cues, GO and hit pads. Sensory shows the comfort sliders there instead. **Big picture** goes back to the full-window stage; **Show panels** returns. Phones keep the full-screen stage.
+On a screen at least 1000 × 600, controls stay open down the left (Map, Band, Sensory, Output, Shows, Extras), with the picture top right in its true shape. The bottom row is slim until there are cues, then holds the cues, GO and the big moments. Sensory shows the comfort sliders there instead. **Big picture** goes back to the full-window stage; **Show panels** returns. Phones keep the full-screen stage.
 
 ## 3D boxes
 

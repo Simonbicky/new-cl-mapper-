@@ -1,6 +1,7 @@
 // Effects painted by the graphics chip: every pixel worked out with light, haze and movement, so they look filmed rather
 // than drawn. All shapes share one context (phones only allow a few). No graphics chip: the drawn versions are used instead.
 import { band, C2 } from "../../live/band";
+import { LOOK_HEAD, LOOK_SRC } from "./lookShaders";
 import type { Hand } from "../../live/play";
 import type { EffectId } from "../../store/session";
 
@@ -103,11 +104,13 @@ const SRC = {
   breath: `vec3 fx(vec2 uv,vec2 p){ float u=mod(T,10.); float s=u<4.?u/4.:1.-(u-4.)/6.; s=s*s*(3.-2.*s); s=mix(s,K.x,K.y); float r0=.13+.22*s,r=length(p),an=atan(p.y,p.x); vec3 c=mix(A,B,.5+.5*sin(p.y*2.+T*.05))*.07; for(int i=0;i<6;i++){ float k=float(i)/6.*TAU+T*.03+s*.35; vec2 o=vec2(cos(k),sin(k))*r0*.5; float d=length(p-o)/(r0*.62); vec3 col=mix(A,B,float(i)/5.); c+=col*(smoothstep(1.02,.94,d)*.13+exp(-pow((d-.97)*16.,2.))*.13); } c+=mix(A,vec3(1),.3)*exp(-r*r/(r0*r0)*1.5)*.34; c+=mix(A,vec3(1),.35)*exp(-pow((r-.355)*120.,2.))*.13; return film(c*1.35); }`,
 } satisfies Partial<Record<EffectId, string>>;
 export type ShaderId = keyof typeof SRC;
+export type LookShader = keyof typeof LOOK_SRC;
+const srcOf = (id: ShaderId | LookShader) => (id in LOOK_SRC ? LOOK_HEAD + LOOK_SRC[id as LookShader] : SRC[id as ShaderId]);
 export const SHADERS = Object.keys(SRC) as ShaderId[];
 export const isShader = (id: EffectId): id is ShaderId => id in SRC;
 
 type Prog = { p: WebGLProgram; R: WebGLUniformLocation | null; T: WebGLUniformLocation | null; L: WebGLUniformLocation | null; A: WebGLUniformLocation | null; B: WebGLUniformLocation | null; P: WebGLUniformLocation | null; V: WebGLUniformLocation | null; K: WebGLUniformLocation | null };
-type Gpu = { c: HTMLCanvasElement; gl: WebGLRenderingContext; progs: Map<ShaderId, Prog | null> };
+type Gpu = { c: HTMLCanvasElement; gl: WebGLRenderingContext; progs: Map<ShaderId | LookShader, Prog | null> };
 let gpu: Gpu | null | undefined;
 function start(): Gpu | null {
   if (typeof document === "undefined") return null;
@@ -119,10 +122,10 @@ function start(): Gpu | null {
   c.addEventListener("webglcontextlost", () => { gpu = undefined; }); // after the app was in the background: start again
   return { c, gl, progs: new Map() };
 }
-function program(g: Gpu, id: ShaderId): Prog | null {
+function program(g: Gpu, id: ShaderId | LookShader): Prog | null {
   const had = g.progs.get(id); if (had !== undefined) return had;
   const { gl } = g, p = gl.createProgram()!;
-  for (const [type, src] of [[gl.VERTEX_SHADER, "attribute vec2 v; void main(){ gl_Position=vec4(v,0.,1.); }"], [gl.FRAGMENT_SHADER, HEAD + SRC[id] + TAIL]] as const) {
+  for (const [type, src] of [[gl.VERTEX_SHADER, "attribute vec2 v; void main(){ gl_Position=vec4(v,0.,1.); }"], [gl.FRAGMENT_SHADER, HEAD + srcOf(id) + TAIL]] as const) {
     const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s);
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) console.warn(`Effect ${id}:`, gl.getShaderInfoLog(s));
   }
@@ -159,7 +162,7 @@ export function partner([r, g, b]: [number, number, number]): [number, number, n
 export type Playing = { hands: Hand[]; w: number; h: number; hum: number; breath: { at: number; follow: number } | null };
 const spots = new Float32Array(24);
 /** Paint one effect into a box. False when this device can't, so the drawn version is used. */
-export function shade(ctx: CanvasRenderingContext2D, id: ShaderId, b: { x: number; y: number; w: number; h: number }, colour: string, t: number, level: number, play: Playing | null = null): boolean {
+export function shade(ctx: CanvasRenderingContext2D, id: ShaderId | LookShader, b: { x: number; y: number; w: number; h: number }, colour: string, t: number, level: number, play: Playing | null = null, second?: string): boolean {
   if (gpu === undefined) gpu = start();
   if (!gpu || gpu.gl.isContextLost()) return false;
   const pr = program(gpu, id); if (!pr || b.w < 1 || b.h < 1) return !!pr;
@@ -167,7 +170,7 @@ export function shade(ctx: CanvasRenderingContext2D, id: ShaderId, b: { x: numbe
   const w = Math.max(8, Math.round(b.w * q)), h = Math.max(8, Math.round(b.h * q));
   if (c.width < w || c.height < h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, h); }
   gl.viewport(0, 0, w, h); gl.useProgram(pr.p);
-  const a = rgbOf(colour), two = band().tint ? rgbOf(band().c2 ?? C2) : partner(a);
+  const a = rgbOf(colour), two = second ? rgbOf(second) : band().tint ? rgbOf(band().c2 ?? C2) : partner(a);
   gl.uniform2f(pr.R, w, h); gl.uniform1f(pr.T, t); gl.uniform1f(pr.L, level); gl.uniform3f(pr.A, ...a); gl.uniform3f(pr.B, ...two);
   spots.fill(0); play?.hands.slice(0, 8).forEach((q, i) => spots.set([q.x - play.w / 2, play.h / 2 - q.y, q.s], i * 3));
   gl.uniform3fv(pr.P, spots); gl.uniform1f(pr.V, play?.hum ?? 0); gl.uniform2f(pr.K, play?.breath?.at ?? 0, play?.breath?.follow ?? 0);

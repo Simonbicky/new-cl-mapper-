@@ -16,7 +16,7 @@ export const LABEL: Record<BarItem, string> = {
 export function barFor(session: Session): Bar {
   if (session.mode !== "frames") return "other";
   const f = session.frames, sel = f.surfaces.find((s) => s.id === f.sel);
-  if (f.picking || session.band?.placing) return "pick"; // the stage has its own Done button
+  if (f.picking) return "pick"; // the stage has its own Done button
   if (f.shapeDraft || (sel && f.maskDraft)) return "draw";
   if (!sel) return "idle";
   return f.selCorner !== undefined && !sel.mesh && !f.selMask && !f.blackout ? "corner" : "shape";

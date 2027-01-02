@@ -52,5 +52,5 @@ export function doName(s: Session, d: MidiDo): string {
   if (d.act === "cue") { const f = findCue(s, d.id), c = f && (f.playing ? s.scenes?.find((x) => x.id === f.playing)?.cues : s.cues)?.[f.idx]; return c ? `Cue ${f!.idx + 1}, ${c.name}` : "A cue that's been deleted"; }
   if (d.act === "scene") { const p = pagesOf(s).find((x) => (x.id ?? "") === d.id); return p ? `${p.song ? "♪ " : ""}${p.name}` : "A scene that's been deleted"; }
   if (d.act === "pad") return `${PADS.find((p) => p.id === d.id)?.label ?? "Pad"} (hit pad)`;
-  return { go: "GO", back: "Back", stop: "Stop", hold: "Hold", blackout: "Blackout on and off", solo: "Solo spotlight on and off" }[d.act];
+  return { go: "GO", back: "Back", stop: "Stop", hold: "Hold", blackout: "Blackout on and off" }[d.act];
 }

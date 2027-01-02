@@ -20,9 +20,9 @@ import { BandPanel } from "./live/BandPanel";
 import { SensoryPanel } from "./live/SensoryPanel";
 import { Comfort } from "./live/Comfort";
 import { CueDeck } from "./live/CueDeck";
-import { EnergyFader, HitPads } from "./live/HitPads";
-import { useDesk } from "./shell/useDesk";
-import { useProjector } from "./live/projector";
+import { HitPads } from "./live/HitPads";
+import { phoneBox, useDesk } from "./shell/useDesk";
+import { stageAspect, useProjector } from "./live/projector";
 import { isPhone } from "./media/webcam";
 import { OutputPanel } from "./live/LivePanel";
 import { addLook, litCue, pagesOf, updateLook, viewed } from "./live/pages";
@@ -62,7 +62,7 @@ export function App() {
   useEffect(() => { window.addEventListener("pointerdown", playEverything); return () => window.removeEventListener("pointerdown", playEverything); }, []);
 
   // the measuring lines must never end up in a show
-  useEffect(() => { if (perform.on && session && (session.frames.ruler || session.output?.guides || session.band?.placing)) update({ ...(session.band ? { band: { ...session.band, placing: undefined } } : {}), frames: { ...session.frames, ruler: undefined }, ...(session.output ? { output: { ...session.output, guides: false } } : {}) }); }, [perform.on]);
+  useEffect(() => { if (perform.on && session && (session.frames.ruler || session.output?.guides)) update({ frames: { ...session.frames, ruler: undefined }, ...(session.output ? { output: { ...session.output, guides: false } } : {}) }); }, [perform.on]);
 
   const close = () => { setSnap("hidden"); if (session) setTab(session.mode); };
   // on a phone the timeline and the cue buttons only fit together with the panel fully open
@@ -78,10 +78,11 @@ export function App() {
   const def = MODES.find((m) => m.id === session.mode)!;
   const f0 = session.frames;
   const open = (t: ToolId) => { setTool(t); setSnap(snap === "full" ? "full" : "peek"); setBarHidden(false); };
+  const small = !desk && !perform.on && snap !== "hidden" && (tool === "band" || tool === "sensory") && innerHeight > innerWidth ? phoneBox(innerWidth, vh, sheetTop("peek", vh), stageAspect()) : undefined;
   // on a laptop something is always open: what was picked, or what suits what's selected
   const shut = snap === "hidden" || !tool, shown: ToolId | null = !desk || !shut ? tool : bar === "shape" || bar === "corner" || bar === "draw" ? (f0.maskDraft ? "mask" : f0.sel ? "media" : "add") : bar === "other" ? "panel" : f0.surfaces.length ? "more" : "add";
-  const props = { session, update, live, advanced, perform: perform.on, toast, setFocusRight, setBusy, section: shown, sheetTop: snap === "peek" && !desk ? sheetTop(snap, vh) : undefined,
-    openSheet: () => open(session.band?.placing ? "band" : session.mode === "frames" ? "more" : "panel"), peekSheet: close, closeSheet: close };
+  const props = { session, update, live, advanced, perform: perform.on, toast, setFocusRight, setBusy, section: shown, sheetTop: snap === "peek" && !desk && !small ? sheetTop(snap, vh) : undefined,
+    openSheet: () => open(session.mode === "frames" ? "more" : "panel"), peekSheet: close, closeSheet: close };
   const panelDef = tab === "show" || tab === "live" || tab === "out" ? null : MODES.find((m) => m.id === tab)!;
 
   const pickTab = (t: Tab) => {
@@ -124,7 +125,7 @@ export function App() {
         {shown === "modes" && <div className="mode-list">
           <button className="new-blank" onClick={onBlank}><b>＋ New blank session</b><small>Saves this one first</small></button>
           {tabs.filter((t) => !MORE_TABS.includes(t.id as ModeId)).map((t) => <button key={t.id} className={t.id === session.mode ? "on" : ""} aria-current={t.id === session.mode ? "page" : undefined} onClick={() => pickTab(t.id)}><b>{t.name}</b><small>{t.note}</small></button>)}
-          <button onClick={() => { if (session.mode !== "frames") { update({ mode: "frames" }); setTab("frames"); } open("band"); }}><b>Band</b><small>Names, drummer, hit pads, dancefloor, break</small></button>
+          <button onClick={() => { if (session.mode !== "frames") { update({ mode: "frames" }); setTab("frames"); } open("band"); }}><b>Band</b><small>Looks, words and big moments for the night</small></button>
           <button onClick={() => { if (session.mode !== "frames") { update({ mode: "frames" }); setTab("frames"); } open("sensory"); }}><b>Sensory</b><small>A calm space someone can control themselves</small></button>
           <button className={`wide ${MORE_TABS.includes(session.mode) ? "on" : ""}`} onClick={() => open("progress")}><b>Extras ›</b><small>Still being built: Ghost planner, Railway and 3D scene</small></button>
         </div>}
@@ -133,7 +134,7 @@ export function App() {
           {tabs.filter((t) => MORE_TABS.includes(t.id as ModeId)).map((t) => <button key={t.id} className={t.id === session.mode ? "on" : ""} aria-current={t.id === session.mode ? "page" : undefined} onClick={() => pickTab(t.id)}><b>{t.name}</b><small>{t.note}</small></button>)}
           <button className="wide" onClick={() => open("modes")}><b>‹ Back to the menu</b></button>
         </div>}
-        {shown === "band" && <BandPanel session={session} update={update} live={live} advanced={advanced} toast={toast} close={close} pads={!desk} />}
+        {shown === "band" && <BandPanel session={session} update={update} live={live} toast={toast} pads={!desk} />}
         {shown === "sensory" && <SensoryPanel session={session} update={update} live={live} toast={toast} dock={desk} />}
         <div hidden={shown === "modes" || shown === "band" || shown === "sensory" || shown === "progress"}>
           {panelDef ? <panelDef.Panel {...props} /> : tab === "live" && !desk ? <CueDeck session={session} update={update} live={live} toast={toast} /> : tab === "live" || tab === "out" ? <OutputPanel dock={desk} session={session} update={update} live={live} toast={toast} /> : <ShowPanel session={session} replace={replace} startBlank={onBlank} update={update} seed={seed} toast={toast} />}
@@ -153,7 +154,7 @@ export function App() {
   return (
     <LoopContext value={{ session, update }}>
     <div className={perform.on ? "perform" : desk ? `desk ${slim ? "slim" : ""}` : ""}>
-      <OutputWrap o={outputOf(session)} active={perform.on} blackout={session.frames.blackout} box={desk ? deskSet.box(session.mode === "frames", slim) : undefined}>
+      <OutputWrap o={outputOf(session)} active={perform.on} blackout={session.frames.blackout} box={desk ? deskSet.box(session.mode === "frames", slim) : small}>
         <ErrorBoundary resetKey={session.mode}><def.Stage {...props} /></ErrorBoundary>
         {perform.on && session.output?.guides && session.mode === "frames" && !session.frames.ruler && <Guides s={session} />}
       </OutputWrap>
@@ -187,7 +188,7 @@ export function App() {
           {slim ? <div className="desk-slim"><b>Cues</b><span>Save what's on screen as a button, ready for the show.</span>
             <button className="btn" disabled={!f.surfaces.length} onClick={onAddCue}>＋ Add this look</button><button className="btn" onClick={() => setDeckOpen(true)}>Open cues</button></div> : <>
           <div className="desk-deck">{deckOpen && !hasShow && <button className="mode-btn upd" onClick={() => setDeckOpen(false)}>Hide cues</button>}{litNow?.changed && <button className="mode-btn upd" onClick={() => { update(updateLook(session, litNow.page.id, litNow.cue.id, takeThumb(session))); toast(`${litNow.cue.name} updated to what's on screen`); }}>⟳ Update {litNow.cue.name}</button>}<CueDeck session={session} update={update} live={live} toast={toast} /></div>
-          <div className="desk-play">{calm ? <Comfort s={session.sensory} onChange={live.setSensory} onQuiet={live.quiet} /> : <><HitPads hit={live.pad} solo={!!session.band?.solo} onSolo={() => live.setBand({ solo: !session.band?.solo })} /><EnergyFader value={session.band?.energy ?? 0.5} onChange={(energy) => live.setBand({ energy })} /></>}</div></>}
+          <div className="desk-play">{calm ? <Comfort s={session.sensory} onChange={live.setSensory} onQuiet={live.quiet} /> : <><HitPads hit={live.pad} /></>}</div></>}
         </section>
       </>}
       {!perform.on && !desk && <>

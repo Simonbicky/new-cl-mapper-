@@ -18,6 +18,9 @@ import { useMidi } from "./useMidi";
 import { pagesOf, type PageId } from "./pages";
 import { blocks } from "./song";
 import { useSong } from "./useSong";
+import type { Card, LookId } from "../store/session";
+import { fillWords } from "./band";
+import { cardsOf, endBreak, isBandShape, isLook, newCard, showCard, showLook, startBreak, upNow } from "./night";
 import { noteLetGo, playNote } from "./notes";
 import { comfort } from "./sensory";
 
@@ -98,9 +101,12 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   const blackout = useCallback((on: boolean) => { const s = cur.current; if (s) play({ frames: { ...s.frames, blackout: on } }); }, [play]);
 
   // the band: none of this is an edit, so Undo leaves it alone
-  const setBand = useCallback((p: Partial<Band>) => { const s = cur.current; if (s) play({ band: { ...s.band, ...p } }); }, [play]);
-  const pad = useCallback((id: PadId, on: boolean) => send({ type: "pad", id, on }), []);
-  const rest = useCallback((mins: number | null) => setBand({ breakEnd: mins ? Date.now() + mins * 60000 : undefined }), [setBand]);
+  /** The next tap may come before this one has been drawn, so it starts from here. With nothing set up yet there'd be nothing to see, so the first tap makes a backdrop. Changing what someone's own shapes show can be undone. */
+  const change = useCallback((f: (s: Session) => Partial<Session>) => { const s = cur.current; if (!s) return; clearTimers(); songRef.current.end(); const p = f(s); cur.current = { ...s, ...p }; (s.frames.surfaces.some(isBandShape) ? play : update)(p); }, [play, update]);
+  const look = useCallback((id: LookId) => change((s) => { const p = showLook(s, id); return { ...p, band: { ...s.band, breakEnd: undefined, before: undefined } }; }), [change]);
+  const card = useCallback((c: Card | null) => change((s) => showCard(s, c)), [change]);
+  const pad = useCallback((id: PadId, on: boolean) => { if (on && !cur.current?.frames.surfaces.length) look("party"); send({ type: "pad", id, on }); }, [look]);
+  const rest = useCallback((mins: number | null) => change((s) => (mins ? startBreak(s, mins) : endBreak(s))), [change]);
   // the sensory space: changes of scene always fade, two seconds down and two up
   const setSensory = useCallback((p: Partial<Sensory>) => { const s = cur.current; if (s) play({ sensory: { ...s.sensory, ...p } }); }, [play]);
   const changing = useRef(0);
@@ -116,8 +122,7 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
     const s = cur.current; if (!s) return;
     if (d.act === "cue") { const f = findCue(s, d.id); if (f) goto(f.idx, 0, f.playing); }
     else if (d.act === "scene") startScene(d.id || null);
-    else if (d.act === "pad") { pad(d.id, true); after(() => pad(d.id, false), d.id === "drop" ? 900 : d.id === "white" ? 80 : 1800); } // MIDI lets go by itself
-    else if (d.act === "solo") setBand({ solo: !s.band?.solo });
+    else if (d.act === "pad") { pad(d.id, true); after(() => pad(d.id, false), d.id === "drop" ? 900 : d.id === "kick" ? 60 : 1800); } // MIDI lets go by itself
     else if (d.act === "blackout") blackout(!s.frames.blackout);
     else ({ go, back, stop, hold })[d.act]();
   });
@@ -142,7 +147,6 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
       else if (e.key === "s" || e.key === "S") stop();
       else if (e.key === "h" || e.key === "H") hold();
       else if (PADS[+e.key - 1]) { if (!e.repeat) { down.add(e.key); pad(PADS[+e.key - 1].id, true); } }
-      else if (e.key === String(PADS.length + 1) && !e.repeat) setBand({ solo: !cur.current?.band?.solo });
     };
     let glowing = 0; const glow = (on: boolean) => { clearInterval(glowing); const tell = (v: boolean) => send({ type: "touch", id: "key-button", x: 0.5, y: 0.5, on: v }); if (on) { tell(true); glowing = window.setInterval(() => tell(true), 500); } else if (glowing) tell(false); if (!on) glowing = 0; };
     const down = new Set<string>(); // pads held on the keyboard
@@ -152,7 +156,7 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
     window.addEventListener("keyup", onUp); window.addEventListener("blur", letGo);
     window.addEventListener("keydown", onKey); window.addEventListener("click", onClick);
     return () => { letGo(); window.removeEventListener("keyup", onUp); window.removeEventListener("blur", letGo); window.removeEventListener("keydown", onKey); window.removeEventListener("click", onClick); };
-  }, [go, back, blackout, stop, hold, pad, setBand]);
+  }, [go, back, blackout, stop, hold, pad]);
 
   // Perform starts the show: play-once videos begin again, here and in the output window
   useEffect(() => { if (perform.on) send({ type: "restart" }); }, [perform.on]);
@@ -200,8 +204,9 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
       else if (c.cmd === "blackout") blackout(c.on);
       else if (c.cmd === "bright") update({ output: { ...outputOf(s), brightness: c.v } });
       else if (c.cmd === "pad") { if (isPad(c.id)) pad(c.id, !!c.on); }
-      else if (c.cmd === "energy") { if (Number.isFinite(c.v)) setBand({ energy: Math.min(1, Math.max(0, c.v)) }); }
-      else if (c.cmd === "solo") setBand({ solo: !!c.on }); else if (c.cmd === "shield") setBand({ shield: !!c.on });
+      else if (c.cmd === "look") { if (isLook(c.id)) look(c.id); }
+      else if (c.cmd === "card") card(cardsOf(s.band).find((x) => x.id === c.id) ?? null);
+      else if (c.cmd === "say") { if (typeof c.words === "string" && c.words.trim()) card({ ...newCard(c.words.trim().slice(0, 240)), id: "message" }); }
       else if (c.cmd === "break") rest(c.mins && Number.isFinite(c.mins) ? Math.min(120, Math.max(1, c.mins)) : null);
       else if (c.cmd === "comfort") setSensory(safeComfort(c.p)); else if (c.cmd === "quiet") quiet(!!c.on);
       else if (c.cmd === "room") { if (isRoom(c.id)) room(c.id); }
@@ -221,10 +226,10 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   useEffect(tellEdit, [session, history.canUndo, history.canRedo, tellEdit]);
   useEffect(() => {
     if (!session || !host.current) return;
-    host.current.broadcast({ name: session.name, cues: cuesIn(session).map((c) => c.name), scenes: session.scenes?.map((x) => ({ id: x.id, name: x.name })), playing: session.playing, idx: session.cueIdx ?? -1, blackout: session.frames.blackout, brightness: outputOf(session).brightness, performing: perform.on, energy: session.band?.energy, solo: session.band?.solo, shield: session.band?.shield, breakEnd: session.band?.breakEnd, bpm: session.fx.bpm, sensory: session.sensory, timed: auto ? (auto.held !== undefined ? "held" : "on") : undefined });
-  }, [session?.cues, session?.scenes, session?.playing, session?.cueIdx, session?.frames.blackout, session?.output, session?.name, session?.band, session?.sensory, session?.fx.bpm, perform.on, status.remotes, auto]);
+    host.current.broadcast({ name: session.name, cues: cuesIn(session).map((c) => c.name), scenes: session.scenes?.map((x) => ({ id: x.id, name: x.name })), playing: session.playing, idx: session.cueIdx ?? -1, blackout: session.frames.blackout, brightness: outputOf(session).brightness, performing: perform.on, look: upNow(session).look, card: upNow(session).card?.id, cards: cardsOf(session.band).map((c) => ({ id: c.id, words: fillWords(c.words, session.band ?? {}).split("\n")[0] })), breakEnd: session.band?.breakEnd, bpm: session.fx.bpm, sensory: session.sensory, timed: auto ? (auto.held !== undefined ? "held" : "on") : undefined });
+  }, [session?.cues, session?.scenes, session?.playing, session?.cueIdx, session?.frames.blackout, session?.frames.surfaces, session?.output, session?.name, session?.band, session?.sensory, session?.fx.bpm, perform.on, status.remotes, auto]);
 
   useEffect(() => () => timers.current.forEach(forget), []);
-  return { go, back, goto, stop, hold, cancel, auto, blackout, midi, song, startScene, setBand, pad, rest, setSensory, room, quiet, remote: { on: remoteOn, setOn: setRemoteOn, code, newCode: () => setCode(newCode()), status } };
+  return { go, back, goto, stop, hold, cancel, auto, blackout, midi, song, startScene, look, card, pad, rest, setSensory, room, quiet, remote: { on: remoteOn, setOn: setRemoteOn, code, newCode: () => setCode(newCode()), status } };
 }
 export type Live = ReturnType<typeof useLive>;

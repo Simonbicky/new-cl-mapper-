@@ -14,6 +14,8 @@ export function pictureBox(vw: number, vh: number, aspect: number | null, bottom
   const pw = Math.min(w, h * aspect), ph = pw / aspect;
   return { left: x + (w - pw) / 2, top: y + (h - ph) / 2, width: pw, height: ph };
 }
+/** On an upright phone with a page open: the whole picture, the way round it'll be projected, in the space above the panel. */
+export function phoneBox(vw: number, vh: number, sheet: number, aspect: number) { const a = Math.max(aspect, 1 / aspect), top = 62, room = Math.max(80, sheet - top - 10), w = Math.min(vw - 12, room * a), h = w / a; return { left: (vw - w) / 2, top: top + (room - h) / 2, width: w, height: h }; }
 const KEY = "tfdemo-desk";
 export function useDesk() {
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight }), [want, setWant] = useState(() => localStorage.getItem(KEY) !== "0"), aspect = useOutAspect();

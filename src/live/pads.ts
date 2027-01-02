@@ -1,22 +1,20 @@
 // Hit pads: big one-off moments thrown over whatever is showing. Hold one for as long as it's wanted.
-import { canvasFont, fontOf } from "../modes/fx/fonts";
-import { addHit, band, breakLeft, C1, C2, clock, names } from "./band";
+import { addHit, band, C1, C2 } from "./band";
 import { listen } from "./bus";
 import { sensoryOn } from "./sensory";
 
-export type PadId = "confetti" | "hearts" | "white" | "drop" | "kick";
+export type PadId = "confetti" | "drop" | "kick";
 export const PADS: { id: PadId; label: string; icon: string; hint: string }[] = [
-  { id: "confetti", label: "Confetti", icon: "🎉", hint: "Hold" }, { id: "hearts", label: "Hearts", icon: "💕", hint: "Hold" }, { id: "white", label: "White-out", icon: "⚪", hint: "Tap" },
-  { id: "drop", label: "The drop", icon: "💥", hint: "Hold, let go" }, { id: "kick", label: "Drum hit", icon: "🥁", hint: "Tap" },
+  { id: "confetti", label: "Confetti", icon: "🎉", hint: "Tap or hold" }, { id: "drop", label: "The drop", icon: "💥", hint: "Hold, then let go" }, { id: "kick", label: "Big hit", icon: "🥁", hint: "Tap" },
 ];
 export const isPad = (v: unknown): v is PadId => PADS.some((p) => p.id === v);
 type State = { on: number; off: number | null };
 const MAX = 12000; // a remote that drops out mid-hold must not leave the wall black
-const TAIL: Record<PadId, number> = { confetti: 2600, hearts: 2600, white: 700, drop: 1600, kick: 0 };
+const TAIL: Record<PadId, number> = { confetti: 4500, drop: 1600, kick: 1100 };
 const pads = new Map<PadId, State>();
 export function press(id: PadId, on: boolean, now = performance.now()) {
   const p = pads.get(id);
-  if (on) { if (id === "kick") addHit(1, now); else if (!p || p.off !== null) pads.set(id, { on: now, off: null }); }
+  if (on) { if (id === "kick") { addHit(1, now); pads.set(id, { on: now, off: now }); } else if (!p || p.off !== null) pads.set(id, { on: now, off: null }); }
   else if (p && p.off === null) pads.set(id, { ...p, off: now });
 }
 if (typeof window !== "undefined") listen((m) => { if (m.type === "pad") press(m.id, m.on); });
@@ -31,34 +29,28 @@ export const padsBusy = (now = performance.now()) => PADS.some((p) => padNow(p.i
 
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2, fr = (v: number) => v - Math.floor(v), rnd = (n: number) => fr(Math.sin(n * 12.9898 + 1.7) * 43758.5453);
-export const heart = (ctx: Ctx, x: number, y: number, r: number) => { ctx.beginPath(); ctx.moveTo(x, y + r); ctx.bezierCurveTo(x - r * 2, y - r * 0.3, x - r * 0.9, y - r * 1.5, x, y - r * 0.45); ctx.bezierCurveTo(x + r * 0.9, y - r * 1.5, x + r * 2, y - r * 0.3, x, y + r); ctx.fill(); };
 
-/** Over one shape's flat picture, and only where that shape is. */
+/** Over the picture, and only where there are shapes. Backdrops get one big moment between them. */
 export function paintPads(ctx: Ctx, w: number, h: number, now = performance.now()) {
   if (!padsBusy(now) || sensoryOn()) return; // no sudden things in a sensory space
   const b = band(), c1 = b.c1 ?? C1, c2 = b.c2 ?? C2, size = Math.min(w, h);
   ctx.save(); ctx.globalCompositeOperation = "source-atop";
-  const con = padNow("confetti", now), love = padNow("hearts", now), white = padNow("white", now), drop = padNow("drop", now);
-  if (con) {
-    const cols = [c1, c2, "#ffffff", "#e5484d", "#3e63dd", "#46a758"], t = con.on / 1000;
-    ctx.globalAlpha = con.held ? 1 : 1 - con.off / TAIL.confetti;
-    for (let i = 0; i < 170; i++) {
-      const born = rnd(i) * 1.1, sp = 0.45 + rnd(i * 3.1) * 0.5, a = t - born; // each piece waits its turn, falls, then goes again
-      if (a < 0) continue;
-      const y = -0.06 + fr(a * sp * 0.5) * 1.15, x = rnd(i * 7.3) + Math.sin(a * 2.4 + i) * 0.025, s = size * (0.012 + rnd(i * 5.7) * 0.018);
-      ctx.save(); ctx.translate(x * w, y * h); ctx.rotate(a * 3 + i); ctx.scale(1, Math.cos(a * 6 + i)); ctx.fillStyle = cols[i % cols.length]; ctx.fillRect(-s, -s * 0.55, s * 2, s * 1.1); ctx.restore();
+  const con = padNow("confetti", now), drop = padNow("drop", now), hit = padNow("kick", now);
+  if (con) { // fired from both bottom corners, then it hangs and flutters down; holding keeps the cannons going
+    const cols = [c1, c2, "#ffffff", "#ffd76a", "#ff5c7a", "#5cc8ff"], t = con.on / 1000, stop = con.held ? Infinity : t - con.off / 1000;
+    for (let i = 0; i < 420; i++) {
+      const wait = i < 300 ? rnd(i) * 0.16 : 0.5 + rnd(i) * 2.4, round = 3.6, n = Math.floor((t - wait) / round), a = t - wait - Math.max(0, n) * round; if (t < wait || t - a > stop + 0.25) continue;
+      const k = i * 7 + Math.max(0, n) * 1013, side = i % 2 ? 1 : 0, far = 1 - Math.exp(-a * 2.9), vx = (0.1 + 0.62 * rnd(k)) * (side ? -1 : 1), up = (0.45 + 0.75 * rnd(k + 3)) * h, x = (side ? 1.01 : -0.01) * w + vx * far * w + Math.sin(a * 2.1 + k) * size * 0.022, y = h * 1.02 - up * far + h * 0.085 * a * a * (0.7 + 0.6 * rnd(k + 5)), s = size * (0.011 + 0.015 * rnd(k + 7)), flip = Math.cos(a * (5 + 5 * rnd(k + 9)) + k);
+      ctx.save(); ctx.globalAlpha = Math.min(1, Math.max(0, (round - a) * 2)); ctx.translate(x, y); ctx.rotate(a * (rnd(k + 2) - 0.5) * 6 + k); ctx.scale(1, flip); ctx.fillStyle = cols[i % cols.length];
+      if (i % 5 === 0) { ctx.beginPath(); ctx.arc(0, 0, s * 0.8, 0, TAU); ctx.fill(); } else ctx.fillRect(-s, -s * 0.55, s * 2, s * 1.1); if (flip > 0.86) { ctx.globalAlpha *= 0.7; ctx.fillStyle = "#fff"; ctx.fillRect(-s, -s * 0.55, s * 2, s * 1.1); } ctx.restore();
     }
   }
-  if (love) {
-    const t = love.on / 1000, k = love.held ? 1 : 1 - love.off / TAIL.hearts;
-    for (let i = 0; i < 46; i++) {
-      const a = t - rnd(i * 2.1) * 1.4; if (a < 0) continue;
-      const u = fr(a * (0.25 + rnd(i) * 0.2)), r = size * (0.018 + rnd(i * 4.9) * 0.035);
-      ctx.globalAlpha = k * Math.min(1, (1 - u) * 2); ctx.fillStyle = i % 3 ? c2 : "#ff4d7d";
-      heart(ctx, (rnd(i * 8.3) + Math.sin(a * 1.5 + i) * 0.03) * w, (1.08 - u * 1.2) * h, r);
-    }
+  if (hit) { // a ring of light thrown out from behind the drums
+    const p = Math.min(1, hit.off / TAIL.kick), out = 1 - (1 - p) ** 3, far = Math.hypot(w / 2, h), x = w / 2, y = h * 0.8, r = far * 1.1 * out; ctx.globalCompositeOperation = "source-atop";
+    const g = ctx.createRadialGradient(x, y, 0, x, y, far * 0.8); g.addColorStop(0, "#ffffff"); g.addColorStop(0.3, c1); g.addColorStop(1, "rgba(0,0,0,0)"); ctx.globalAlpha = 0.75 * (1 - p) ** 2.4; ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); ctx.lineCap = "round";
+    for (const [c, lw, al] of [[c2, 0.16, 0.45], ["#ffffff", 0.045, 0.95]] as const) { ctx.globalAlpha = al * (1 - p) ** 1.2; ctx.strokeStyle = c; ctx.lineWidth = size * lw * (1 - p * 0.6); ctx.beginPath(); ctx.arc(x, y, Math.max(1, r), 0, TAU); ctx.stroke(); }
+    for (let i = 0; i < 48; i++) { const an = (i + rnd(i)) / 48 * TAU, q = r * (0.45 + 0.5 * rnd(i + 60)), l = far * 0.09 * (1 - p); ctx.globalAlpha = (1 - p) ** 1.3; ctx.strokeStyle = i % 3 ? "#ffffff" : c1; ctx.lineWidth = size * 0.012; ctx.beginPath(); ctx.moveTo(x + Math.cos(an) * q, y + Math.sin(an) * q); ctx.lineTo(x + Math.cos(an) * (q + l), y + Math.sin(an) * (q + l)); ctx.stroke(); }
   }
-  if (white) { ctx.globalAlpha = white.held ? Math.min(1, white.on / 60) : (1 - white.off / TAIL.white) ** 2; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h); }
   if (drop) {
     ctx.fillStyle = "#000"; ctx.globalAlpha = drop.held ? Math.min(1, drop.on / 80) : Math.max(0, 1 - drop.off / 60); ctx.fillRect(0, 0, w, h);
     if (!drop.held) { // the bang
@@ -72,32 +64,5 @@ export function paintPads(ctx: Ctx, w: number, h: number, now = performance.now(
       }
     }
   }
-  ctx.restore();
-}
-
-type Pic = HTMLVideoElement | HTMLImageElement | HTMLCanvasElement | null | undefined;
-/** While the band is off: the couple's photos, their names and how long is left. */
-export function paintBreak(ctx: Ctx, w: number, h: number, photo: (id: string) => Pic, now = Date.now()) {
-  const b = band(), left = breakLeft(b, now) ?? 0, c1 = b.c1 ?? C1, c2 = b.c2 ?? C2, t = now / 1000;
-  ctx.save(); ctx.globalCompositeOperation = "source-atop";
-  const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, c1); g.addColorStop(1, c2);
-  ctx.fillStyle = "#07080a"; ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 0.28; ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-  const ids = b.photos ?? [], EACH = 8, n = Math.floor(t / EACH), u = (t % EACH) / EACH;
-  const show = (k: number, age: number, alpha: number) => {
-    const el = photo(ids[((k % ids.length) + ids.length) % ids.length]); if (!el || alpha <= 0) return;
-    const iw = "videoWidth" in el ? el.videoWidth : "naturalWidth" in el ? el.naturalWidth : el.width, ih = "videoHeight" in el ? el.videoHeight : "naturalHeight" in el ? el.naturalHeight : el.height;
-    if (!iw || !ih) return;
-    const s = Math.max(w / iw, h / ih) * (1.02 + age * 0.06);
-    ctx.globalAlpha = alpha; ctx.drawImage(el, (w - iw * s) / 2, (h - ih * s) / 2, iw * s, ih * s);
-  };
-  if (ids.length) { const fade = Math.min(1, u * 6); if (ids.length > 1 && fade < 1) show(n - 1, 1 + u, 1); show(n, u, ids.length > 1 ? fade : 1); ctx.globalAlpha = 0.5; ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h); }
-  ctx.globalAlpha = 1; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.shadowColor = "rgba(0,0,0,.7)"; ctx.shadowBlur = h * 0.03;
-  const line = (s: string, font: Parameters<typeof canvasFont>[0], y: number, max: number, colour: string) => {
-    ctx.font = canvasFont(font, 100); const px = Math.min(max * h, (w * 0.86 * 100) / Math.max(1, ctx.measureText(s).width));
-    ctx.font = canvasFont(font, px); ctx.fillStyle = colour; ctx.fillText(s, w / 2, y * h);
-  };
-  if (b.a?.trim() || b.b?.trim()) line(names(b), "script", 0.17, 0.17 / fontOf("script").size, c2);
-  // kept in the top two thirds: the drums are in front of the rest
-  if (left > 0) { line("BAND BACK IN", "poster", 0.36, 0.075, "#ffffff"); line(clock(left), "poster", 0.545, 0.24, c1); } else line("HERE WE GO!", "poster", 0.48, 0.22, c1);
   ctx.restore();
 }

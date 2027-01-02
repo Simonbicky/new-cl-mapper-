@@ -1,14 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.hoisted(() => { (globalThis as any).document ??= { createElement: () => ({ getContext: () => null, setAttribute() {}, addEventListener() {}, style: {} }) }; });
-import { addHit, backdropOf, beatHits, breakLeft, clock, dress, energyLook, fillWords, kickFinder, liveHits, lookFilter, names, setBand, timeFor } from "../src/live/band";
+import { addHit, beatHits, breakLeft, clock, danceTime, dress, fillWords, groupPlace, kickFinder, liveHits, names, setBand, steady } from "../src/live/band";
 import { padNow, press } from "../src/live/pads";
 import { safeEdits } from "../src/live/remote";
 import { midiDo, teach } from "../src/live/midi";
 import { glowStep } from "../src/media/dance";
 import { makeEffect } from "../src/modes/fx/effects";
 import { makeSurface, rect } from "../src/modes/frames/model";
-import { kitIn } from "../src/modes/frames/WarpSurface";
-import { putOnBackdrop, BAND_LOOKS } from "../src/live/BandPanel";
+import { backdrops, CARDS, cardsOf, editCard, endBreak, LOOKS, setBackdrops, showCard, showLook, startBreak, upNow } from "../src/live/night";
+import { DESIGNS, layout, paintWords } from "../src/modes/fx/wordsFx";
+import { applyCue, captureCue } from "../src/live/cues";
 import { newSession } from "../src/store/session";
 
 beforeEach(() => setBand(undefined, []));
@@ -23,11 +24,6 @@ describe("wedding band", () => {
     expect(breakLeft({}, 5)).toBe(null); expect(breakLeft({ breakEnd: 61000 }, 1000)).toBe(60); expect(breakLeft({ breakEnd: 61000 }, 90000)).toBe(0); expect(breakLeft({ breakEnd: 61000 }, 99999999)).toBe(null);
     expect(clock(65)).toBe("1:05");
   });
-  it("leaves the show as made at the middle of the fader, and never jumps when it moves", () => {
-    expect(energyLook(0.5)).toEqual({ rate: 1, bright: 1, sat: 1 }); expect(lookFilter(1)).toBeUndefined(); expect(lookFilter(1, 1)).toBe("brightness(1.2) saturate(1.5)");
-    setBand({ energy: 1 }, []); const a = timeFor("plasma", 100), b = timeFor("plasma", 100.1); expect(b - a).toBeCloseTo(0.2);
-    setBand({ energy: 0 }, []); const c = timeFor("plasma", 100.2); expect(c - b).toBeCloseTo(0.035); expect(timeFor("pulse", 100.2)).toBe(100.2);
-  });
   it("gives effects the couple's colours but not the words", () => {
     const b = { tint: true, c1: "#111111", c2: "#222222" };
     expect(dress(makeEffect("petals"), 0, b).color).toBe("#111111"); expect(dress(makeEffect("petals"), 1, b).color).toBe("#222222"); expect(dress(makeEffect("text", "#ffffff"), 0, b).color).toBe("#ffffff");
@@ -36,6 +32,7 @@ describe("wedding band", () => {
     expect(liveHits(false, 1e9)).toBe(null); expect(liveHits(true, 1e9)).toEqual([]); expect(beatHits(4.25)[0].age).toBeCloseTo(0.25);
     addHit(0.8, 2e9); expect(liveHits(false, 2e9 + 500)![0]).toMatchObject({ age: 1, v: 0.8 });
   });
+  it("counts kicks that come close together as one", () => { expect(steady([{ age: 2 }, { age: 1.8 }, { age: 1 }, { age: 0.9 }, { age: 0.1 }]).map((h) => h.age)).toEqual([2, 1, 0.1]); setBand({}, [], 1, 170); expect(danceTime(8)).toBe(4); setBand({}, [], 1, 120); expect(danceTime(8)).toBe(8); });
   it("finds kicks but not a held bass note", () => {
     const run = (f: (t: number) => number) => { const k = kickFinder(); let n = 0; for (let t = 0; t < 8000; t += 12) if (k(f(t), t)) n++; return n; };
     const kick = (t: number) => 0.3 * Math.exp(-(t % 500) / 60);
@@ -44,15 +41,38 @@ describe("wedding band", () => {
   });
   it("lets go of a pad left held by a remote that dropped out", () => {
     press("drop", true, 0); expect(padNow("drop", 11000)!.held).toBe(true); expect(padNow("drop", 12500)!.held).toBe(false); expect(padNow("drop", 20000)).toBe(null);
-    press("white", true, 0); press("white", false, 100); expect(padNow("white", 200)!.off).toBe(100); expect(padNow("white", 900)).toBe(null);
+    press("kick", true, 0); expect(padNow("kick", 200)!.off).toBe(200); expect(padNow("kick", 1900)).toBe(null);
   });
-  it("puts the burst behind the drummer, wherever the shape is", () => {
-    const p = kitIn(makeSurface("rect", rect(0.2, 0.2, 0.6, 0.6), "x"), { x: 0.5, y: 0.8 })!; expect(p.x).toBeCloseTo(0.5); expect(p.y).toBeCloseTo(1);
+  const go = (s: ReturnType<typeof newSession>, p: object) => ({ ...s, ...p });
+  it("works from an empty show: any look makes its own backdrop", () => {
+    for (const l of LOOKS) { const s = go(newSession(), showLook(newSession(), l.id)); expect(s.frames.surfaces).toHaveLength(1); expect(upNow(s).look).toBe(l.id); expect(upNow(s).card?.id).toBe(l.id === "names" ? "names" : undefined); }
+    const s = go(newSession(), showCard(newSession(), CARDS[2])); expect(upNow(s).look).toBeTruthy(); expect(upNow(s).card?.id).toBe("cake");
   });
-  it("shows a look on the biggest shape, or makes one", () => {
-    const s = newSession(), made = putOnBackdrop(s, BAND_LOOKS.burst()); expect(made.change.frames!.surfaces).toHaveLength(1);
-    const small = makeSurface("rect", rect(0, 0, 0.1, 0.1), "small"), big = makeSurface("rect", rect(0.2, 0, 0.7, 0.7), "big"); expect(backdropOf([small, big])).toBe(big);
-    const r = putOnBackdrop({ ...s, frames: { ...s.frames, surfaces: [small, big] } }, BAND_LOOKS.names()); expect(r.name).toBe("big"); expect(r.change.frames!.surfaces[0]).toBe(small);
+  it("plays on the shapes someone has already lined up, without moving them", () => {
+    const n = newSession(), a = makeSurface("rect", rect(0, 0, 0.3, 0.9), "a"), b = makeSurface("circle", rect(0.5, 0, 0.3, 0.9), "b"); n.frames.surfaces = [a, b];
+    const s = go(n, showLook(n, "party")); expect(s.frames.surfaces.map((x) => x.corners)).toEqual([a.corners, b.corners]); expect(s.frames.surfaces.every((x) => x.content?.effects?.[0].look === "party")).toBe(true);
+  });
+  it("lays out one to three backdrops and keeps what's showing", () => {
+    for (const n of [1, 2, 3]) { const l = backdrops(n); expect(l).toHaveLength(n); expect(Math.max(...l.flatMap((s) => s.corners.map((c) => c.x)))).toBeLessThan(1); }
+    let s = go(newSession(), showLook(newSession(), "disco")); s = go(s, showCard(s, CARDS[2])); s = go(s, setBackdrops(s, 3)); expect(s.frames.surfaces).toHaveLength(3); expect(upNow(s)).toMatchObject({ look: "disco", card: { id: "cake" } });
+    const other = makeSurface("circle", rect(0, 0, 0.1, 0.1), "lamp"); other.content = { kind: "media" }; s.frames.surfaces.push(other); s = go(s, setBackdrops(s, 2)); expect(s.frames.surfaces).toHaveLength(3); expect(s.frames.surfaces).toContain(other);
+  });
+  it("gives each backdrop its own part of one picture", () => {
+    const l = backdrops(3); setBand(undefined, l, 16 / 9); const box = { x: 0, y: 0, w: 300, h: 500 }, [p, q, r] = l.map((s) => groupPlace(s.id, box)); expect(p.x).toBeCloseTo(0); expect(q.x).toBeLessThan(-300); expect(r.x + r.w).toBeCloseTo(300); expect([p.middle, q.middle, r.middle]).toEqual([false, true, false]); expect(p.of).toBe(3);
+    expect(groupPlace("nobody", box)).toMatchObject({ ...box, of: 1, middle: true });
+  });
+  it("changes the wall as a card is edited, only while that card is up", () => {
+    let s = go(newSession(), showCard(newSession(), CARDS[2])); s = go(s, editCard(s, { ...CARDS[2], words: "Cake time" })); expect(upNow(s).card?.words).toBe("Cake time"); expect(cardsOf(s.band).find((c) => c.id === "cake")?.words).toBe("Cake time");
+    s = go(s, editCard(s, { ...CARDS[1], words: "Later" })); expect(upNow(s).card?.words).toBe("Cake time");
+  });
+  it("brings back what was up after a break, and cues remember the look and the words", () => {
+    let s = go(newSession(), showLook(newSession(), "rock")); s = go(s, showCard(s, CARDS[4])); const cue = captureCue(s, "Encore");
+    s = go(s, startBreak(s, 20, 0)); expect(upNow(s).look).toBe("fairy"); expect(upNow(s).card?.words).toContain("{countdown}"); s = go(s, startBreak(s, 30, 0)); s = go(s, endBreak(s)); expect(upNow(s)).toMatchObject({ look: "rock", card: { id: "more" } }); expect(s.band?.breakEnd).toBeUndefined();
+    s = go(s, showLook(s, "first")); s = go(s, applyCue(s, cue)); expect(upNow(s)).toMatchObject({ look: "rock", card: { id: "more" } });
+  });
+  it("fits words in every design, with the first line the biggest", () => {
+    const ctx: any = new Proxy({ globalAlpha: 1, font: "10px x" } as any, { set: (o, k, v) => { o[k] = v; return true; }, get: (o, k: string) => k === "measureText" ? (t: string) => ({ width: t.length * 50, actualBoundingBoxLeft: 0, actualBoundingBoxRight: 0 }) : k in o ? o[k] : (...a: unknown[]) => { a.forEach((n) => { if (typeof n === "number" && !Number.isFinite(n)) throw new Error(k); }); return { addColorStop() {} }; } });
+    for (const d of DESIGNS) { const f = layout(ctx, "Aoife & Seán\n14 February 2027", d.id, 400, 300); expect(f.w).toBeLessThanOrEqual(401); expect(f.h).toBeLessThanOrEqual(301); expect(f.lines[0].size).toBeGreaterThan(f.lines.at(-1)!.size); for (const move of ["still", "beat", "scroll"] as const) for (const words of ["", "Hi", "One\nTwo\nThree\nFour", "{names}"]) paintWords(ctx, { x: 0, y: 0, w: 400, h: 300 }, { ...CARDS[0], design: d.id, move, words }, 3.2, 1.3, 0.5, "#f5b04c", "#ff9fb8"); }
   });
   it("lights up movement, not the lights changing", () => {
     const w = 20, h = 10, n = w * h, bg = new Float32Array(n).fill(50), trail = new Float32Array(n), grey = new Float32Array(n).fill(120);

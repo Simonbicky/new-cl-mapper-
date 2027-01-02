@@ -77,6 +77,8 @@ export const EFFECTS: { id: EffectId; label: string; group: string; tip: string;
   { id: "blocks", label: "Moving blocks", group: "Boxes", tip: "A wall of blocks pushing in and out, with real shadows.", color: "#4aa8ff" },
   { id: "lines", label: "Light lines", group: "Boxes", tip: "Bars of light running across, changing direction every 8 beats.", color: "#ffffff" },
   { id: "touch", label: "Touch light", group: "Sensory", tip: "Soft light blooms wherever someone touches, then slowly fades. Touch the remote's pad, or the picture itself in Perform.", color: "#5ec8ff" },
+  { id: "band", label: "Wedding look", group: "Band", tip: "One of the looks from the Band page, running across every backdrop.", color: "#f5b04c" },
+  { id: "words", label: "Wedding words", group: "Band", tip: "Words from the Band page, over whatever is under them.", color: "#ffffff" },
   { id: "koi", label: "Koi pond", group: "Sensory", tip: "Koi swimming under lily pads. They come over to a hand.", color: "#ff7436" },
   { id: "garden", label: "Glow garden", group: "Sensory", tip: "Glowing flowers that grow where someone touches, then fold up again.", color: "#ff6fae" },
   { id: "meadow", label: "Firefly meadow", group: "Sensory", tip: "A meadow at night. The fireflies gather round a hand.", color: "#ffc65c" },

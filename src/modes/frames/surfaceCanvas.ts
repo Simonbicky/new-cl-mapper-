@@ -1,14 +1,15 @@
 // Draws a whole surface (shape, windows, colours, media, effects, masks) into a flat 2D canvas.
 // WarpSurface then bends it onto the shape's outline.
 import type { Content, ShapeId, Surface } from "../../store/session";
-import { clipEl, mediaEl, paint } from "../fx/paint";
+import { clipEl, paint } from "../fx/paint";
 import { bloom } from "../fx/shaderFx";
 import { setFace } from "../fx/boxFx";
-import { setKitAt } from "../fx/bandFx";
-import { band, breakLeft, dress, isBackdrop, orderOf } from "../../live/band";
+import { cardDown, paintCard, paintLook } from "../fx/bandLooks";
+import { CARDS } from "../../live/night";
+import { dress, groupPlace, orderOf } from "../../live/band";
 import { gentle, isQuiet, sensoryOn } from "../../live/sensory";
 import { paintQuiet, setTouchPlace } from "../fx/calmFx";
-import { paintBreak, paintPads } from "../../live/pads";
+import { paintPads } from "../../live/pads";
 import { defaultColour } from "./Content";
 import { surfaceContent } from "./layouts";
 import { maskImage } from "./masks";
@@ -37,9 +38,7 @@ function colourFill(ctx: Ctx, c: NonNullable<Content["colour"]>, w: number, h: n
 }
 
 /** A plain colour, or someone's own picture, is left exactly as it is. */
-const FLAT = new Set(["wash", "media", "breathe", "pulse", "strobe", "chase", "rainbow", "static", "checker", "stripes", "facet", "hollow", "blocks", "dance", "drift", "clouds", "oil", "bubbletube", "touch", "koi"]);
-/** The drummer's place in the picture being painted, in its pixels. */
-let kit: Pt | null = null;
+const FLAT = new Set(["wash", "media", "breathe", "pulse", "strobe", "chase", "rainbow", "static", "checker", "stripes", "facet", "hollow", "blocks", "dance", "drift", "clouds", "oil", "bubbletube", "touch", "koi", "band", "words"]);
 /** From the whole picture to the picture being painted, in its pixels. */
 let fromStage: ((p: Pt) => Pt | null) | null = null;
 function drawContent(ctx: Ctx, owner: string, c: Content, shape: ShapeId | "frame", x: number, y: number, w: number, h: number, beat: number, index: number, level: number, bands: number[], editing: boolean, outline?: Pt[]) {
@@ -53,9 +52,9 @@ function drawContent(ctx: Ctx, owner: string, c: Content, shape: ShapeId | "fram
     const { a: kx, d: ky } = ctx.getTransform(), lw = Math.max(1, Math.round(w * kx)), lh = Math.max(1, Math.round(h * ky)), l = layer.getContext("2d")!;
     if (layer.width !== lw || layer.height !== lh) { layer.width = lw; layer.height = lh; } else { l.setTransform(1, 0, 0, 1, 0, 0); l.clearRect(0, 0, lw, lh); }
     l.setTransform(lw / w, 0, 0, lh / h, 0, 0);
-    setKitAt(kit && { x: kit.x - x, y: kit.y - y });
     const at = fromStage; setTouchPlace(at && ((q) => { const r = at(q); return r && { x: r.x - x, y: r.y - y }; }));
-    c.effects.map(gentle).forEach((e, i) => paint(l, { points: outline ?? polys(shape)[0] }, dress(e, i), beat, index, w, h, level, bands));
+    if (!c.effects.some((e) => e.id === "words")) cardDown(owner);
+    c.effects.map(gentle).forEach((e, i) => e.id === "band" ? paintLook(l, { x: 0, y: 0, w, h }, owner, e.look ?? "party", beat) : e.id === "words" ? paintCard(l, { x: 0, y: 0, w, h }, owner, e.card ?? CARDS[0], beat) : paint(l, { points: outline ?? polys(shape)[0] }, dress(e, i), beat, index, w, h, level, bands));
     ctx.drawImage(layer, 0, 0, w, h);
     if (c.effects.some((e) => !FLAT.has(gentle(e).id))) bloom(ctx, layer, w, h, c.effects.some((e) => e.id === "text") || sensoryOn() ? 0.5 : 1);
   }
@@ -94,10 +93,9 @@ function maskFor(s: Surface, w: number, h: number): HTMLImageElement | null {
 }
 export const maskReady = (s: Surface) => !waiting.has(s.id);
 
-export function paintSurface(ctx: Ctx, s: Surface, w: number, h: number, beat: number, level: number, bands: number[], test: boolean, editing: boolean, drummer: Pt | null = null, toBox: ((p: Pt) => Pt | null) | null = null) {
+export function paintSurface(ctx: Ctx, s: Surface, w: number, h: number, beat: number, level: number, bands: number[], test: boolean, editing: boolean, toBox: ((p: Pt) => Pt | null) | null = null) {
   fromStage = toBox && ((p) => { const q = toBox(p); return q && { x: q.x * w, y: q.y * h }; });
   setFace(s.face);
-  kit = drummer && { x: drummer.x * w, y: drummer.y * h };
   ctx.clearRect(0, 0, w, h);
   if (test) {
     ctx.fillStyle = "#111"; ctx.fillRect(0, 0, w, h);
@@ -118,8 +116,7 @@ export function paintSurface(ctx: Ctx, s: Surface, w: number, h: number, beat: n
     ctx.save(); shapePath(ctx, s.kind, w, h, s.outline); ctx.globalCompositeOperation = "destination-over"; ctx.fillStyle = "#000"; ctx.fill("evenodd"); ctx.restore();
   }
   if (!test) {
-    if (breakLeft(band()) !== null) { if (isBackdrop(s.id)) paintBreak(ctx, w, h, mediaEl); else { ctx.save(); ctx.globalCompositeOperation = "source-atop"; ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h); ctx.restore(); } }
-    paintPads(ctx, w, h);
+    const g = groupPlace(s.id, { x: 0, y: 0, w, h }); ctx.save(); ctx.translate(g.x, g.y); paintPads(ctx, g.w, g.h); ctx.restore(); // over all the backdrops as one
     if (isQuiet()) paintQuiet(ctx, w, h);
   }
   const im = maskFor(s, w, h);

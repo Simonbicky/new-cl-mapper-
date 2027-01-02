@@ -1,20 +1,16 @@
 // Two effects made for a band in front of a backdrop. Both are drawn in the shape's own flat box.
 import { band, beatHits, C2, liveHits } from "../../live/band";
-import type { Pt } from "../../store/session";
 import { dancePicture } from "../../media/dance";
 import { micOn } from "./audio";
 import { tint, type Draw } from "./moreFx";
 
 const TAU = Math.PI * 2, fr = (v: number) => v - Math.floor(v), rnd = (n: number) => fr(Math.sin(n * 12.9898 + 9.2) * 43758.5453);
-/** Where the kit is in the box being painted (pixels), or null to use the bottom middle. */
-let kitAt: Pt | null = null;
-export const setKitAt = (p: Pt | null) => { kitAt = p; };
 let silhouette: HTMLCanvasElement | null = null;
 
 export const BAND_FX = {
   /** Rings and sparks thrown out from behind the drummer on each kick. */
   burst: ({ ctx, b, e, t }: Draw) => {
-    const x = kitAt?.x ?? b.x + b.w / 2, y = kitAt?.y ?? b.y + b.h * 0.85, base = ctx.globalAlpha, other = band().tint ? band().c2 ?? C2 : "#ffffff";
+    const x = b.x + b.w / 2, y = b.y + b.h * 0.85, base = ctx.globalAlpha, other = band().tint ? band().c2 ?? C2 : "#ffffff";
     const far = Math.max(...[[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]].map(([p, q]) => Math.hypot(p - x, q - y)), 1), thick = far * 0.02;
     ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round";
     // slow, faint rays, so the wall isn't dead between kicks

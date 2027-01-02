@@ -1,7 +1,7 @@
 import { PADS, type PadId } from "./pads";
 
-/** Big buttons that act while they're held. Each finger keeps its own button, so two can be held at once. */
-export function HitPads({ hit, solo, onSolo, disabled }: { hit: (id: PadId, on: boolean) => void; solo: boolean; onSolo: () => void; disabled?: boolean }) {
+/** Three big moments. Each finger keeps its own button, so two can be held at once. */
+export function HitPads({ hit, disabled }: { hit: (id: PadId, on: boolean) => void; disabled?: boolean }) {
   return (
     <div className="hit-pads">
       {PADS.map((p) => (
@@ -12,15 +12,6 @@ export function HitPads({ hit, solo, onSolo, disabled }: { hit: (id: PadId, on: 
           <i aria-hidden>{p.icon}</i>{p.label}<small>{p.hint}</small>
         </button>
       ))}
-      <button className={`hit-pad ${solo ? "on" : ""}`} aria-pressed={solo} disabled={disabled} onClick={onSolo}><i aria-hidden>🔦</i>Drum solo<small>{solo ? "On. Tap to end" : "On / off"}</small></button>
-    </div>
-  );
-}
-export function EnergyFader({ value, onChange, disabled }: { value: number; onChange: (v: number) => void; disabled?: boolean }) {
-  return (
-    <div className="energy">
-      <input type="range" aria-label="Energy" min={0} max={1} step={0.01} disabled={disabled} value={value} onChange={(e) => onChange(+e.target.value)} />
-      <div><button disabled={disabled} onClick={() => onChange(0.1)}>First dance</button><button disabled={disabled} onClick={() => onChange(0.5)}>Normal</button><button disabled={disabled} onClick={() => onChange(1)}>Last song</button></div>
     </div>
   );
 }

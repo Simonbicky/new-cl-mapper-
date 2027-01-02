@@ -6,7 +6,7 @@ import { micBands, micLevel, micOn } from "../fx/audio";
 import { isAway } from "../../store/db";
 import { clipEl } from "../fx/paint";
 import { beatAt } from "../fx/tempo";
-import { band, breakLeft, KIT, lookFilter } from "../../live/band";
+import { band, lookFilter } from "../../live/band";
 import { isQuiet, isSlow, sensoryOn } from "../../live/sensory";
 import { padsBusy } from "../../live/pads";
 import { holdDance } from "../../media/dance";
@@ -33,8 +33,6 @@ export function intoShape(s: Surface) {
   const inv = homography(s.corners, [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }]);
   return (k: { x: number; y: number }) => { const p = inv && apply(inv, k); return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null; };
 }
-/** The drummer's place inside a shape. */
-export const kitIn = (s: Surface, k: { x: number; y: number }) => intoShape(s)(k);
 
 /** Is anything in this shape still moving or loading? Still pictures and colours aren't redrawn every frame. */
 function moving(s: Surface): boolean {
@@ -47,7 +45,7 @@ function moving(s: Surface): boolean {
   });
 }
 
-export function WarpSurface({ s, W, H, test, bpm, editing, energy, calm }: { calm?: Sensory; s: Surface; W: number; H: number; test: boolean; bpm: number; editing: boolean; energy?: number }) {
+export function WarpSurface({ s, W, H, test, bpm, editing, calm }: { calm?: Sensory; s: Surface; W: number; H: number; test: boolean; bpm: number; editing: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const props = useRef({ s, W, H, test, bpm, editing });
   props.current = { s, W, H, test, bpm, editing };
@@ -66,10 +64,10 @@ export function WarpSurface({ s, W, H, test, bpm, editing, energy, calm }: { cal
     const loop = () => {
       raf = requestAnimationFrame(loop);
       const { s, W, H, test, bpm, editing } = props.current, dpr = Math.min(2, devicePixelRatio || 1);
-      const t = performance.now(), resting = breakLeft(band()) !== null, pads = padsBusy(t);
-      const now = [s, W, H, test, editing, dpr, band(), resting, pads, sensoryOn(), isQuiet()];
+      const t = performance.now(), pads = padsBusy(t);
+      const now = [s, W, H, test, editing, dpr, band(), pads, sensoryOn(), isQuiet()];
       const same = now.every((v, i) => v === was[i]);
-      still = same && (test || (!resting && !pads && !moving(s))) && maskReady(s) ? still + 1 : 0;
+      still = same && (test || (!pads && !moving(s))) && maskReady(s) ? still + 1 : 0;
       if (still > 2 || !W || !H) return; // drawn a couple more times after everything settles, then left alone
       was = now;
       const geo = surfaceGeo(s), edge = surfaceOutline(s), b = boundsOf(edge);
@@ -88,11 +86,11 @@ export function WarpSurface({ s, W, H, test, bpm, editing, energy, calm }: { cal
       if (flat.width !== fw || flat.height !== fh) { flat.width = fw; flat.height = fh; }
       const a = frameAudio(t);
       fctx.setTransform(fw / fw0, 0, 0, fh / fh0, 0, 0); // effects are drawn in screen pixels, so line widths match
-      paintSurface(fctx, s, fw0, fh0, beatAt(t, bpm), a.level, a.bands, test, editing, hasFx(s, "burst") ? kitIn(s, band().kit ?? KIT) : null, sensoryOn() || contentsOf(s).some((x) => x.effects?.some((e) => isSlow(e.id))) ? intoShape(s) : null);
+      paintSurface(fctx, s, fw0, fh0, beatAt(t, bpm), a.level, a.bands, test, editing, sensoryOn() || contentsOf(s).some((x) => x.effects?.some((e) => isSlow(e.id))) ? intoShape(s) : null);
       drawWarped(ctx, flat, geo, edge, (x, y) => ({ x: (x * W - x0) * dpr, y: (y * H - y0) * dpr }));
     };
     loop();
     return () => cancelAnimationFrame(raf);
   }, []);
-  return <canvas ref={ref} className="warp" style={{ opacity: s.opacity, mixBlendMode: s.blend, filter: lookFilter(s.brightness, energy, calm), transition: calm?.on ? "filter 0.8s ease" : undefined }} />;
+  return <canvas ref={ref} className="warp" style={{ opacity: s.opacity, mixBlendMode: s.blend, filter: lookFilter(s.brightness, calm), transition: calm?.on ? "filter 0.8s ease" : undefined }} />;
 }

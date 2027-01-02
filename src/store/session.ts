@@ -90,13 +90,17 @@ export type EffectId = "wash" | "strobe" | "pulse" | "chase" | "sweep" | "sparkl
   | "plasma" | "tunnel" | "spiral" | "stripes" | "checker" | "starfield" | "snow" | "rain" | "smoke" | "bubbles"
   | "spotlight" | "outline" | "lightning" | "breathe" | "confetti" | "ripple"
   | "lasers" | "aurora" | "disco" | "kaleido" | "vortex" | "hex" | "matrix" | "water" | "fireflies" | "embers" | "lava" | "petals" | "meteors"
-  | "bubbletube" | "fibre" | "oil" | "jelly" | "clouds" | "drift" | "swing" | "breath" | "touch" | "koi" | "meadow" | "silk" | "garden" | "lanterns" | "burst" | "dance" | "facet" | "trace" | "hollow" | "blocks" | "lines"
+  | "bubbletube" | "fibre" | "oil" | "jelly" | "clouds" | "drift" | "swing" | "breath" | "touch" | "band" | "words" | "koi" | "meadow" | "silk" | "garden" | "lanterns" | "burst" | "dance" | "facet" | "trace" | "hollow" | "blocks" | "lines"
   | "fireworks" | "hearts" | "wisps" | "eyes" | "bats" | "candle" | "static" | "scope";
 export type Blend = "screen" | "add" | "multiply" | "normal";
 export type FontId = "modern" | "poster" | "elegant" | "classic" | "script" | "hand" | "type" | "neon" | "spooky" | "gothic";
 export type TextMove = "scroll" | "still" | "pulse" | "bounce" | "wave" | "type" | "words" | "fade" | "zoom" | "flicker" | "glitch";
 export type TextStyle = "glow" | "plain" | "outline" | "rainbow";
-export type Effect = { id: EffectId; color: string; speed: number; intensity: number; text?: string; font?: FontId; move?: TextMove; style?: TextStyle; textSize?: number; blend?: Blend; react?: boolean; mediaId?: string };
+export type Effect = { id: EffectId; color: string; speed: number; intensity: number; text?: string; font?: FontId; move?: TextMove; style?: TextStyle; textSize?: number; blend?: Blend; react?: boolean; mediaId?: string; /** For a wedding look, which one; for words, what they say. */ look?: LookId; card?: Card };
+/** The looks for a wedding night, and words to put over them. */
+export type LookId = "names" | "first" | "fairy" | "party" | "disco" | "rock" | "trad" | "finale";
+export type Design = "gold" | "signature" | "neon" | "bulbs" | "retro" | "block" | "party" | "clean";
+export type Card = { id: string; words: string; design: Design; /** 1 fits the backdrop. */ size: number; where: "auto" | "all" | "middle" | "each"; high: "top" | "mid" | "low"; move: "still" | "beat" | "scroll"; colour: "design" | "theirs" | "white" };
 export type FxShape = { id: string; points: Pt[]; effects: Effect[] };
 export type FxState = { backdropId?: string; bpm: number; shapes: FxShape[]; sel?: string; tool?: "select" | "draw" | "rect"; draft?: Pt[] };
 
@@ -120,14 +124,13 @@ export type Cue = {
   steps?: Cue[];
 };
 /** What a MIDI message does, and the message. Channels count from 1. */
-export type MidiDo = { act: "go" | "back" | "stop" | "hold" | "blackout" | "solo" } | { act: "cue" | "scene"; id: string } | { act: "pad"; id: import("../live/pads").PadId };
+export type MidiDo = { act: "go" | "back" | "stop" | "hold" | "blackout" } | { act: "cue" | "scene"; id: string } | { act: "pad"; id: import("../live/pads").PadId };
 /** A wedding band's show. Kept apart from cues, so changing the couple never means changing a cue. */
 export type Band = {
   /** The couple, the date as they'd write it, their colours, and whether effects should use them. */ a?: string; b?: string; date?: string; c1?: string; c2?: string; tint?: boolean;
-  /** The drummer on the picture: middle and size, 0–1 of the stage. */ kit?: { x: number; y: number; w: number; h: number }; /** Being dragged into place. */ placing?: boolean;
-  /** Keep light off the drummer, how dark, and the solo spotlight. */ shield?: boolean; dark?: number; solo?: boolean;
-  /** 0 first dance, 0.5 as made, 1 last song. */ energy?: number; /** How easily the mic counts something as a kick, 0–1. */ sense?: number;
-  /** When the band is back on (clock time, ms), and photos for the break. */ breakEnd?: number; photos?: string[];
+  /** Words ready to show. Left out until one is changed. */ cards?: Card[];
+  /** When the band is back on (clock time, ms), and what was up before the break. */ breakEnd?: number; before?: { look: LookId; card: Card | null };
+  /** From older shows: how easily the mic counts something as a kick, 0–1. */ sense?: number;
 };
 /** A sensory space. The three comfort settings are 0–1; 0.5 movement is the speed things were made at. */
 export type Sensory = {
