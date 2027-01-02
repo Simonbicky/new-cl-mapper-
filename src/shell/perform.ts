@@ -28,6 +28,7 @@ export function usePerform() {
     const wake = () => { setAwake(true); clearTimeout(timer); timer = window.setTimeout(() => setAwake(false), 4000); };
     const onTap = (e: PointerEvent) => {
       wake();
+      if ((e.target as Element | null)?.closest?.("[data-touch]")) { last = null; return; } // touching the light mustn't end the show: Exit and Esc still do
       const tap = { t: performance.now(), x: e.clientX, y: e.clientY };
       if (isDoubleTap(last, tap)) exit();
       last = tap;

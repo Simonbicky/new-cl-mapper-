@@ -138,11 +138,17 @@ export const MORE = {
     }
   },
   petals: ({ ctx, b, e, t }) => {
-    const m = Math.min(b.w, b.h);
-    for (let i = 0; i < 38; i++) {
-      const s = m * (0.02 + 0.025 * rnd(i * 4.4)), y = b.y + fr(rnd(i * 6.1) + t * 0.045 * (0.6 + rnd(i))) * (b.h + 4 * s) - 2 * s, x = b.x + rnd(i * 2.2) * b.w + Math.sin(t * 0.5 + i) * m * 0.07;
-      ctx.save(); ctx.translate(x, y); ctx.rotate(t * 0.4 * (rnd(i) - 0.5) * 2 + i); ctx.scale(1, 0.35 + 0.65 * Math.abs(Math.sin(t * 0.6 + i * 2)));
-      ctx.fillStyle = tint(i % 3 ? e.color : "#ffffff", 0.9); ctx.beginPath(); ctx.moveTo(0, s); ctx.bezierCurveTo(-s * 1.3, 0, -s * 0.7, -s * 1.2, 0, -s * 0.75); ctx.bezierCurveTo(s * 0.7, -s * 1.2, s * 1.3, 0, 0, s); ctx.fill(); ctx.restore();
+    const m = Math.min(b.w, b.h), base = ctx.globalAlpha;
+    for (let i = 0; i < 64; i++) {
+      // far ones are small, dim and slow; a few drift close to the lens, big and soft
+      const near = i / 64, close = i > 58, s = m * (close ? 0.1 : 0.014 + 0.034 * near), y = b.y + fr(rnd(i * 6.1) + t * (0.022 + 0.045 * near)) * (b.h + 4 * s) - 2 * s, x = b.x + rnd(i * 2.2) * b.w + (Math.sin(t * 0.42 + i) + 0.5 * Math.sin(t * 0.9 + i * 2.3)) * m * 0.06;
+      const turn = Math.sin(t * 0.6 + i * 2), white = i % 3 === 0;
+      ctx.save(); ctx.globalAlpha = base * (close ? 0.22 : 0.4 + 0.6 * near); ctx.translate(x, y); ctx.rotate(t * 0.35 * (rnd(i) - 0.5) * 2 + i); ctx.scale(1, 0.25 + 0.75 * Math.abs(turn));
+      const g = ctx.createRadialGradient(0, s, 0, 0, 0, s * 1.7), lit = 0.55 + 0.45 * Math.abs(turn);
+      g.addColorStop(0, tint(e.color, 0.95)); g.addColorStop(0.55, tint(white ? "#fff4f2" : e.color, lit)); g.addColorStop(1, tint("#ffffff", close ? 0 : lit * 0.9)); ctx.fillStyle = g;
+      ctx.beginPath(); ctx.moveTo(0, s); ctx.bezierCurveTo(-s * 1.35, s * 0.25, -s * 0.95, -s * 1.15, -s * 0.12, -s * 0.95); ctx.lineTo(0, -s * 0.78); ctx.lineTo(s * 0.12, -s * 0.95); ctx.bezierCurveTo(s * 0.95, -s * 1.15, s * 1.35, s * 0.25, 0, s); ctx.fill();
+      if (!close && near > 0.35) { ctx.strokeStyle = tint("#ffffff", 0.25); ctx.lineWidth = s * 0.05; ctx.beginPath(); ctx.moveTo(0, s * 0.8); ctx.quadraticCurveTo(s * 0.1, 0, 0, -s * 0.6); ctx.stroke(); }
+      ctx.restore();
     }
   },
   meteors: ({ ctx, b, e, t }) => {
@@ -156,24 +162,34 @@ export const MORE = {
     }
   },
   fireworks: ({ ctx, b, e, t }) => {
-    ctx.globalCompositeOperation = "lighter";
-    const cols = [e.color, "#ff4d7d", "#4de1ff", "#ffe629", "#b04dff", "#ffffff"], m = Math.min(b.w, b.h);
-    for (let i = 0; i < 4; i++) {
-      const c = t * 0.22 + i * 0.27, n = Math.floor(c) * 11 + i, p = fr(c), x = b.x + b.w * (0.18 + 0.64 * rnd(n)), y = b.y + b.h * (0.16 + 0.38 * rnd(n + 0.5)), col = cols[Math.floor(rnd(n + 0.7) * 6)];
-      if (p < 0.25) { const u = p / 0.25, yy = b.y + b.h + (y - b.y - b.h) * (1 - (1 - u) ** 2); glow(ctx, x, yy, m * 0.03, col, 1); ctx.strokeStyle = tint(col, 0.5); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x, yy + m * 0.1 * (1 - u)); ctx.stroke(); continue; }
-      const u = (p - 0.25) / 0.75, out = 1 - (1 - u) ** 3, fade = (1 - u) ** 1.3;
-      if (u < 0.15) glow(ctx, x, y, m * 0.2, col, (1 - u / 0.15) * 0.6);
-      for (let k = 0; k < 44; k++) {
-        const a = (k / 44) * TAU + n, r = m * (0.2 + 0.16 * rnd(n + k)) * out, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r + u * u * m * 0.14;
-        ctx.strokeStyle = tint(k % 4 ? col : "#ffffff", fade); ctx.lineWidth = Math.max(1, m * 0.006); ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px - Math.cos(a) * r * 0.16, py - Math.sin(a) * r * 0.16); ctx.stroke();
+    ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round";
+    const cols = [e.color, "#ff4d7d", "#4de1ff", "#ffcf4a", "#b04dff", "#ffe9c4"], m = Math.min(b.w, b.h);
+    for (let i = 0; i < 5; i++) {
+      const c = t * 0.19 + i * 0.213, n = Math.floor(c) * 11 + i, p = fr(c), x = b.x + b.w * (0.14 + 0.72 * rnd(n)), y = b.y + b.h * (0.16 + 0.36 * rnd(n + 0.5)), col = cols[Math.floor(rnd(n + 0.7) * 6)], two = cols[Math.floor(rnd(n + 0.2) * 6)], kind = Math.floor(rnd(n + 0.9) * 3);
+      if (p < 0.2) { // the rocket, shedding sparks
+        const u = p / 0.2, at = (v: number) => b.y + b.h + (y - b.y - b.h) * (1 - (1 - v) ** 2);
+        for (let k = 0; k < 16; k++) { const v = Math.max(0, u - k * 0.018); ctx.fillStyle = tint("#ffdca0", (1 - k / 16) * 0.8); dot(ctx, x + (rnd(n + k) - 0.5) * m * 0.012 * k * 0.3, at(v), m * 0.005 * (1 - k / 22)); }
+        glow(ctx, x, at(u), m * 0.04, "#ffdca0", 1); continue;
+      }
+      const u = (p - 0.2) / 0.8, big = m * (0.3 + 0.16 * rnd(n + 3)), fade = (1 - u) ** 1.5, place = (a: number, r: number, v: number): [number, number] => { const out = 1 - Math.exp(-4.2 * v); return [x + Math.cos(a) * r * out, y + Math.sin(a) * r * out + v * v * m * (kind === 2 ? 0.34 : 0.17)]; };
+      if (u < 0.12) { glow(ctx, x, y, big * 1.5, col, (1 - u / 0.12) * 0.8); glow(ctx, x, y, big * 0.5, "#ffffff", 1 - u / 0.12); }
+      const N = kind === 1 ? 120 : 96;
+      for (let k = 0; k < N; k++) {
+        // a ball seen from the front: sparks at every depth, so the middle fills in
+        const a = (k * 2.39996 + n) % TAU, r = kind === 1 && k % 3 === 0 ? big * 0.45 : big * Math.sqrt(1 - (1 - (2 * (k + 0.5)) / N) ** 2) * (0.92 + 0.16 * rnd(n + k));
+        const tail = kind === 2 ? 0.16 : 0.055, [x1, y1] = place(a, r, u), [x0, y0] = place(a, r, Math.max(0, u - tail)), tw = u > 0.5 ? 0.35 + 0.65 * rnd(k + Math.floor(t * 14)) : 1, c1 = kind === 2 ? "#ffc766" : k % 3 === 0 ? two : col;
+        ctx.strokeStyle = tint(c1, fade * 0.5 * tw); ctx.lineWidth = Math.max(1, m * 0.005); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        ctx.fillStyle = tint("#ffffff", fade * tw); dot(ctx, x1, y1, Math.max(0.7, m * 0.0034));
       }
     }
   },
   hearts: ({ ctx, b, e, t }) => {
-    const m = Math.min(b.w, b.h), beat = 1 + 0.18 * Math.exp(-4 * fr(t));
-    for (let i = 0; i < 20; i++) {
-      const life = fr(rnd(i * 5.3) + t * 0.05 * (0.6 + rnd(i))), s = m * (0.03 + 0.05 * rnd(i * 2.7)) * beat, x = b.x + b.w * (0.06 + 0.88 * rnd(i * 3.9)) + Math.sin(t * 0.5 + i) * m * 0.04, y = b.y + b.h + s * 2 - life * (b.h + s * 4);
-      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 0.4 + i) * 0.25); ctx.fillStyle = tint(i % 4 ? e.color : "#ffffff", Math.min(1, life * 6, (1 - life) * 3) * 0.95);
+    const m = Math.min(b.w, b.h), beat = 1 + 0.16 * Math.exp(-4 * fr(t)), base = ctx.globalAlpha;
+    for (let i = 0; i < 30; i++) {
+      const near = i / 30, life = fr(rnd(i * 5.3) + t * (0.025 + 0.035 * near)), s = m * (0.016 + 0.06 * near * near + 0.012 * rnd(i * 2.7)) * beat, x = b.x + b.w * (0.05 + 0.9 * rnd(i * 3.9)) + Math.sin(t * 0.5 + i) * m * 0.04, y = b.y + b.h + s * 2 - life * (b.h + s * 4), a = Math.min(1, life * 6, (1 - life) * 3) * (0.35 + 0.65 * near), col = i % 5 ? e.color : "#ffe3ea";
+      ctx.globalAlpha = base; glow(ctx, x, y, s * 2.6, col, a * 0.4);
+      ctx.save(); ctx.globalAlpha = base * a; ctx.translate(x, y); ctx.rotate(Math.sin(t * 0.4 + i) * 0.25); ctx.scale(0.82 + 0.18 * Math.cos(t * 0.5 + i * 2), 1);
+      const g = ctx.createRadialGradient(-s * 0.45, -s * 0.6, 0, 0, -s * 0.1, s * 1.6); g.addColorStop(0, "#ffffff"); g.addColorStop(0.22, tint(col, 1)); g.addColorStop(1, tint(col, 0.55)); ctx.fillStyle = g;
       ctx.beginPath(); ctx.moveTo(0, s); ctx.bezierCurveTo(-s * 1.9, -s * 0.2, -s * 0.95, -s * 1.45, 0, -s * 0.55); ctx.bezierCurveTo(s * 0.95, -s * 1.45, s * 1.9, -s * 0.2, 0, s); ctx.fill(); ctx.restore();
     }
   },

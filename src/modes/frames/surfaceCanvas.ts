@@ -2,6 +2,15 @@
 // WarpSurface then bends it onto the shape's outline.
 import type { Content, ShapeId, Surface } from "../../store/session";
 import { clipEl, paint } from "../fx/paint";
+import { bloom } from "../fx/shaderFx";
+import { setFace } from "../fx/boxFx";
+import { paintGoogly } from "../fx/googly";
+import { cardDown, paintCard, paintLook } from "../fx/bandLooks";
+import { CARDS } from "../../live/night";
+import { dress, groupPlace, orderOf } from "../../live/band";
+import { gentle, isQuiet, sensoryOn } from "../../live/sensory";
+import { paintQuiet, setTouchPlace } from "../fx/calmFx";
+import { paintPads } from "../../live/pads";
 import { defaultColour } from "./Content";
 import { surfaceContent } from "./layouts";
 import { maskImage } from "./masks";
@@ -29,6 +38,10 @@ function colourFill(ctx: Ctx, c: NonNullable<Content["colour"]>, w: number, h: n
   g.addColorStop(0, c.a); g.addColorStop(1, c.b); return g;
 }
 
+/** A plain colour, or someone's own picture, is left exactly as it is. */
+const FLAT = new Set(["wash", "media", "breathe", "pulse", "strobe", "chase", "rainbow", "static", "checker", "stripes", "facet", "hollow", "blocks", "dance", "drift", "clouds", "oil", "bubbletube", "touch", "koi", "band", "words"]);
+/** From the whole picture to the picture being painted, in its pixels. */
+let fromStage: ((p: Pt) => Pt | null) | null = null;
 function drawContent(ctx: Ctx, owner: string, c: Content, shape: ShapeId | "frame", x: number, y: number, w: number, h: number, beat: number, index: number, level: number, bands: number[], editing: boolean, outline?: Pt[]) {
   ctx.save();
   ctx.translate(x, y);
@@ -40,8 +53,11 @@ function drawContent(ctx: Ctx, owner: string, c: Content, shape: ShapeId | "fram
     const { a: kx, d: ky } = ctx.getTransform(), lw = Math.max(1, Math.round(w * kx)), lh = Math.max(1, Math.round(h * ky)), l = layer.getContext("2d")!;
     if (layer.width !== lw || layer.height !== lh) { layer.width = lw; layer.height = lh; } else { l.setTransform(1, 0, 0, 1, 0, 0); l.clearRect(0, 0, lw, lh); }
     l.setTransform(lw / w, 0, 0, lh / h, 0, 0);
-    for (const e of c.effects) paint(l, { points: outline ?? polys(shape)[0] }, e, beat, index, w, h, level, bands);
+    const at = fromStage; setTouchPlace(at && ((q) => { const r = at(q); return r && { x: r.x - x, y: r.y - y }; }));
+    if (!c.effects.some((e) => e.id === "words")) cardDown(owner);
+    c.effects.map(gentle).forEach((e, i) => e.id === "band" ? paintLook(l, { x: 0, y: 0, w, h }, owner, e, beat) : e.id === "words" ? paintCard(l, { x: 0, y: 0, w, h }, owner, e.card ?? CARDS[0], beat) : paint(l, { points: outline ?? polys(shape)[0] }, dress(e, i), beat, index, w, h, level, bands));
     ctx.drawImage(layer, 0, 0, w, h);
+    if (c.effects.some((e) => !FLAT.has(gentle(e).id))) bloom(ctx, layer, w, h, c.effects.some((e) => e.id === "text") || sensoryOn() ? 0.5 : 1);
   }
   else if (c.kind === "media" && c.mediaId) {
     const el = clipEl(owner, c.mediaId, c.clip);
@@ -78,7 +94,9 @@ function maskFor(s: Surface, w: number, h: number): HTMLImageElement | null {
 }
 export const maskReady = (s: Surface) => !waiting.has(s.id);
 
-export function paintSurface(ctx: Ctx, s: Surface, w: number, h: number, beat: number, level: number, bands: number[], test: boolean, editing: boolean) {
+export function paintSurface(ctx: Ctx, s: Surface, w: number, h: number, beat: number, level: number, bands: number[], test: boolean, editing: boolean, toBox: ((p: Pt) => Pt | null) | null = null) {
+  fromStage = toBox && ((p) => { const q = toBox(p); return q && { x: q.x * w, y: q.y * h }; });
+  setFace(s.face);
   ctx.clearRect(0, 0, w, h);
   if (test) {
     ctx.fillStyle = "#111"; ctx.fillRect(0, 0, w, h);
@@ -91,12 +109,17 @@ export function paintSurface(ctx: Ctx, s: Surface, w: number, h: number, beat: n
   } else if (s.kind === "frame") {
     const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, "#3b2f25"); g.addColorStop(1, "#1c1611");
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-    drawContent(ctx, s.id, surfaceContent(s), "rect", w * 0.06, h * 0.06, w * 0.88, h * 0.88, beat, 0, level, bands, editing);
+    drawContent(ctx, s.id, surfaceContent(s), "rect", w * 0.06, h * 0.06, w * 0.88, h * 0.88, beat, orderOf(s.id), level, bands, editing);
     ctx.globalCompositeOperation = "destination-over"; ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h); ctx.globalCompositeOperation = "source-over";
   } else {
-    drawContent(ctx, s.id, surfaceContent(s), s.kind, 0, 0, w, h, beat, 0, level, bands, editing, s.outline);
+    drawContent(ctx, s.id, surfaceContent(s), s.kind, 0, 0, w, h, beat, orderOf(s.id), level, bands, editing, s.outline);
     // solid black behind the content, inside the shape only
     ctx.save(); shapePath(ctx, s.kind, w, h, s.outline); ctx.globalCompositeOperation = "destination-over"; ctx.fillStyle = "#000"; ctx.fill("evenodd"); ctx.restore();
+  }
+  if (s.googly && !test && !sensoryOn()) paintGoogly(ctx, w, h, s.id, s.outline ? "rect" : s.kind, beat, level);
+  if (!test) {
+    const g = groupPlace(s.id, { x: 0, y: 0, w, h }); ctx.save(); ctx.translate(g.x, g.y); paintPads(ctx, g.w, g.h); ctx.restore(); // over all the backdrops as one
+    if (isQuiet()) paintQuiet(ctx, w, h);
   }
   const im = maskFor(s, w, h);
   if (im) { ctx.globalCompositeOperation = "destination-in"; ctx.drawImage(im, 0, 0, w, h); ctx.globalCompositeOperation = "source-over"; }

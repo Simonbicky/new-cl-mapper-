@@ -1,7 +1,14 @@
 import { clipOf, clipVideo } from "../../media/clip";
 import type { ClipSet } from "../../store/session";
 import { MORE, type MoreId } from "./moreFx";
+import { isShader, shade } from "./shaderFx";
+import { paintSoft, paintTouch, playIn } from "./calmFx";
+import { isLiving, paintLiving } from "./livingFx";
+import { isSlow, sensoryOn } from "../../live/sensory";
 import { paintText } from "./textFx";
+import { BOX_FX, type BoxFxId } from "./boxFx";
+import { BAND_FX, type BandFxId } from "./bandFx";
+import { timeFor } from "../../live/band";
 // Draws one effect inside a shape. Shared by the FX tab and the Frames tab.
 import type { Effect, Pt } from "../../store/session";
 import { compositeFor, effectAlpha } from "./effects";
@@ -188,10 +195,15 @@ const EXTRA: Partial<Record<Effect["id"], (c: Ctx) => void>> = {
     ctx.stroke();
   },
   confetti: ({ ctx, b, t }) => {
-    const cols = ["#e5484d", "#f5b04c", "#46a758", "#3e63dd", "#8e4ec6", "#ffffff"];
-    for (let i = 0; i < 60; i++) {
-      const y = b.y + fr(rnd(i * 6.1) + t * 0.12 * (0.6 + rnd(i))) * (b.h + 20) - 10, x = b.x + rnd(i * 2.2) * b.w + Math.sin(t * 2 + i) * 8, s = 4 + rnd(i * 4.4) * 6;
-      ctx.save(); ctx.translate(x, y); ctx.rotate(t * 3 + i); ctx.fillStyle = cols[i % cols.length]; ctx.fillRect(-s / 2, -s / 4, s, s / 2); ctx.restore();
+    // foil: each piece tumbles, and flashes as it catches the light
+    const cols = ["#e5484d", "#f5b04c", "#46a758", "#3e63dd", "#b25ce6", "#ffffff", "#ffd766"], m = Math.min(b.w, b.h), base = ctx.globalAlpha;
+    for (let i = 0; i < 190; i++) {
+      const near = i / 190, sp = 0.05 + 0.085 * near, s = m * (0.005 + 0.014 * near), y = b.y + fr(rnd(i * 6.1) + t * sp * (0.8 + 0.4 * rnd(i))) * (b.h + 4 * s) - 2 * s, x = b.x + rnd(i * 2.2) * b.w + (Math.sin(t * 0.9 + i) + Math.sin(t * 0.37 + i * 3)) * m * 0.018;
+      const flip = Math.cos(t * (2.2 + 2 * rnd(i * 3)) + i), flash = Math.max(0, flip) ** 12;
+      ctx.save(); ctx.globalAlpha = base * (0.4 + 0.6 * near); ctx.translate(x, y); ctx.rotate(Math.sin(t * 0.8 + i) * 1.4 + i); ctx.scale(1, Math.max(0.08, Math.abs(flip)));
+      ctx.fillStyle = cols[i % cols.length]; if (i % 4 === 0) { ctx.beginPath(); ctx.arc(0, 0, s, 0, TAU); ctx.fill(); } else ctx.fillRect(-s, -s * 0.6, s * 2, s * 1.2);
+      ctx.globalAlpha = base * (flip < 0 ? 0.38 : flash * 0.9); ctx.fillStyle = flip < 0 ? "#000" : "#fff"; if (i % 4 === 0) { ctx.beginPath(); ctx.arc(0, 0, s, 0, TAU); ctx.fill(); } else ctx.fillRect(-s, -s * 0.6, s * 2, s * 1.2);
+      ctx.restore();
     }
   },
 };
@@ -206,8 +218,18 @@ export function paint(ctx: CanvasRenderingContext2D, s: { points: Pt[] }, e: Eff
   ctx.globalAlpha = a;
   ctx.globalCompositeOperation = compositeFor(e.blend);
   ctx.fillStyle = e.color;
+  beat = timeFor(e.id, beat);
   const t = beat * e.speed;
-  if (e.id === "rainbow") {
+  const play = sensoryOn() || isSlow(e.id) ? playIn(b) : null;
+  if (isLiving(e.id)) {
+    paintLiving(ctx, e.id, b, e.color, t, play?.hands ?? [], play?.hum ?? 0);
+  } else if (isShader(e.id) && shade(ctx, e.id, b, e.color, t, e.react ? level : 0.75, play)) {
+    // painted by the graphics chip; below are the drawn versions
+  } else if (e.id === "touch") {
+    paintTouch(ctx, b, e.color, t);
+  } else if (isSlow(e.id)) {
+    paintSoft(ctx, b, e.color, t);
+  } else if (e.id === "rainbow") {
     const g = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h), h0 = (t * 60 + index * 45) % 360;
     for (let k = 0; k <= 6; k++) g.addColorStop(k / 6, `hsl(${(h0 + k * 60) % 360} 95% 55%)`);
     ctx.fillStyle = g; ctx.fillRect(b.x, b.y, b.w, b.h);
@@ -267,6 +289,10 @@ export function paint(ctx: CanvasRenderingContext2D, s: { points: Pt[] }, e: Eff
     }
   } else if (e.id === "text") {
     paintText(ctx, b, e, t);
+  } else if (e.id in BOX_FX) {
+    BOX_FX[e.id as BoxFxId]({ ctx, b, e, t, pts: s.points, W, H });
+  } else if (e.id in BAND_FX) {
+    BAND_FX[e.id as BandFxId]({ ctx, b, e, t, level });
   } else if (e.id in MORE) {
     MORE[e.id as MoreId]({ ctx, b, e, t, level });
   } else if (EXTRA[e.id]) {

@@ -1,5 +1,6 @@
 // Words for the text effect: how they fit a shape, how they move, and how they're filled.
 import type { Effect, TextMove, TextStyle } from "../../store/session";
+import { fillWords } from "../../live/band";
 import { canvasFont, fontOf, fontsLoaded } from "./fonts";
 
 export const MOVES: { id: TextMove; label: string }[] = [
@@ -57,7 +58,7 @@ export function typed(t: number, n: number): { shown: number; cursor: boolean } 
 
 type Box = { x: number; y: number; w: number; h: number };
 export function paintText(ctx: CanvasRenderingContext2D, b: Box, e: Effect, t: number) {
-  const text = (e.text ?? "").trim(), move = e.move ?? "scroll", style = e.style ?? "glow", scale = e.textSize ?? 1, base = ctx.globalAlpha;
+  const text = fillWords(e.text ?? "").trim(), move = e.move ?? "scroll", style = e.style ?? "glow", scale = e.textSize ?? 1, base = ctx.globalAlpha;
   if (!text) return;
   ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.lineJoin = "round";
   const put = (s: string, x: number, y: number, size: number, hue: number, colour = e.color) => {

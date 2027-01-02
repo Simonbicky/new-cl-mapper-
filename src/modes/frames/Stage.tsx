@@ -11,15 +11,22 @@ import { surfaceContent } from "./layouts";
 import { makeMask, maskPx, moveMask } from "./masks";
 import { insideShape, outerPolys, svgD } from "./shapes";
 import { snapMove, snapPoint, type Guides } from "./snapping";
-import { showsLive, WarpSurface } from "./WarpSurface";
+import { contentsOf, showsLive, WarpSurface } from "./WarpSurface";
 import { live, LIVE_ID, onLive, startLive } from "../../media/live";
+import { isPhone } from "../../media/webcam";
 import { isAway } from "../../store/db";
 import { mediaTrouble, onTrouble } from "../fx/paint";
 import { meshCorners } from "./mesh";
 import { mapSurface, surfaceMap, surfaceOutline } from "./warp";
-import { drawnSurface, duplicate } from "./model";
+import { copyOf, drawnSurface, keepBox } from "./model";
+import { isTri, seenEdge } from "./solids";
 import { liftFor } from "../../shell/snap";
+import { Mark } from "../../shell/Brand";
 import { Loupe } from "./Loupe";
+import { setBand } from "../../live/band";
+import { isSlow, setSensory } from "../../live/sensory";
+import { TouchLayer } from "./TouchLayer";
+import type { Sensory } from "../../store/session";
 import { CameraBackdrop } from "../../media/CameraBackdrop";
 import { MediaView } from "../../media/MediaPicker";
 
@@ -60,13 +67,13 @@ function EditLabels({ s, W, H }: { s: Surface; W: number; H: number }) {
   const items = s.cells ? s.cells.map((c, i) => ({ c: c.content, p: at(c.x + c.w / 2, c.y + c.h / 2), room: span(c.x, c.x + c.w, c.y + c.h / 2), name: `Window ${i + 1}`, short: `${i + 1}` })) : [{ c: surfaceContent(s), p: at(0.5, 0.5), room: span(0, 1, 0.5), name: s.name, short: s.name.match(/\d+$/)?.[0] ?? "" }];
   return <>{items.map(({ c, p, name, short, room }, i) => {
     const cam = c.kind === "media" && c.mediaId === LIVE_ID;
-    const hint = cam && isAway() ? "Live camera" : cam ? (live.status === "on" ? null : live.message || "Tap to start the live ghost") : c.kind === "media" && !c.mediaId ? "Tap Media below" : c.kind === "media" && mediaTrouble(c.mediaId) ? (mediaTrouble(c.mediaId) === "missing" ? (isAway() ? "On the show screen" : "Not on this device") : "Can't open this file") : c.kind === "effects" && !c.effects?.length ? "Tap Media to pick an effect" : null;
+    const hint = cam && isAway() ? "Live camera" : cam ? (live.status === "on" ? null : live.message || "Tap to start the live ghost") : c.kind === "media" && !c.mediaId ? isPhone() ? "Tap Media below" : "Drop a file here, or use Media" : c.kind === "media" && mediaTrouble(c.mediaId) ? (mediaTrouble(c.mediaId) === "missing" ? (isAway() ? "On the show screen" : "Not on this device") : "Can't open this file") : c.kind === "effects" && !c.effects?.length ? "Tap Media to pick an effect" : null;
     return hint && <text key={i} className="surface-label" x={p.x * W} y={p.y * H}><tspan x={p.x * W} dy={room > 160 ? "-0.2em" : 0}>{room > name.length * 9 ? name : short}</tspan>{room > 160 && <tspan className="small" x={p.x * W} dy="1.5em">{hint}</tspan>}</text>;
   })}</>;
 }
 
-function SurfaceView({ s, W, H, test, editing, selected, picked, selCell, bpm, onDown }: {
-  s: Surface; W: number; H: number; test: boolean; editing: boolean; selected: boolean; picked: boolean; selCell?: string; bpm: number; onDown: (e: React.PointerEvent) => void;
+function SurfaceView({ s, calm, W, H, test, editing, selected, picked, selCell, bpm, onDown }: {
+  s: Surface; calm?: Sensory; W: number; H: number; test: boolean; editing: boolean; selected: boolean; picked: boolean; selCell?: string; bpm: number; onDown: (e: React.PointerEvent) => void;
 }) {
   const at = surfaceMap(s), px = (p: Pt) => { const q = at(p.x, p.y); return { x: q.x * W, y: q.y * H }; };
   const cell = selected ? s.cells?.find((c) => c.id === selCell) : undefined;
@@ -74,10 +81,10 @@ function SurfaceView({ s, W, H, test, editing, selected, picked, selCell, bpm, o
   const area = () => svgD(outerPolys(s).map((r) => r.flatMap((p, i) => { const n = r[(i + 1) % r.length]; return Array.from({ length: s.mesh ? 12 : 1 }, (_, k) => ({ x: p.x + ((n.x - p.x) * k) / 12, y: p.y + ((n.y - p.y) * k) / 12 })); })), px);
   return (
     <>
-      <WarpSurface s={s} W={W} H={H} test={test} bpm={bpm} editing={editing} />
+      <WarpSurface s={s} W={W} H={H} test={test} bpm={bpm} editing={editing} calm={calm} />
       {editing && (
         <svg className="surface-hit" width={W} height={H}>
-          <path d={area()} fillRule="evenodd" className={picked ? "picked" : ""} onPointerDown={onDown} onClick={() => { if (!isAway() && showsLive(s) && live.status !== "on") startLive(); }} />
+          <path data-shape={s.id} d={area()} fillRule="evenodd" className={picked ? "picked" : ""} onPointerDown={onDown} onClick={() => { if (!isAway() && showsLive(s) && live.status !== "on") startLive(); }} />
           {cell && <path className="cell-line" d={svgD([[{ x: cell.x, y: cell.y }, { x: cell.x + cell.w, y: cell.y }, { x: cell.x + cell.w, y: cell.y + cell.h }, { x: cell.x, y: cell.y + cell.h }]], px)} />}
           {!test && <EditLabels s={s} W={W} H={H} />}
         </svg>
@@ -111,7 +118,7 @@ export function FramesStage(props: ModeProps) {
   const ref = useRef<HTMLDivElement>(null);
   const { w: W, h: H } = useStageSize(ref);
   const f = session.frames;
-  const set = (p: Partial<FramesState>) => update({ frames: { ...session.frames, ...p } });
+  const set = (p: Partial<FramesState>) => update({ frames: { ...session.frames, ...p, ...(p.surfaces ? { surfaces: keepBox(session.frames.surfaces, p.surfaces) } : {}) } });
   const drag = useRef<Drag | null>(null);
   /** The corner or grid point under the finger, shown magnified. */
   const [zoom, setZoom] = useState<{ kind: "corner" | "mesh"; i: number } | null>(null);
@@ -122,6 +129,7 @@ export function FramesStage(props: ModeProps) {
   /** Size while resizing, as a share of where it started. */
   const [pct, setPct] = useState<number | null>(null);
   const [guides, setGuides] = useState<Guides | null>(null);
+  setBand(session.band, f.surfaces, W && H ? W / H : undefined, session.fx.bpm); setSensory(session.sensory); // before the shapes paint
   const snapOn = session.snap !== false;
   const editing = !perform;
   const sel = editing ? f.surfaces.find((s) => s.id === f.sel) : undefined;
@@ -216,7 +224,7 @@ export function FramesStage(props: ModeProps) {
       if (!s || s.locked) return;
       const p = toFrac(e);
       let dx = p.x - d.start.x, dy = p.y - d.start.y;
-      const targets = f.surfaces.filter((x) => x.id !== d.id).flatMap((x) => x.corners);
+      const targets = f.surfaces.filter((x) => x.id !== d.id && !(x.box && x.box === s.box)).flatMap((x) => x.corners);
       let g: Guides | null = null;
       if (snapOn && d.corner !== null) {
         const sp = snapPoint({ x: d.orig[d.corner].x + dx, y: d.orig[d.corner].y + dy }, targets, W, H);
@@ -281,8 +289,8 @@ export function FramesStage(props: ModeProps) {
     if (f.sel) set({ sel: undefined, selCorner: undefined, selCell: undefined });
   };
 
-  const showCorners = sel && !f.picking && !sel.mesh && !f.blackout && !selMask && !drafting;
-  const showMesh = sel?.mesh && !f.picking && !f.blackout && !selMask && !drafting ? sel : null;
+  const showCorners = sel && !f.picking && (!sel.mesh || sel.round) && !f.blackout && !selMask && !drafting;
+  const showMesh = sel?.mesh && !sel.round && !f.picking && !f.blackout && !selMask && !drafting ? sel : null;
 
   return (
     <div ref={ref} className="stage frames-stage" style={lift ? { transform: `translateY(${-lift}px)`, "--lift": `${lift}px` } as React.CSSProperties : undefined} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onPointerDownCapture={fingerDown} onPointerDown={stageDown}>
@@ -290,8 +298,9 @@ export function FramesStage(props: ModeProps) {
         f.bg.kind === "camera" ? <CameraBackdrop fit={f.bg.fit ?? "fill"} /> : f.bg.kind === "photo" ? f.bg.photoId && <div className="map-bg"><MediaView id={f.bg.photoId} fit={f.bg.fit ?? "fill"} /></div> : <SceneBackdrop props={props} />
       )}
       {f.surfaces.map((s) => (
-        <SurfaceView key={s.id} s={s} W={W} H={H} test={f.test} editing={editing} selected={s.id === sel?.id} picked={!!f.picking && !!f.pick?.includes(s.id)} selCell={f.selCell} bpm={session.fx.bpm} onDown={(e) => begin(e, s, null)} />
+        <SurfaceView key={s.id} s={s} calm={session.sensory} W={W} H={H} test={f.test} editing={editing} selected={s.id === sel?.id} picked={!!f.picking && !!f.pick?.includes(s.id)} selCell={f.selCell} bpm={session.fx.bpm} onDown={(e) => begin(e, s, null)} />
       ))}
+      {!editing && (session.sensory?.on || f.surfaces.some((x) => contentsOf(x).some((c) => c.effects?.some((e) => isSlow(e.id))))) && <TouchLayer />}
       {f.blackout && <div className="blackout" />}
       {guides && editing && (
         <svg className="guides" width={W} height={H}>
@@ -301,8 +310,8 @@ export function FramesStage(props: ModeProps) {
       )}
       {showCorners && (
         <svg className="handles" width={W} height={H}>
-          <polygon points={sel.corners.map((c) => `${c.x * W},${c.y * H}`).join(" ")} />
-          {sel.corners.map((c, i) => (
+          <polygon points={seenEdge(sel, sel.round ? surfaceOutline(sel) : sel.corners).map((c) => `${c.x * W},${c.y * H}`).join(" ")} />
+          {sel.corners.map((c, i) => !(isTri(sel) && i === 1) && (
             <g key={i} onPointerDown={(e) => begin(e, sel, i)} className={i === f.selCorner ? "on" : ""}>
               <circle cx={c.x * W} cy={c.y * H} r={22} className="hit" />
               <circle cx={c.x * W} cy={c.y * H} r={9} className="dot" />
@@ -366,15 +375,16 @@ export function FramesStage(props: ModeProps) {
         </svg>
       )}
       {sel && !f.picking && !f.blackout && !drafting && !f.shapeDraft && f.selCorner === undefined && (() => {
-        const p = selToolsPos(surfaceOutline(sel), W, H);
+        const p = selToolsPos(seenEdge(sel, surfaceOutline(sel)), W, H);
         return (
           <div className="sel-tools" style={{ left: p.x, top: p.y }} onPointerDown={(e) => e.stopPropagation()}>
             {!sel.locked && <button aria-label="Resize the whole shape: drag up for bigger, down for smaller" onPointerDown={(e) => {
               e.stopPropagation(); ref.current!.setPointerCapture(e.pointerId);
               drag.current = { kind: "scale", start: toPx(e), orig: sel }; setPct(1); props.setBusy?.(true);
             }} onKeyDown={(e) => { const k = e.key === "ArrowUp" ? 1.05 : e.key === "ArrowDown" ? 1 / 1.05 : 0; if (k) { e.preventDefault(); set({ surfaces: f.surfaces.map((x) => (x.id === sel.id ? scaleSurface(x, k) : x)) }); } }}>⤢</button>}
-            <button aria-label="Duplicate shape" onClick={() => { const d = duplicate(sel); set({ surfaces: [...f.surfaces, d], sel: d.id, selCorner: undefined, selCell: d.cells?.[0]?.id, selMask: undefined }); }}>⧉</button>
-            <button aria-label="Delete shape" className="danger" onClick={() => set({ surfaces: f.surfaces.filter((s) => s.id !== sel.id), sel: undefined, selCorner: undefined, selCell: undefined, selMask: undefined })}>🗑</button>
+            <button aria-label="Duplicate shape" onClick={() => { const { made, sel: d } = copyOf(f.surfaces, sel); set({ surfaces: [...f.surfaces, ...made], sel: d.id, selCorner: undefined, selCell: d.cells?.[0]?.id, selMask: undefined }); }}>⧉</button>
+            <button aria-label={sel.googly ? "Take the googly eyes off" : "Add googly eyes"} title="Googly eyes" aria-pressed={!!sel.googly} className={sel.googly ? "on" : ""} onClick={() => set({ surfaces: f.surfaces.map((s) => (s.id === sel.id ? { ...s, googly: !s.googly || undefined } : s)) })}>👀</button>
+            <button aria-label="Delete shape" className="danger" onClick={() => set({ surfaces: f.surfaces.filter((s) => s.id !== sel.id && !(sel.box && s.box === sel.box)), sel: undefined, selCorner: undefined, selCell: undefined, selMask: undefined })}>🗑</button>
           </div>
         );
       })()}
@@ -400,7 +410,7 @@ export function FramesStage(props: ModeProps) {
       })()}
       {f.ruler && editing && props.sheetTop === undefined && <button className="view-tag tap measure" onPointerDown={(e) => e.stopPropagation()} onClick={props.openSheet}>Measure lines A and B on the wall · <b>Type them in</b></button>}
       {editing && !f.ruler && f.surfaces.length === 0 && (
-        <div className="empty-hint">Blank map<small>Tap Add for shapes, frames and windows</small></div>
+        <div className="empty-hint"><Mark size={56} />Blank map<small>Tap Add for shapes, frames and windows</small></div>
       )}
     </div>
   );

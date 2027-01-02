@@ -6,11 +6,11 @@ import { withDefaults } from "../src/store/useSession";
 import { newSession } from "../src/store/session";
 
 describe("Map tab", () => {
-  it("Map and Railway are the main tabs; FX is gone; Ghost is last under More", () => {
+  it("Map is the main tab; FX is gone; ghosts and 3D sit under In progress", () => {
     expect(TAB_NAMES.frames).toBe("Map");
-    expect(MAIN_TABS).toEqual(["frames", "railway"]);
+    expect(MAIN_TABS).toEqual(["frames"]);
     expect([...MAIN_TABS, ...MORE_TABS]).not.toContain("fx");
-    expect(MORE_TABS.at(-1)).toBe("ghost");
+    expect(MORE_TABS).toEqual(["ghost", "railway", "scene"]);
   });
   it("an old show left on the FX tab opens on Map", () => {
     expect(withDefaults({ ...newSession("frames"), mode: "fx" as never }).mode).toBe("frames");

@@ -1,14 +1,14 @@
 // Cues: saved looks you step through live with a Go button. A cue remembers what each shape shows,
 // the FX effects and the ghost clip, and which tab is on screen, but never where shapes are, so lining
 // things up after recording cues doesn't get undone.
-import { uid, type Cue, type CueScene, type Session, type Surface, type SurfaceLook } from "../store/session";
+import { uid, type Cue, type Session, type Surface, type SurfaceLook } from "../store/session";
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 
 export function lookOf(s: Surface): SurfaceLook {
   return clone({
     id: s.id, content: s.content, mediaId: s.mediaId, fit: s.fit, opacity: s.opacity, brightness: s.brightness,
-    mat: s.mat, masks: s.masks, soft: s.soft, cells: s.cells?.map((c) => ({ id: c.id, content: c.content, shape: c.shape })),
+    mat: s.mat, masks: s.masks, soft: s.soft, googly: s.googly, cells: s.cells?.map((c) => ({ id: c.id, content: c.content, shape: c.shape })),
   });
 }
 
@@ -35,7 +35,7 @@ export function applyCue(s: Session, cue: Cue): Partial<Session> {
         const { cells, ...rest } = clone(l);
         const byId = new Map((cells ?? []).map((c) => [c.id, c]));
         return {
-          ...surf, ...rest,
+          ...surf, ...rest, googly: l.googly,
           cells: surf.cells?.map((c) => { const k = byId.get(c.id); return k ? { ...c, content: k.content, shape: k.shape } : c; }),
         };
       }),
@@ -64,25 +64,9 @@ export function autoNext(cues: Cue[], idx: number, step: number, loop: boolean):
   return loop && cues.length ? { idx: 0, step: 0 } : null;
 }
 
-const copies = (l: Cue[]): Cue[] => clone(l).map((c) => ({ ...c, id: uid() }));
 /** The cues GO and Back step through: a scene's, or the working list. */
 export const cuesIn = (s: Session, playing = s.playing): Cue[] => (playing ? s.scenes?.find((x) => x.id === playing)?.cues : s.cues) ?? [];
 export const loops = (s: Session, playing = s.playing): boolean => !!(playing ? s.scenes?.find((x) => x.id === playing)?.loop : s.cueLoop);
-
-/** Save the working cues as a scene of their own. Changing either one later doesn't touch the other. */
-export function saveScene(s: Session, name: string): CueScene { return { id: uid(), name, cues: copies(s.cues ?? []), loop: s.cueLoop }; }
-/** A scene's cues, back in the working list. */
-export const openScene = (x: CueScene): Partial<Session> => ({ cues: copies(x.cues), cueLoop: x.loop, cueIdx: -1, playing: undefined, opened: x.id });
-/** Are the working cues already kept in a scene? (Ids differ between copies, so they don't count.) */
-export function isSaved(s: Session): boolean {
-  const key = (l: Cue[]) => JSON.stringify(l.map(({ id: _i, ...c }) => c));
-  return !s.cues?.length || (s.scenes ?? []).some((x) => key(x.cues) === key(s.cues!));
-}
-/** "3 cues · 25s", or without a time if any of them wait for GO. */
-export function sceneNote(x: CueScene): string {
-  const parts = x.cues.flatMap((c) => c.steps ?? [c]), n = x.cues.length, secs = parts.reduce((a, c) => a + (c.hold ?? 0), 0);
-  return `${n} cue${n === 1 ? "" : "s"} · ${parts.every((c) => c.hold) ? `${secs}s` : "waits for GO"}${x.loop ? " · loops" : ""}`;
-}
 
 /** Stopped: black, with no cue on, so GO starts from the top. */
 export const isStopped = (s: Session) => s.frames.blackout && (s.cueIdx ?? -1) < 0;

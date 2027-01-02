@@ -40,6 +40,10 @@ export type Surface = {
   mesh?: { cols: number; rows: number; pts: Pt[] };
   /** The real frame's size in cm, when the shape was made from one. */
   real?: { w: number; h: number };
+  /** One side of a 3D box: which box, and which way it faces. Sides of a box move together. */
+  box?: string; face?: "front" | "top" | "left" | "right" | "round" | "ball";
+  /** Part of something round, and how deep its curve is as a share of its height. */ round?: "side" | "lid" | "ball"; deep?: number;
+  /** Eyes. On anything. */ googly?: boolean;
 };
 export type FramesState = {
   surfaces: Surface[]; test: boolean; blackout: boolean; sel?: string; selCorner?: number;
@@ -88,12 +92,18 @@ export type EffectId = "wash" | "strobe" | "pulse" | "chase" | "sweep" | "sparkl
   | "plasma" | "tunnel" | "spiral" | "stripes" | "checker" | "starfield" | "snow" | "rain" | "smoke" | "bubbles"
   | "spotlight" | "outline" | "lightning" | "breathe" | "confetti" | "ripple"
   | "lasers" | "aurora" | "disco" | "kaleido" | "vortex" | "hex" | "matrix" | "water" | "fireflies" | "embers" | "lava" | "petals" | "meteors"
+  | "bubbletube" | "fibre" | "oil" | "jelly" | "clouds" | "drift" | "swing" | "breath" | "touch" | "band" | "words" | "koi" | "meadow" | "silk" | "garden" | "lanterns" | "burst" | "dance" | "facet" | "trace" | "hollow" | "blocks" | "lines"
   | "fireworks" | "hearts" | "wisps" | "eyes" | "bats" | "candle" | "static" | "scope";
 export type Blend = "screen" | "add" | "multiply" | "normal";
-export type FontId = "modern" | "poster" | "elegant" | "classic" | "script" | "hand" | "type" | "neon" | "spooky" | "gothic";
+export type FontId = "modern" | "poster" | "elegant" | "classic" | "script" | "hand" | "type" | "neon" | "spooky" | "gothic" | "dancing" | "brush" | "romantic" | "heavy" | "disco" | "comic" | "celtic" | "slab";
 export type TextMove = "scroll" | "still" | "pulse" | "bounce" | "wave" | "type" | "words" | "fade" | "zoom" | "flicker" | "glitch";
 export type TextStyle = "glow" | "plain" | "outline" | "rainbow";
-export type Effect = { id: EffectId; color: string; speed: number; intensity: number; text?: string; font?: FontId; move?: TextMove; style?: TextStyle; textSize?: number; blend?: Blend; react?: boolean; mediaId?: string };
+export type Effect = { id: EffectId; color: string; speed: number; intensity: number; text?: string; font?: FontId; move?: TextMove; style?: TextStyle; textSize?: number; blend?: Blend; react?: boolean; mediaId?: string; /** For a wedding look, which one; for words, what they say. */ look?: LookId; card?: Card; /** The band's own video (mediaId): on each backdrop rather than across them, and all of it rather than filling the cloth. */ each?: boolean; whole?: boolean; /** A look in other colours (its own, the couple's, or a pair from the list), and how fast it runs. */ pal?: string; pace?: number };
+/** The looks for a wedding night, and words to put over them. */
+export type LookId = "names" | "first" | "fairy" | "party" | "disco" | "rock" | "trad" | "finale"
+  | "silk" | "gold" | "night" | "champagne" | "lasers" | "eq" | "hearts" | "flames" | "tunnel" | "cubes" | "bars" | "retro";
+export type Design = "gold" | "signature" | "neon" | "bulbs" | "retro" | "block" | "party" | "clean";
+export type Card = { id: string; words: string; design: Design; /** Instead of the design's own. */ font?: FontId; /** 1 fits the backdrop. */ size: number; where: "auto" | "all" | "middle" | "each"; high: "top" | "mid" | "low"; move: "still" | "beat" | "scroll"; colour: "design" | "theirs" | "white" };
 export type FxShape = { id: string; points: Pt[]; effects: Effect[] };
 export type FxState = { backdropId?: string; bpm: number; shapes: FxShape[]; sel?: string; tool?: "select" | "draw" | "rect"; draft?: Pt[] };
 
@@ -102,9 +112,10 @@ export type Passenger = { id: string; mediaId: string; spot: Spot; x: number; fe
 export type RailwayState = { backdropId?: string; showBackdrop: boolean; passengers: Passenger[]; sel?: string; action: "walk" | "wave" | "bench" | "tip" };
 
 /** What one shape shows in a cue (its position is left alone). */
-export type SurfaceLook = Pick<Surface, "id" | "content" | "mediaId" | "fit" | "opacity" | "brightness" | "mat" | "masks" | "soft"> & { cells?: { id: string; content: Content; shape: ShapeId }[] };
+export type SurfaceLook = Pick<Surface, "id" | "content" | "mediaId" | "fit" | "opacity" | "brightness" | "mat" | "masks" | "soft" | "googly"> & { cells?: { id: string; content: Content; shape: ShapeId }[] };
 export type Cue = {
   id: string; name: string; fade: number; mode: ModeId;
+  /** A small picture for its button, and the button's colour. */ thumb?: string; colour?: string;
   frames: { surfaces: SurfaceLook[]; blackout: boolean };
   fx: { id: string; effects: Effect[] }[];
   ghostMediaId?: string;
@@ -116,10 +127,27 @@ export type Cue = {
   steps?: Cue[];
 };
 /** What a MIDI message does, and the message. Channels count from 1. */
-export type MidiDo = { act: "go" | "back" | "stop" | "hold" | "blackout" } | { act: "cue" | "scene"; id: string };
+export type MidiDo = { act: "go" | "back" | "stop" | "hold" | "blackout" } | { act: "cue" | "scene"; id: string } | { act: "pad"; id: import("../live/pads").PadId };
+/** A wedding band's show. Kept apart from cues, so changing the couple never means changing a cue. */
+export type Band = {
+  /** The couple, the date as they'd write it, their colours, and whether effects should use them. */ a?: string; b?: string; date?: string; c1?: string; c2?: string; tint?: boolean;
+  /** Words ready to show. Left out until one is changed. */ cards?: Card[];
+  /** When the band is back on (clock time, ms), and what was up before the break. */ breakEnd?: number; before?: { look?: LookId; tune?: { pal?: string; pace?: number }; clip?: { id: string; each?: boolean; whole?: boolean }; card: Card | null };
+  /** From older shows: how easily the mic counts something as a kick, 0–1. */ sense?: number;
+};
+/** A sensory space. The three comfort settings are 0–1; 0.5 movement is the speed things were made at. */
+export type Sensory = {
+  on?: boolean; bright?: number; pace?: number; colour?: number; /** One low, still light instead of everything. */ quiet?: boolean;
+  /** What's showing, and what the controller may offer (none: everything). */ room?: string; choices?: string[];
+  /** How loud soft notes are, 0–1. Off to begin with. */ sound?: number;
+};
 export type MidiBind = { type: "note" | "pc" | "cc"; ch: number; num: number; do: MidiDo };
 /** A saved list of cues, kept apart from the list being worked on. (Not the 3D scene.) */
-export type CueScene = { id: string; name: string; cues: Cue[]; loop?: boolean };
+export type CueScene = { id: string; name: string; cues: Cue[]; loop?: boolean; song?: Song };
+/** A cue placed on a song: it has landed by `at` seconds. */
+export type Mark = { id: string; cue: string; at: number };
+/** A scene's timeline. peaks: the waveform, 0 to 99. early: seconds the cues run ahead when MIDI starts it. No mediaId: just time, no sound. */
+export type Song = { mediaId?: string; name: string; dur: number; peaks?: number[]; marks: Mark[]; early?: number };
 /** Applies to the whole picture when performing or in the output window. */
 export type OutputSettings = { flipH: boolean; flipV: boolean; rotate: 0 | 90 | 180 | 270; brightness: number; /** Shape outlines on the projector while lining up. */ guides?: boolean };
 
@@ -128,9 +156,9 @@ export type Session = {
   frames: FramesState; ghost: GhostState; scene: SceneState; fx: FxState; railway: RailwayState;
   cues?: Cue[]; cueIdx?: number; cueLoop?: boolean;
   scenes?: CueScene[]; /** The scene GO, Back and cueIdx are working through; none means the cue list. */ playing?: string;
-  /** The scene the working cues came from, so changes can be saved back to it. */ opened?: string;
-   output?: OutputSettings; snap?: boolean;
-  midi?: MidiBind[]; /** false: program numbers don't pick cues by themselves. */ midiPrograms?: false;
+  /** The scene tab being looked at, and the first tab's name. */ page?: string; mainName?: string; mainSong?: Song;
+   output?: OutputSettings; snap?: boolean; band?: Band; sensory?: Sensory;
+  midi?: MidiBind[]; /** What program numbers pick by themselves: cues unless set, scenes, or nothing. */ midiPrograms?: false | "scene";
   /** Looping: the setting for every video, and videos that differ from it (by library id). */
   loopAll?: boolean; loops?: Record<string, boolean>;
 };

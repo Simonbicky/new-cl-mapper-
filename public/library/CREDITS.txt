@@ -8,3 +8,10 @@ Both edited pictures are shared under the same licence, CC BY-SA 2.0.
 platform-night.jpg and platform-old.jpg
 Original pictures, drawn with code for this project by Claude (Anthropic). An imagined straight-on view in the style of
 the real Ardee station, not a photograph and not an accurate record of the building. No photo was copied into them.
+
+flower-opening.mp4
+From flower.mp4 in MDN Web Docs' shared assets (https://github.com/mdn/shared-assets), a library of openly licensed example media.
+Changes: sound removed, and played forwards then backwards so that it loops.
+
+ink-clouds.mp4
+Original loop, drawn with code for this project by Claude (Anthropic).

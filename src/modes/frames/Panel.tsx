@@ -6,8 +6,9 @@ import type { ModeProps } from "../types";
 import { ContentEditor, LayoutGrid, LayoutIcon, MaskEditor, ShapeGrid, ShapeIcon, Swatches } from "./Editors";
 import { applyLayout, LAYOUTS, surfaceContent } from "./layouts";
 import { BackgroundGroup } from "./BackgroundGroup";
-import { RemoteGroup } from "../../live/LivePanel";
-import { addSurface, blank, duplicate, nudgeShape } from "./model";
+import { addSurface, blank, BOX_LOOKS, dressBox, duplicate, keepBox, nudgeShape } from "./model";
+import { addSolid, frontOf, SOLIDS } from "./solids";
+import { outAspect } from "../../live/projector";
 import { MicButton, TapButton } from "../fx/Panel";
 import { shapeLabel } from "./shapes";
 import { makeMesh, meshCorners } from "./mesh";
@@ -30,7 +31,7 @@ export function FramesPanel(props: ModeProps) {
   const section = props.section ?? "more";
   // a newly picked shape or tool: jump back to the top so its settings are in view
   useEffect(() => { document.querySelector(".sheet-body")?.scrollTo({ top: 0, behavior: "smooth" }); }, [f.sel, section]);
-  const replace = (next: Surface) => set({ surfaces: f.surfaces.map((s) => (s.id === next.id ? next : s)) });
+  const replace = (next: Surface) => set({ surfaces: keepBox(f.surfaces, f.surfaces.map((s) => (s.id === next.id ? next : s))) });
   const patch = (p: Partial<Surface>) => sel && replace({ ...sel, ...p });
   const idx = sel ? f.surfaces.indexOf(sel) : -1;
   const cellIdx = sel?.cells?.findIndex((c) => c.id === f.selCell) ?? -1;
@@ -57,20 +58,26 @@ export function FramesPanel(props: ModeProps) {
   const [snapping, setSnapping] = useState(false);
   const addBlock = (
       <>
-      <Group title="Add · Fit a real frame" tip="Two quick ways to match a real picture frame: photograph it and let the app find its corners, or give its size and get a shape with the right proportions.">
-        <div className="btns"><Btn kind="primary" onClick={() => setSnapping(true)}>📷 Camera Snap</Btn></div>
-        <p className="note">Photograph the frame and a shape is fitted to its four corners.</p>
-        {!isAway() && <RealSizeGroup toast={toast} onMeasure={() => { set({ ruler: true, sel: undefined, selCorner: undefined, selCell: undefined, selMask: undefined }); props.closeSheet?.(); }} surfaces={f.surfaces} onAdd={(list) => { set({ surfaces: [...f.surfaces, ...list], sel: list[0].id, selCell: undefined, selMask: undefined, selCorner: undefined }); props.peekSheet?.(); }} />}
+      <Group title="Start with" tip="Drag a shape's amber corner dots onto a real object so the picture fits it exactly. Camera Snap photographs a real frame and fits a shape to its corners.">
+        <div className="chip-grid start">
+          <button className="chip" onClick={() => addOne("rect")}><ShapeIcon id="rect" />Rectangle</button>
+          <button className="chip" onClick={() => addOne("circle")}><ShapeIcon id="circle" />Circle</button>
+          <button className="chip" onClick={() => setSnapping(true)}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden><path d="M3 7h4l2-3h6l2 3h4v12H3z" /><circle cx="12" cy="13" r="3.5" /></svg>Camera Snap</button>
+        </div>
       </Group>
-      <Group title="Add · Shapes" tip="Adds a shape to the map. Drag its amber corner dots onto a real object so the picture fits it exactly.">
+      <Group title="3D shapes" tip="Drag each dot onto the same corner of the real thing. Sides that share a corner move together, and dragging a side moves the lot. On a drum or cake, drag a dot on the top oval to match how far down you're looking. Each cake tier moves by itself.">
+        <div className="chip-grid start">{SOLIDS.map((o) => <button key={o.id} className="chip" onClick={() => { const next = addSolid(f, o.id, outAspect()); set({ ...next, sel: frontOf(next.surfaces.slice(f.surfaces.length)).id, selCell: undefined, selMask: undefined, selCorner: undefined }); props.peekSheet?.(); }}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden><path d={o.icon} /></svg>{o.label}</button>)}</div>
+      </Group>
+      {!isAway() && <Group><RealSizeGroup toast={toast} onMeasure={() => { set({ ruler: true, sel: undefined, selCorner: undefined, selCell: undefined, selMask: undefined }); props.closeSheet?.(); }} surfaces={f.surfaces} onAdd={(list) => { set({ surfaces: [...f.surfaces, ...list], sel: list[0].id, selCell: undefined, selMask: undefined, selCorner: undefined }); props.peekSheet?.(); }} /></Group>}
+      <Group title="More shapes">
         <div className="chip-grid small">
           <button className={`chip ${f.shapeDraft ? "on" : ""}`} onClick={drawOwn}>
             <svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 18l4-12 9 3 3 9z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="3 2" /></svg>{f.shapeDraft ? "Stop drawing" : "Draw your own"}
           </button>
         </div>
-        <ShapeGrid onPick={(k) => addOne(k)} />
+        <ShapeGrid skip={["rect", "circle"]} onPick={(k) => addOne(k)} />
       </Group>
-      <Group title="Add · Frames & windows" tip="A picture frame, or one frame with several windows you map once — a separate picture, colour or effect in each window.">
+      <Group title="Frames & windows" tip="A picture frame, or one frame with several windows you map once — a separate picture, colour or effect in each window.">
         <div className="chip-grid small">
           <button className="chip" onClick={() => addOne("frame")}><ShapeIcon id="frame" />Picture frame</button>
           {LAYOUTS.filter((l) => l.id !== "single").map((l) => (
@@ -95,6 +102,10 @@ export function FramesPanel(props: ModeProps) {
 
       {section === "media" && sel && (
         <>
+          {sel.box && <Group title="Whole 3D shape" tip="Changes every side together. Below, you can change just this side.">
+            <div className="chip-grid tiny">{BOX_LOOKS.map((l) => <button key={l.name} className="chip" onClick={() => set({ surfaces: dressBox(f.surfaces, sel.box!, l.effects) })}>{l.name}</button>)}</div>
+            <Row label="Colour"><label className="swatch" style={{ background: sel.content?.effects?.[0]?.color ?? "#ff3b6b" }}><input type="color" aria-label="Colour of the whole shape" value={sel.content?.effects?.[0]?.color ?? "#ff3b6b"} onChange={(e) => set({ surfaces: f.surfaces.map((s) => (s.box === sel.box && s.content?.effects ? { ...s, content: { ...s.content, effects: s.content.effects.map((x, i) => (i ? x : { ...x, color: e.target.value })) } } : s)) })} /></label></Row>
+          </Group>}
           <Group title={target ? `Shows · ${target.label}` : "Shows"} tip="Media plays a clip or photo. Colour projects a solid colour or a blend. Effects are animated lighting and patterns. Off keeps it dark.">
             {sel.cells && <>
               <div className="grid-label">Choose a window</div>
@@ -146,11 +157,11 @@ export function FramesPanel(props: ModeProps) {
             </details>
             <ResizeRow label="Whole shape" tip="Changes the size of the whole shape and its picture together, keeping any warp. On the stage you can also drag the ⤢ button, or pinch with two fingers." disabled={sel.locked} onScale={(k) => replace(scaleSurface(sel, k))} />
             {!isAway() && <FitToSize s={sel} onChange={replace} />}
-            <Row label="Mesh warp" tip="For curved or uneven surfaces (a pillar, an arch, a drum, a bumpy wall). Adds a grid of points you drag to bend the picture onto the surface. Off uses the 4 corners.">
+            {!sel.round && <><Row label="Mesh warp" tip="For curved or uneven surfaces (a pillar, an arch, a drum, a bumpy wall). Adds a grid of points you drag to bend the picture onto the surface. Off uses the 4 corners.">
               <Seg value={sel.mesh ? String(sel.mesh.cols + 1) : "off"} onChange={(v) => patch(v === "off" ? { mesh: undefined, corners: sel.mesh ? meshCorners(sel.mesh) : sel.corners } : { mesh: makeMesh(sel.mesh ? meshCorners(sel.mesh) : sel.corners, +v) })}
                 options={[{ id: "off", label: "Off" }, { id: "3", label: "3×3" }, { id: "4", label: "4×4" }, { id: "5", label: "5×5" }]} />
             </Row>
-            {sel.mesh && <p className="note">Drag the grid dots to bend the picture. The edges curve smoothly between dots. Changing the grid size starts a fresh, flat grid.</p>}
+            {sel.mesh && <p className="note">Drag the grid dots to bend the picture. The edges curve smoothly between dots. Changing the grid size starts a fresh, flat grid.</p>}</>}
           </Group>
           {advanced && (
             <Group>
@@ -221,7 +232,6 @@ export function FramesPanel(props: ModeProps) {
         </>}
         {f.surfaces.length > 1 && <LineUpGroup f={f} set={set} closeSheet={props.closeSheet} />}
       <Group title="Show">
-        <Toggle label="Blackout" tip="Turns the whole output black instantly — handy between pieces." value={f.blackout} onChange={(v) => set({ blackout: v })} />
         <LoopAllToggle />
         <Toggle label="Snap & guides" tip="Corners click onto other shapes' corners, the stage edges and the centre lines, with a guide line to show it. Turn off for free placement." value={session.snap !== false} onChange={(v) => update({ snap: v })} />
         {advanced && <Toggle label="Test pattern" tip="Shows a grid with each shape's name, so you can line the corners up with the projector." value={f.test} onChange={(v) => set({ test: v })} />}
@@ -232,7 +242,6 @@ export function FramesPanel(props: ModeProps) {
         <Group title="Beat" tip="Tap along with the drummer to set the speed of effects, or let them follow the band through the phone's mic.">
           <div className="btns"><TapButton {...props} /><MicButton toast={toast} /></div>
         </Group>
-        {props.live && <RemoteGroup live={props.live} toast={toast} />}
       </>}
     </>
   );

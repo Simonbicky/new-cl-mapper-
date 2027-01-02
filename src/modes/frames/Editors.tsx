@@ -2,6 +2,8 @@
 import { useState } from "react";
 import { ClipEditor } from "../../media/ClipEditor";
 import { MediaPicker } from "../../media/MediaPicker";
+import { isBuiltIn } from "../../media/library";
+import { LIVE_ID } from "../../media/live";
 import { Btn, Row, Seg, Slider, Toggle } from "../../shell/ui";
 import type { ColourFill, Content, Effect, EffectId, Mask, ShapeId } from "../../store/session";
 import type { ModeProps } from "../types";
@@ -22,14 +24,14 @@ export function ShapeIcon({ id, size = 24 }: { id: string; size?: number }) {
 }
 
 /** Shapes in their groups. `only` limits it to some groups. */
-export function ShapeGrid({ value, onPick, only }: { value?: string; onPick: (id: ShapeId) => void; only?: string[] }) {
+export function ShapeGrid({ value, onPick, only, skip }: { value?: string; onPick: (id: ShapeId) => void; only?: string[]; skip?: string[] }) {
   return (
     <>
       {SHAPE_GROUPS.filter((g) => !only || only.includes(g)).map((g) => (
         <div key={g}>
           <div className="grid-label">{g}</div>
           <div className="chip-grid small">
-            {SHAPES.filter((s) => s.group === g).map((s) => (
+            {SHAPES.filter((s) => s.group === g && !skip?.includes(s.id)).map((s) => (
               <button key={s.id} className={`chip ${value === s.id ? "on" : ""}`} onClick={() => onPick(s.id)}><ShapeIcon id={s.id} />{s.label}</button>
             ))}
           </div>
@@ -74,7 +76,7 @@ export function Swatches({ value, onPick, allowNone }: { value?: string; onPick:
   );
 }
 
-function ColourEditor({ c, onChange, advanced }: { c: ColourFill; onChange: (c: ColourFill) => void; advanced: boolean }) {
+function ColourEditor({ c, onChange }: { c: ColourFill; onChange: (c: ColourFill) => void }) {
   const set = (p: Partial<ColourFill>) => onChange({ ...c, ...p });
   return (
     <>
@@ -90,7 +92,7 @@ function ColourEditor({ c, onChange, advanced }: { c: ColourFill; onChange: (c: 
         <div className="btns"><Btn onClick={() => set({ a: c.b, b: c.a })}>⇄ Swap colours</Btn></div>
       </>}
       {c.style === "linear" && <Slider label="Direction" tip="Which way the fade runs across the shape." value={c.angle} min={0} max={360} step={15} unit="°" onChange={(v) => set({ angle: v })} />}
-      {advanced && <p className="note">Tip: Brightness (in Advanced below) dims or boosts the colour without changing it.</p>}
+      <p className="note">To dim it without changing the colour, go to Look, turn on Advanced and use Brightness.</p>
     </>
   );
 }
@@ -129,7 +131,7 @@ function EffectsEditor({ effects, onChange, advanced, props }: { effects: Effect
       ) : (
         <div className="btns"><Btn kind="primary" onClick={() => setAdding(true)}>＋ Add effect</Btn></div>
       )}
-      <p className="note">Effects stack: each one mixes over the one above. They keep time with the tempo below (shared with the FX tab).</p>
+      <p className="note">Effects stack: each one mixes over the one above. They keep time with the tempo below.</p>
       <div className="btns"><TapButton {...props} /><MicButton toast={props.toast} /></div>
     </>
   );
@@ -143,13 +145,13 @@ export function ContentEditor({ content, onChange, advanced, props }: { content:
       <Seg value={content.kind} onChange={(kind) => set({ kind, colour: content.colour ?? defaultColour(), effects: content.effects ?? [] })}
         options={[{ id: "media", label: "Media" }, { id: "colour", label: "Colour" }, { id: "effects", label: "Effects" }, { id: "none", label: "Off" }]} />
       {content.kind === "media" && <>
-        <MediaPicker value={content.mediaId} onPick={(id) => set({ mediaId: id, clip: id === content.mediaId ? content.clip : undefined })} toast={props.toast} />
+        <MediaPicker value={content.mediaId} onPick={(id) => set({ mediaId: id, ...(id && !content.mediaId && !isBuiltIn(id) && id !== LIVE_ID ? { fit: "fill" as const } : {}), /* their own clip covers the shape to begin with */ clip: id === content.mediaId ? content.clip : undefined })} toast={props.toast} hold={props.live && (() => { const { sel, selCell } = props.session.frames, { attach } = props.live!; return (id) => { if (!attach(id, sel, selCell)) props.toast("Saved in Your media. Pick a shape, then tap it there."); }; })} />
         <Row label="Fit" tip="Fit shows the whole picture (may leave black bars). Fill covers the shape and trims the edges. Stretch squashes it to the shape.">
           <Seg value={content.fit ?? "fill"} onChange={(v) => set({ fit: v })} options={[{ id: "fit", label: "Fit" }, { id: "fill", label: "Fill" }, { id: "stretch", label: "Stretch" }]} />
         </Row>
         {content.mediaId && <ClipEditor id={content.mediaId} clip={content.clip} onChange={(clip) => set({ clip })} />}
       </>}
-      {content.kind === "colour" && <ColourEditor c={content.colour ?? defaultColour()} onChange={(colour) => set({ colour })} advanced={advanced} />}
+      {content.kind === "colour" && <ColourEditor c={content.colour ?? defaultColour()} onChange={(colour) => set({ colour })} />}
       {content.kind === "effects" && <EffectsEditor effects={content.effects ?? []} onChange={(effects) => set({ effects })} advanced={advanced} props={props} />}
       {content.kind === "none" && <p className="note">Shows nothing (black), so this part stays dark.</p>}
     </>

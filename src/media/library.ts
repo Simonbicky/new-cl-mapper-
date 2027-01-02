@@ -6,6 +6,8 @@ import type { MediaInfo } from "../store/db";
 const PRE = "lib:";
 const VIDEO = /\.(mp4|mov|webm|m4v)$/i;
 type Entry = { file: string; name: string };
+/** Ordinary clips for trying things out, rather than ghosts. */
+export const TEST_CLIPS = ["flower-opening.mp4", "ink-clouds.mp4"].map((f) => PRE + f);
 const base = () => `${import.meta.env.BASE_URL}library/`;
 
 /** A built-in picture to put ghosts on, rather than a ghost. */

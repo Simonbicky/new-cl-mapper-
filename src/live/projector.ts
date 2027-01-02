@@ -12,13 +12,17 @@ export const openedMessage = (extended: boolean | undefined, moved: boolean) =>
 let win: Window | null = null, lastSeen = 0, on = false, aspect = 0;
 /** The shape (width ÷ height) of the picture going to the wall: the projector window's if it's open, otherwise this screen's. */
 export const stageAspect = () => (on && aspect ? aspect : window.innerWidth / window.innerHeight);
+/** The same, but with no projector window it goes by the whole screen, as Perform fills it. */
+export const outAspect = () => (on && aspect ? aspect : typeof screen !== "undefined" && screen.height ? screen.width / screen.height : 16 / 9);
 const listeners = new Set<() => void>();
 const setOn = (v: boolean) => { if (v !== on) { on = v; listeners.forEach((f) => f()); } };
 if (typeof window !== "undefined" && typeof BroadcastChannel !== "undefined") {
-  listen((m) => { if (m.type === "alive") { lastSeen = Date.now(); aspect = m.aspect ?? 0; setOn(true); } else if (m.type === "bye") setOn(false); });
+  listen((m) => { if (m.type === "alive") { lastSeen = Date.now(); const a = m.aspect ?? 0, changed = on && Math.abs(a - aspect) > 0.001; aspect = a; setOn(true); if (changed) listeners.forEach((f) => f()); } else if (m.type === "bye") setOn(false); });
   setInterval(() => { if (on && Date.now() - lastSeen > 6000) setOn(false); }, 2000); // a screen that's asleep or a crash sends no goodbye
 }
 export const useProjector = () => useSyncExternalStore((f) => { listeners.add(f); return () => { listeners.delete(f); }; }, () => on);
+
+export const useOutAspect = () => useSyncExternalStore((f) => { listeners.add(f); return () => { listeners.delete(f); }; }, outAspect);
 
 /** Opens the window (must be straight from a tap), then moves it to the other screen where the browser allows. */
 export async function openProjector(): Promise<string> {

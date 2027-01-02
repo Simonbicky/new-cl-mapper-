@@ -1,6 +1,8 @@
 // Reading MIDI: what a message is, and what it should do.
 import type { MidiBind, MidiDo, Session } from "../store/session";
 import { cuesIn } from "./cues";
+import { pagesOf } from "./pages";
+import { PADS } from "./pads";
 
 export type MidiMsg = { type: "note" | "pc" | "cc"; ch: number; num: number; value: number };
 /** Note on, program change or control change. Note offs, clock and the rest are ignored. Channels count from 1. */
@@ -28,10 +30,11 @@ export function midiGate() {
 }
 const same = (b: MidiBind, m: MidiMsg) => b.type === m.type && b.ch === m.ch && b.num === m.num;
 export const sameDo = (a: MidiDo, b: MidiDo) => a.act === b.act && ("id" in a ? a.id : "") === ("id" in b ? b.id : "");
-/** What a message does in this show: something it was taught, or program 5 plays cue 5. */
+/** What a message does in this show: something it was taught, or program 5 plays cue 5 (or scene 5). */
 export function midiDo(s: Session, m: MidiMsg): MidiDo | null {
   const taught = s.midi?.find((b) => same(b, m));
   if (taught) return taught.do;
+  if (m.type === "pc" && s.midiPrograms === "scene") { const p = pagesOf(s)[m.num]; return p ? { act: "scene", id: p.id ?? "" } : null; }
   if (m.type === "pc" && s.midiPrograms !== false) { const c = cuesIn(s)[m.num]; return c ? { act: "cue", id: c.id } : null; }
   return null;
 }
@@ -47,6 +50,7 @@ export function findCue(s: Session, id: string): { idx: number; playing: string 
 }
 export function doName(s: Session, d: MidiDo): string {
   if (d.act === "cue") { const f = findCue(s, d.id), c = f && (f.playing ? s.scenes?.find((x) => x.id === f.playing)?.cues : s.cues)?.[f.idx]; return c ? `Cue ${f!.idx + 1}, ${c.name}` : "A cue that's been deleted"; }
-  if (d.act === "scene") return `Scene ${s.scenes?.find((x) => x.id === d.id)?.name ?? "(deleted)"}`;
+  if (d.act === "scene") { const p = pagesOf(s).find((x) => (x.id ?? "") === d.id); return p ? `${p.song ? "♪ " : ""}${p.name}` : "A scene that's been deleted"; }
+  if (d.act === "pad") return `${PADS.find((p) => p.id === d.id)?.label ?? "Pad"} (hit pad)`;
   return { go: "GO", back: "Back", stop: "Stop", hold: "Hold", blackout: "Blackout on and off" }[d.act];
 }

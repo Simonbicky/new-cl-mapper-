@@ -12,6 +12,14 @@ export const FONTS: { id: FontId; label: string; family: string; weight: number;
   { id: "neon", label: "Neon", family: '"Monoton", sans-serif', weight: 400, size: 1 },
   { id: "spooky", label: "Spooky", family: '"Creepster", fantasy', weight: 400, size: 1.15 },
   { id: "gothic", label: "Gothic", family: '"UnifrakturCook", serif', weight: 700, size: 1.15 },
+  { id: "dancing", label: "Dancing script", family: '"Dancing Script", cursive', weight: 700, size: 1.2 },
+  { id: "brush", label: "Brush", family: '"Pacifico", cursive', weight: 400, size: 1 },
+  { id: "romantic", label: "Romantic", family: '"Playfair Display", serif', weight: 800, size: 1 },
+  { id: "heavy", label: "Heavy", family: '"Anton", sans-serif', weight: 400, size: 1.05 },
+  { id: "disco", label: "Disco", family: '"Righteous", sans-serif', weight: 400, size: 1 },
+  { id: "comic", label: "Comic", family: '"Bangers", cursive', weight: 400, size: 1.15 },
+  { id: "celtic", label: "Celtic", family: '"Uncial Antiqua", serif', weight: 400, size: 1 },
+  { id: "slab", label: "Slab", family: '"Alfa Slab One", serif', weight: 400, size: 0.92 },
 ];
 export const fontOf = (id?: FontId) => FONTS.find((f) => f.id === id) ?? FONTS[0];
 
