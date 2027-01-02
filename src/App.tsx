@@ -125,6 +125,7 @@ export function App() {
 
   const body = <>
         {shown === "modes" && <div className="mode-list">
+          <div className="brand wide"><img src={`${import.meta.env.BASE_URL}brand/mark.png`} alt="" draggable={false} /><img className="brand-name" src={`${import.meta.env.BASE_URL}brand/name.png`} alt="Mapster" draggable={false} /></div>
           <button className="new-blank" onClick={onBlank}><b>＋ New blank session</b><small>Saves this one first</small></button>
           {tabs.filter((t) => !MORE_TABS.includes(t.id as ModeId)).map((t) => <button key={t.id} className={t.id === session.mode ? "on" : ""} aria-current={t.id === session.mode ? "page" : undefined} onClick={() => pickTab(t.id)}><b>{t.name}</b><small>{t.note}</small></button>)}
           <button onClick={() => { if (session.mode !== "frames") { update({ mode: "frames" }); setTab("frames"); } open("band"); }}><b>Band</b><small>Looks, words and big moments for the night</small></button>
@@ -164,6 +165,7 @@ export function App() {
       {perform.on && <div className="perform-hint">Double-tap, Esc or ✕ to exit</div>}
       {desk && <>
         <aside className="desk-left" aria-label="Controls">
+          <h1 className="brand"><img src={`${import.meta.env.BASE_URL}brand/mark.png`} alt="" draggable={false} /><img className="brand-name" src={`${import.meta.env.BASE_URL}brand/name.png`} alt="Mapster" draggable={false} /></h1>
           <nav className="desk-places" aria-label="Parts of the app">
             <button className={place === "map" ? "on" : ""} aria-pressed={place === "map"} onClick={toMap}>Map</button>
             <button className={place === "band" ? "on" : ""} aria-pressed={place === "band"} onClick={() => { if (session.mode !== "frames") { update({ mode: "frames" }); setTab("frames"); } open("band"); }}>Band</button>

@@ -43,14 +43,14 @@ function RemoteGroup({ live, toast }: { live: Live; toast: (m: string) => void }
           <p className="note">On the other phone, open <b>{remoteLink(live.remote.code).replace(/^https?:\/\//, "")}</b> — or open the app there, go to Output › Use this phone as a remote, and type the code.</p>
           <div className="btns">
             <Btn onClick={() => { navigator.clipboard?.writeText(remoteLink(live.remote.code)).then(() => toast("Link copied — send it to the other phone"), () => toast(remoteLink(live.remote.code))); }}>Copy link</Btn>
-            {navigator.share && <Btn onClick={() => navigator.share({ title: "Tree Frames remote", url: remoteLink(live.remote.code) }).catch(() => {})}>Share link</Btn>}
+            {navigator.share && <Btn onClick={() => navigator.share({ title: "Mapster remote", url: remoteLink(live.remote.code) }).catch(() => {})}>Share link</Btn>}
             <Btn onClick={live.remote.newCode}>New code</Btn>
           </div>
           <p className={live.remote.status.state === "error" ? "warn" : "note"}>
             {live.remote.status.state === "starting" ? "Connecting…" : live.remote.status.state === "error" ? live.remote.status.message : live.remote.status.remotes ? `✓ ${live.remote.status.remotes} remote connected` : "Ready — waiting for a remote."}
           </p>
         </>}
-        <div className="btns"><Btn onClick={() => { const c = prompt("Code shown on the show phone:"); if (c) location.hash = `remote=${c.trim().toUpperCase()}`; }}>Use this phone as a remote</Btn></div>
+        <div className="btns"><Btn onClick={() => { const c = prompt("Code shown on the show phone:"); if (c) location.hash = `remote=${c.trim().toUpperCase()}`; }}>Use this device as a remote</Btn></div>
       </Group>
   );
 }

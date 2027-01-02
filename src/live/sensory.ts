@@ -72,11 +72,14 @@ export function addTouch(x: number, y: number, now = performance.now()) {
 export const touchesNow = (now = performance.now()) => touches.filter((t) => now - t.at < TOUCH_MS);
 if (typeof window !== "undefined") listen((m) => { if (m.type === "touch" && m.on !== false) addTouch(m.x, m.y); });
 
-/** Put a room on the biggest shape, whatever is selected, or on a new one that fills the picture. */
+const ROOM_FX = new Set(ROOMS.flatMap((r) => r.effects().map((e) => e.id)));
+/** A band's backdrop, or a shape already showing a room. */
+const inGroup = (x: Surface, on: boolean) => !x.cells && x.content?.kind === "effects" && !!x.content.effects?.some((e) => e.id === "band" || e.id === "words" || (on && ROOM_FX.has(e.id)));
+/** Put a room on the biggest shape, whatever is selected, or on a new one that fills the picture. When that's one of the band's backdrops, all of them change together. */
 export function roomOn(s: Session, id: RoomId, blankShape: () => Surface): Partial<Session> {
   const f = s.frames, r = ROOMS.find((x) => x.id === id)!, to = backdropOf(f.surfaces.filter((x) => !x.cells));
-  const shape = { ...(to ?? blankShape()), content: { kind: "effects" as const, effects: r.effects() }, mediaId: undefined };
-  return { mode: "frames", sensory: { ...s.sensory, on: true, quiet: false, room: id }, frames: { ...f, blackout: false, surfaces: to ? f.surfaces.map((x) => (x.id === to.id ? shape : x)) : [...f.surfaces, shape] } };
+  const on = !!s.sensory?.on, group = new Set(to && inGroup(to, on) ? f.surfaces.filter((x) => inGroup(x, on)).map((x) => x.id) : to ? [to.id] : []), dress = (x: Surface) => ({ ...x, content: { kind: "effects" as const, effects: r.effects() }, mediaId: undefined });
+  return { mode: "frames", sensory: { ...s.sensory, on: true, quiet: false, room: id }, frames: { ...f, blackout: false, surfaces: to ? f.surfaces.map((x) => (group.has(x.id) ? dress(x) : x)) : [...f.surfaces, dress(blankShape())] } };
 }
 /** The choices a controller offers: the ones picked, or all of them. */
 export const offered = (s: Sensory | undefined) => { const c = s?.choices?.filter(isRoom); return c?.length ? ROOMS.filter((r) => c.includes(r.id)) : ROOMS; };

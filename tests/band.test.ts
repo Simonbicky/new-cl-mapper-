@@ -11,6 +11,7 @@ import { dropTarget } from "../src/shell/useDrop";
 import { existsSync } from "node:fs";
 import { coloursOf, dances, soundBars } from "../src/modes/fx/bandLooks";
 import { FONTS } from "../src/modes/fx/fonts";
+import { roomOn, ROOMS } from "../src/live/sensory";
 import { attachTo, MOODS, PALETTES, tuneLook, backdrops, CARDS, cardsOf, clipOnShape, pickedShape, editCard, endBreak, LOOKS, setBackdrops, showCard, showLook, startBreak, upNow } from "../src/live/night";
 import { DESIGNS, layout, paintWords } from "../src/modes/fx/wordsFx";
 import { applyCue, captureCue } from "../src/live/cues";
@@ -93,6 +94,10 @@ describe("wedding band", () => {
   it("drives the equaliser from the room, or the tempo when nothing is listening", () => {
     soundBars(0, 1e6, Array(8).fill(0)); const loud = soundBars(0.5, 1e6 + 5000, [1, 0, 0, 0, 0, 0, 0, 0]); expect(loud[0]).toBe(1); expect(loud[7]).toBeLessThan(0.4);
     const beat = soundBars(4, 2e6, []); let later = beat; for (let i = 1; i < 9; i++) later = soundBars(4 + i * 0.1, 2e6 + i * 50, []); expect(beat[0]).toBeGreaterThan(later[0]); for (const v of beat) { expect(v).toBeGreaterThan(0); expect(v).toBeLessThanOrEqual(1); }
+  });
+  it("changes every backdrop when a sensory scene comes on, and again for the next one", () => {
+    let s = go(newSession(), setBackdrops(newSession(), 3)); const lamp = makeSurface("rect", rect(0, 0, 0.1, 0.1), "lamp"); lamp.content = { kind: "colour" }; s.frames.surfaces.push(lamp);
+    for (const id of ["koi", "jelly"] as const) { s = go(s, roomOn(s, id, () => lamp)); const want = ROOMS.find((r) => r.id === id)!.effects()[0].id; expect(s.frames.surfaces.map((x) => x.content?.effects?.[0]?.id)).toEqual([want, want, want, undefined]); }
   });
   it("puts a saved or dropped file where it was meant to go", () => {
     const s = newSession(); expect(dropTarget(s)).toEqual({ name: "a new backdrop" });

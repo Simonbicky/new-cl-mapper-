@@ -37,8 +37,8 @@ export async function exportShow(session: Session): Promise<{ blob: Blob; bytes:
 /** Reads an exported show, adds its media to this device's library, and returns the show (as a new copy). */
 export async function importShow(text: string): Promise<{ session: Session; added: number }> {
   let p: Packed;
-  try { p = JSON.parse(text); } catch { throw new Error("That file isn't a Tree Frames show."); }
-  if (p?.format !== FORMAT || !p.session) throw new Error("That file isn't a Tree Frames show.");
+  try { p = JSON.parse(text); } catch { throw new Error("That file isn't a Mapster show."); }
+  if (p?.format !== FORMAT || !p.session) throw new Error("That file isn't a Mapster show.");
   const have = new Set((await listMedia()).map((m) => m.id));
   let added = 0;
   for (const m of p.media ?? []) {

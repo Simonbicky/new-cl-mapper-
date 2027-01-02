@@ -25,7 +25,7 @@ export function RemoteApp({ code }: { code: string }) {
   if (st?.sensory?.on && simple) return <SensoryRemote s={st.sensory} ok={ok} send={sendEdit} onLeave={() => setSimple(false)} onRetry={() => retry(n + 1)} lost={status.s !== "connected" && status.s !== "connecting"} />;
   return (
     <div className="remote-app">
-      <h1>{st?.name ?? "Tree Frames remote"}</h1>
+      <h1>{st?.name ?? "Mapster remote"}</h1>
       <div className="status">
         {status.s === "connecting" ? `Connecting to ${code}…` : ok ? `✓ Connected to ${code}` : status.s === "lost" ? "Connection lost." : status.msg ?? "Couldn't connect."}
         {!ok && status.s !== "connecting" && <> <button className="btn" onClick={() => retry(n + 1)}>Try again</button></>}

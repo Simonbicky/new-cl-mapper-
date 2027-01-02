@@ -407,7 +407,7 @@ export function FramesStage(props: ModeProps) {
       })()}
       {f.ruler && editing && props.sheetTop === undefined && <button className="view-tag tap measure" onPointerDown={(e) => e.stopPropagation()} onClick={props.openSheet}>Measure lines A and B on the wall · <b>Type them in</b></button>}
       {editing && !f.ruler && f.surfaces.length === 0 && (
-        <div className="empty-hint">Blank map<small>Tap Add for shapes, frames and windows</small></div>
+        <div className="empty-hint"><img src={`${import.meta.env.BASE_URL}brand/mark.png`} alt="" draggable={false} />Blank map<small>Tap Add for shapes, frames and windows</small></div>
       )}
     </div>
   );

@@ -63,7 +63,7 @@ function ExportImport({ session, replace, toast }: Pick<Props, "session" | "repl
           setBusy("Packing the show…");
           try {
             const { blob, bytes, files } = await exportShow(session);
-            download(blob, `${safe(session.name)}.treeframes.json`);
+            download(blob, `${safe(session.name)}.mapster.json`);
             toast(`Exported with ${files} media file${files === 1 ? "" : "s"} (${(bytes / 1048576).toFixed(1)} MB)`);
           } catch { toast("Couldn't export — the show may be too big for this device's memory."); }
           setBusy(null);

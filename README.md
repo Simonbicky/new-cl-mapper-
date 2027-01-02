@@ -1,4 +1,6 @@
-# Tree Frames: demo copy
+# Mapster
+
+The demo copy of Tree Frames, under its new name.
 
 A separate copy for recording the college demo, made on 1 January 2027 from [the main app](https://github.com/Simonbicky/new-cl-mapper-). Changes here do not affect the main app, and it keeps its own shows, videos and settings. To bring a show across: main app, Shows, export; then import it here.
 
