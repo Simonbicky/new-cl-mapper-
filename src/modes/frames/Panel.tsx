@@ -6,7 +6,6 @@ import type { ModeProps } from "../types";
 import { ContentEditor, LayoutGrid, LayoutIcon, MaskEditor, ShapeGrid, ShapeIcon, Swatches } from "./Editors";
 import { applyLayout, LAYOUTS, surfaceContent } from "./layouts";
 import { BackgroundGroup } from "./BackgroundGroup";
-import { RemoteGroup } from "../../live/LivePanel";
 import { addBox, addSurface, blank, BOX_LOOKS, dressBox, duplicate, keepBox, nudgeShape } from "./model";
 import { outAspect } from "../../live/projector";
 import { MicButton, TapButton } from "../fx/Panel";
@@ -58,24 +57,24 @@ export function FramesPanel(props: ModeProps) {
   const [snapping, setSnapping] = useState(false);
   const addBlock = (
       <>
-      <Group title="Add · Fit a real frame" tip="Two quick ways to match a real picture frame: photograph it and let the app find its corners, or give its size and get a shape with the right proportions.">
-        <div className="btns"><Btn kind="primary" onClick={() => setSnapping(true)}>📷 Camera Snap</Btn></div>
-        <p className="note">Photograph the frame and a shape is fitted to its four corners.</p>
-        {!isAway() && <RealSizeGroup toast={toast} onMeasure={() => { set({ ruler: true, sel: undefined, selCorner: undefined, selCell: undefined, selMask: undefined }); props.closeSheet?.(); }} surfaces={f.surfaces} onAdd={(list) => { set({ surfaces: [...f.surfaces, ...list], sel: list[0].id, selCell: undefined, selMask: undefined, selCorner: undefined }); props.peekSheet?.(); }} />}
+      <Group title="Start with" tip="Drag a shape's amber corner dots onto a real object so the picture fits it exactly. Camera Snap photographs a real frame and fits a shape to its corners. 3D box is three sides of a box seen from a corner: drag each dot onto the same corner of a real box, and sides that share a corner move together.">
+        <div className="chip-grid start">
+          <button className="chip" onClick={() => addOne("rect")}><ShapeIcon id="rect" />Rectangle</button>
+          <button className="chip" onClick={() => addOne("circle")}><ShapeIcon id="circle" />Circle</button>
+          <button className="chip" onClick={() => setSnapping(true)}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden><path d="M3 7h4l2-3h6l2 3h4v12H3z" /><circle cx="12" cy="13" r="3.5" /></svg>Camera Snap</button>
+          <button className="chip" onClick={() => { const next = addBox(f, outAspect()); set({ ...next, sel: next.surfaces.at(-1)!.id, selCell: undefined, selMask: undefined, selCorner: undefined }); props.peekSheet?.(); }}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9" /></svg>3D box</button>
+        </div>
       </Group>
-      <Group title="Add · 3D box" tip="Three sides of a box seen from a corner. Drag each corner dot onto the same corner of a real box: sides that share a corner move together. Drag a side to move the whole box.">
-        <div className="btns"><Btn kind="primary" onClick={() => { const next = addBox(f, outAspect()); set({ ...next, sel: next.surfaces.at(-1)!.id, selCell: undefined, selMask: undefined, selCorner: undefined }); props.peekSheet?.(); }}>⬗ Add a 3D box</Btn></div>
-        <p className="note">Coloured sides, white outlines and moving light, ready to line up with a real box.</p>
-      </Group>
-      <Group title="Add · Shapes" tip="Adds a shape to the map. Drag its amber corner dots onto a real object so the picture fits it exactly.">
+      {!isAway() && <Group><RealSizeGroup toast={toast} onMeasure={() => { set({ ruler: true, sel: undefined, selCorner: undefined, selCell: undefined, selMask: undefined }); props.closeSheet?.(); }} surfaces={f.surfaces} onAdd={(list) => { set({ surfaces: [...f.surfaces, ...list], sel: list[0].id, selCell: undefined, selMask: undefined, selCorner: undefined }); props.peekSheet?.(); }} /></Group>}
+      <Group title="More shapes">
         <div className="chip-grid small">
           <button className={`chip ${f.shapeDraft ? "on" : ""}`} onClick={drawOwn}>
             <svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 18l4-12 9 3 3 9z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="3 2" /></svg>{f.shapeDraft ? "Stop drawing" : "Draw your own"}
           </button>
         </div>
-        <ShapeGrid onPick={(k) => addOne(k)} />
+        <ShapeGrid skip={["rect", "circle"]} onPick={(k) => addOne(k)} />
       </Group>
-      <Group title="Add · Frames & windows" tip="A picture frame, or one frame with several windows you map once — a separate picture, colour or effect in each window.">
+      <Group title="Frames & windows" tip="A picture frame, or one frame with several windows you map once — a separate picture, colour or effect in each window.">
         <div className="chip-grid small">
           <button className="chip" onClick={() => addOne("frame")}><ShapeIcon id="frame" />Picture frame</button>
           {LAYOUTS.filter((l) => l.id !== "single").map((l) => (
@@ -230,7 +229,6 @@ export function FramesPanel(props: ModeProps) {
         </>}
         {f.surfaces.length > 1 && <LineUpGroup f={f} set={set} closeSheet={props.closeSheet} />}
       <Group title="Show">
-        <Toggle label="Blackout" tip="Turns the whole output black instantly — handy between pieces." value={f.blackout} onChange={(v) => set({ blackout: v })} />
         <LoopAllToggle />
         <Toggle label="Snap & guides" tip="Corners click onto other shapes' corners, the stage edges and the centre lines, with a guide line to show it. Turn off for free placement." value={session.snap !== false} onChange={(v) => update({ snap: v })} />
         {advanced && <Toggle label="Test pattern" tip="Shows a grid with each shape's name, so you can line the corners up with the projector." value={f.test} onChange={(v) => set({ test: v })} />}
@@ -241,7 +239,6 @@ export function FramesPanel(props: ModeProps) {
         <Group title="Beat" tip="Tap along with the drummer to set the speed of effects, or let them follow the band through the phone's mic.">
           <div className="btns"><TapButton {...props} /><MicButton toast={toast} /></div>
         </Group>
-        {props.live && <RemoteGroup live={props.live} toast={toast} />}
       </>}
     </>
   );

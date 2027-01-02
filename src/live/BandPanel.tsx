@@ -59,7 +59,7 @@ export function BandPanel({ session, update, live, advanced, toast, close, pads 
         {b.shield && <Slider label="How dark" value={b.dark ?? 0.95} min={0.3} max={1} step={0.05} onChange={(dark) => set({ dark })} format={(v) => `${Math.round(v * 100)}%`} />}
         <div className="btns"><MicButton toast={toast} />{mic ? <MicLight /> : <TapButton session={session} update={update} advanced={advanced} perform={false} toast={toast} setFocusRight={() => {}} openSheet={() => {}} />}</div>
         {mic ? <Slider label="Kick sensitivity" tip="Turn it up if kicks are missed, down if the bass or the room sets it off. The Kick light shows what it hears." value={b.sense ?? 0.5} min={0} max={1} step={0.05} onChange={(sense) => set({ sense })} format={(v) => `${Math.round(v * 100)}%`} />
-          : <p className="note">With the mic off, the burst goes by the tempo: tap along with the drummer. A drum trigger or backing track can also send Drum hit by MIDI (Cues › MIDI).</p>}
+          : <p className="note">With the mic off, the burst goes by the tempo: tap along with the drummer. A drum trigger or backing track can also send Drum hit by MIDI (Output › MIDI).</p>}
       </Group>
 
       <Group title="Dancefloor" tip="The camera turns whoever is dancing into light on the backdrop. The more they move, the brighter they glow.">

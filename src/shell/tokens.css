@@ -648,3 +648,15 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .sensory-remote { position: fixed; inset: 0; overflow-y: auto; background: #0c0f13; display: flex; flex-direction: column; gap: 14px; padding: calc(14px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom)); } .sensory-remote > * { flex-shrink: 0; }
 .sensory-remote .room-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); padding: 0; } .sensory-remote .room { min-height: 104px; font-size: 15px; } .sensory-remote .room i { font-size: 34px; }
 .sensory-remote .leave { margin-top: auto; min-height: 44px; color: var(--muted); font-size: 13px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+
+/* pages get the whole panel, Perform is always top right, and the laptop's bottom row waits for a show */
+.sheet.bare .sheet-body { margin-bottom: max(6px, var(--safe-b)); }
+.topbar { justify-content: flex-end; } .topbar > .mode-btn:first-child { margin-right: auto; } .topbar > .cue-quick, .topbar > .mode-btn.to-right { margin-left: 0; }
+.mode-btn.go-perform svg { width: 18px; height: 18px; } .mode-btn.main { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.cue-quick .add-cue { background: var(--panel); color: var(--accent); border-color: var(--accent); }
+.mode-btn.dark-on { border-color: var(--danger); color: var(--danger); } @media (max-width: 620px) { .mode-btn.dark-on { order: 8; margin-left: auto; } }
+.chip-grid.start { grid-template-columns: repeat(4, 1fr); } .chip-grid.start .chip { min-height: 72px; padding: 6px 2px; }
+.desk.slim { --desk-b: 60px; } .desk.slim .desk-bottom { grid-template-columns: 1fr; }
+.desk-slim { display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: 14px; } .desk-slim span { flex: 1; min-width: 0; color: var(--muted); }
+.sheet-head .adv-btn:not([role="switch"]) { color: var(--text); }
+.desk-left .sheet-head { min-height: 50px; } .desk-deck > .upd { margin-left: 10px; }

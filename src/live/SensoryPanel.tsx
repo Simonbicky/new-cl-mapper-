@@ -21,7 +21,7 @@ export function SensoryPanel({ session, update, live, toast, dock }: { session: 
       </Group>
       {!dock && <Group title="Comfort"><Comfort s={s} onChange={live.setSensory} onQuiet={live.quiet} /></Group>}
       <Group title="Let them control it" tip="A phone or tablet becomes a simple controller: pictures with words, a touch pad, three sliders and All quiet. Hold the small button at the bottom to get back to the full remote.">
-        {live.remote.on ? <><p className="ok-line">✓ Remote is on. On the other device, open the remote with code <b>{live.remote.code}</b>.</p><p className="note">The link to send is in {dock ? "Output" : "Cues"} › Phone remote.</p></>
+        {live.remote.on ? <><p className="ok-line">✓ Remote is on. On the other device, open the remote with code <b>{live.remote.code}</b>.</p><p className="note">The link to send is in Output › Phone remote.</p></>
           : <div className="btns"><Btn kind="primary" onClick={() => { live.remote.setOn(true); toast("Remote is on"); }}>Turn on the controller</Btn></div>}
         <div className="grid-label">Choices it offers</div>
         <div className="chip-grid tiny">{ROOMS.map((r) => { const on = show.includes(r.id); return <button key={r.id} className={`chip ${on ? "on" : ""}`} aria-pressed={on} onClick={() => { const next = on ? show.filter((x) => x !== r.id) : [...show, r.id]; if (!next.length) return toast("Leave at least one choice"); set({ choices: next.filter(isRoom) }); }}>{r.label}</button>; })}</div>

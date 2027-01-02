@@ -22,14 +22,14 @@ export function ShapeIcon({ id, size = 24 }: { id: string; size?: number }) {
 }
 
 /** Shapes in their groups. `only` limits it to some groups. */
-export function ShapeGrid({ value, onPick, only }: { value?: string; onPick: (id: ShapeId) => void; only?: string[] }) {
+export function ShapeGrid({ value, onPick, only, skip }: { value?: string; onPick: (id: ShapeId) => void; only?: string[]; skip?: string[] }) {
   return (
     <>
       {SHAPE_GROUPS.filter((g) => !only || only.includes(g)).map((g) => (
         <div key={g}>
           <div className="grid-label">{g}</div>
           <div className="chip-grid small">
-            {SHAPES.filter((s) => s.group === g).map((s) => (
+            {SHAPES.filter((s) => s.group === g && !skip?.includes(s.id)).map((s) => (
               <button key={s.id} className={`chip ${value === s.id ? "on" : ""}`} onClick={() => onPick(s.id)}><ShapeIcon id={s.id} />{s.label}</button>
             ))}
           </div>
@@ -74,7 +74,7 @@ export function Swatches({ value, onPick, allowNone }: { value?: string; onPick:
   );
 }
 
-function ColourEditor({ c, onChange, advanced }: { c: ColourFill; onChange: (c: ColourFill) => void; advanced: boolean }) {
+function ColourEditor({ c, onChange }: { c: ColourFill; onChange: (c: ColourFill) => void }) {
   const set = (p: Partial<ColourFill>) => onChange({ ...c, ...p });
   return (
     <>
@@ -90,7 +90,7 @@ function ColourEditor({ c, onChange, advanced }: { c: ColourFill; onChange: (c: 
         <div className="btns"><Btn onClick={() => set({ a: c.b, b: c.a })}>⇄ Swap colours</Btn></div>
       </>}
       {c.style === "linear" && <Slider label="Direction" tip="Which way the fade runs across the shape." value={c.angle} min={0} max={360} step={15} unit="°" onChange={(v) => set({ angle: v })} />}
-      {advanced && <p className="note">Tip: Brightness (in Advanced below) dims or boosts the colour without changing it.</p>}
+      <p className="note">To dim it without changing the colour, go to Look, turn on Advanced and use Brightness.</p>
     </>
   );
 }
@@ -149,7 +149,7 @@ export function ContentEditor({ content, onChange, advanced, props }: { content:
         </Row>
         {content.mediaId && <ClipEditor id={content.mediaId} clip={content.clip} onChange={(clip) => set({ clip })} />}
       </>}
-      {content.kind === "colour" && <ColourEditor c={content.colour ?? defaultColour()} onChange={(colour) => set({ colour })} advanced={advanced} />}
+      {content.kind === "colour" && <ColourEditor c={content.colour ?? defaultColour()} onChange={(colour) => set({ colour })} />}
       {content.kind === "effects" && <EffectsEditor effects={content.effects ?? []} onChange={(effects) => set({ effects })} advanced={advanced} props={props} />}
       {content.kind === "none" && <p className="note">Shows nothing (black), so this part stays dark.</p>}
     </>

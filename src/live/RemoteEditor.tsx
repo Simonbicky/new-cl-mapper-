@@ -8,7 +8,7 @@ import { ErrorBoundary } from "../shell/ErrorBoundary";
 import { FxStepper } from "../shell/FxStepper";
 import { Sheet, useViewportH } from "../shell/Sheet";
 import { sheetTop, type Snap } from "../shell/snap";
-import { barFor, LABEL, toolStillFits, type BarItem, type ToolId } from "../shell/tools";
+import { hasAdvanced, barFor, LABEL, toolStillFits, type BarItem, type ToolId } from "../shell/tools";
 import { Toolbar } from "../shell/Toolbar";
 import { setAway, type AwayItem } from "../store/db";
 import { newSession, uid, type Session } from "../store/session";
@@ -70,7 +70,8 @@ export function RemoteEditor({ send, subscribe, ok, performing, onBack }: { send
   useEffect(() => { if (tool && snap !== "hidden" && !toolStillFits(tool, bar)) close(); }, [tool, bar, snap]);
 
   const top = <div className="topbar"><button className="mode-btn" onClick={onBack}>‹ Control</button>
-    {session?.mode === "frames" && <button className={`mode-btn to-right ${outputOf(session).guides ? "live-on" : ""}`} aria-pressed={!!outputOf(session).guides} aria-label="Outlines on the wall" onClick={() => edit({ output: { ...outputOf(session), guides: !outputOf(session).guides } })}>Outlines</button>}</div>;
+    {session?.mode === "frames" && <button className={`mode-btn to-right ${outputOf(session).guides ? "live-on" : ""}`} aria-pressed={!!outputOf(session).guides} aria-label="Outlines on the wall" onClick={() => edit({ output: { ...outputOf(session), guides: !outputOf(session).guides } })}>Outlines</button>}
+    <button className={`mode-btn go-perform ${performing ? "live-on" : ""}`} aria-pressed={performing} disabled={!ok} onClick={() => send({ cmd: "perform", on: !performing })}>{performing ? "Performing" : "Perform"}</button></div>;
   if (!session || !ok) return <div className="remote-edit">{top}<div className="empty-hint">{ok ? "Getting the shapes…" : "Not connected"}<small>{ok ? "If this stays, refresh the app on the show device" : "Go back to Control to reconnect"}</small></div></div>;
   if (session.mode !== "frames") return <div className="remote-edit">{top}<div className="empty-hint">The show is on another part of the app<small>Shapes can be edited in Map</small><button className="btn primary" style={{ pointerEvents: "auto", marginTop: 10 }} onClick={() => edit({ mode: "frames" })}>Switch the show to Map</button></div></div>;
 
@@ -108,7 +109,7 @@ export function RemoteEditor({ send, subscribe, ok, performing, onBack }: { send
         <Sheet snap={snap} onSnap={setSnap} label={tool ? LABEL[tool] : "Controls"} header={
           <div className="sheet-head">
             <h2>{tool ? LABEL[tool] : ""}</h2>
-            <button className={`adv-btn ${advanced ? "on" : ""}`} role="switch" aria-checked={advanced} onPointerDown={(e) => e.stopPropagation()} onClick={() => setAdvanced(!advanced)}>{advanced ? "Advanced ✓" : "Advanced"}</button>
+            {hasAdvanced(tool, "frames", view) && <button className={`adv-btn ${advanced ? "on" : ""}`} role="switch" aria-checked={advanced} onPointerDown={(e) => e.stopPropagation()} onClick={() => setAdvanced(!advanced)}>{advanced ? "Advanced ✓" : "Advanced"}</button>}
             <button className="icon-btn" aria-label="Close" onPointerDown={(e) => e.stopPropagation()} onClick={close}>✕</button>
           </div>}>
           <FramesPanel {...props} />
