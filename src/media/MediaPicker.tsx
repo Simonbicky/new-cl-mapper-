@@ -109,16 +109,6 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", ghostsO
   );
   return (
     <div className="media">
-      {tests.length > 0 && !ghostsOnly && <><div className="grid-label">Test clips</div><div className="media-grid">{tests.map(tile)}</div></>}
-      {accept.includes("video") && <>
-        <div className="grid-label">Ghosts</div>
-        <div className="media-grid">
-          {ghosts.map(tile)}
-          <button className="thumb add" onClick={() => ghostIn.current?.click()} disabled={busy}><span>＋ Add<br />ghosts</span></button>
-        </div>
-        {!ghosts.length && <p className="note">Your ready-to-use ghosts live here. Add your clips once (pick several together) and they're in every show on this device.</p>}
-      </>}
-      {backs.length > 0 && <><div className="grid-label">Backgrounds for ghosts</div><div className="media-grid">{backs.map(tile)}</div></>}
       {(accept.includes("video") || backs.length > 0) && <div className="grid-label">Your media</div>}
       {loaded && !isAway() && value && value !== LIVE_ID && !selected && <p className="warn">This show uses media that isn't on this device. Photos and videos stay on the device you added them to. Upload it again here, or use Shows › Export on the other device and Import on this one.</p>}
       <div className="media-grid">
@@ -138,6 +128,16 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", ghostsO
         {value && <button className="thumb none" onClick={() => onPick(undefined)}><span>None</span></button>}
         {own.map(tile)}
       </div>
+      {tests.length > 0 && !ghostsOnly && <><div className="grid-label">Test clips</div><div className="media-grid">{tests.map(tile)}</div></>}
+      {accept.includes("video") && <>
+        <div className="grid-label">Ghosts</div>
+        <div className="media-grid">
+          {ghosts.map(tile)}
+          <button className="thumb add" onClick={() => ghostIn.current?.click()} disabled={busy}><span>＋ Add<br />ghosts</span></button>
+        </div>
+        {!ghosts.length && <p className="note">Your ready-to-use ghosts live here. Add your clips once (pick several together) and they're in every show on this device.</p>}
+      </>}
+      {backs.length > 0 && <><div className="grid-label">Backgrounds for ghosts</div><div className="media-grid">{backs.map(tile)}</div></>}
       {value === LIVE_ID && !isAway() && <LiveSettingsPanel />}
       {selected?.kind === "video" && <LoopToggle id={selected.id} />}
       {selected && !isAway() && !isBuiltIn(selected.id) && accept.includes("video") && <Toggle label="Keep in Ghosts" tip="Puts this clip on the Ghosts shelf, ready in every show on this device." value={!!selected.ghost} onChange={async (v) => { await setGhost(selected.id, v); refresh(); }} />}

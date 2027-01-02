@@ -9,12 +9,12 @@ import { breakLeft, C1, C2, clock, fillWords } from "./band";
 import { BandMedia } from "./BandMedia";
 import { HitPads } from "./HitPads";
 import { CardPic, LookGrid, useSecond } from "./LookGrid";
-import { cardsOf, editCard, isBandShape, newCard, setBackdrops, upNow } from "./night";
+import { cardsOf, editCard, isBandShape, newCard, pickedShape, setBackdrops, upNow } from "./night";
 import type { Live } from "./useLive";
 
 export function BandPanel({ session, update, live, toast, pads = true }: { /** Off where the pads are already on screen. */ pads?: boolean; session: Session; update: (p: Partial<Session>) => void; live: Live; toast: (m: string) => void }) {
   const mine = session.frames.surfaces.filter(isBandShape).length, [tab, setTab] = useState<"play" | "text" | "set">("play"), [open, setOpen] = useState("names");
-  const b: Band = session.band ?? {}, set = (p: Partial<Band>) => update({ band: { ...b, ...p } }), up = upNow(session), left = breakLeft(b), c1 = b.c1 ?? C1, c2 = b.c2 ?? C2;
+  const b: Band = session.band ?? {}, set = (p: Partial<Band>) => update({ band: { ...b, ...p } }), up = upNow(session), one = pickedShape(session), left = breakLeft(b), c1 = b.c1 ?? C1, c2 = b.c2 ?? C2;
   const mic = useSyncExternalStore(onMic, micOn), cards = cardsOf(b), card = cards.find((c) => c.id === open) ?? cards[0]; useSecond(!!b.breakEnd);
   const edit = (p: Partial<Card>) => update(editCard(session, { ...card, ...p })), shown = up.card?.id === card?.id;
   return (
@@ -25,7 +25,7 @@ export function BandPanel({ session, update, live, toast, pads = true }: { /** O
         {pads && <HitPads hit={live.pad} />}
         <div className="band-row"><TapButton session={session} update={update} advanced={false} perform={false} toast={toast} setFocusRight={() => {}} openSheet={() => {}} /><MicButton toast={toast} /><small>{mic ? "Moving with your kick drum" : "Tap along, or turn on the mic"}</small></div>
         <div className="band-row">{left !== null ? <><Btn kind="primary" onClick={() => live.rest(null)}>End the break</Btn><small>{left ? `Back in ${clock(left)}` : "Time's up"}</small></> : <><b>Break</b>{[15, 20, 30].map((m) => <Btn key={m} onClick={() => live.rest(m)}>{m} min</Btn>)}</>}</div>
-        <BandMedia up={left === null ? up.clip : undefined} backdrops={mine} onPick={live.clip} toast={toast} />
+        <BandMedia one={one?.name} up={one ? (one.content?.kind === "media" && one.content.mediaId ? { id: one.content.mediaId, whole: one.content.fit === "fit" } : undefined) : left === null ? up.clip : undefined} backdrops={mine} onAll={() => update({ frames: { ...session.frames, sel: undefined, selCorner: undefined, selCell: undefined, selMask: undefined } })} onPick={live.clip} toast={toast} />
       </>}
       {tab === "text" && <>
         <div className="cards">{cards.map((c) => <button key={c.id} className={`card ${c.id === card.id ? "open" : ""} ${up.card?.id === c.id ? "on" : ""}`} aria-pressed={c.id === card.id} onClick={() => setOpen(c.id)}><CardPic card={c} c1={c1} c2={c2} /><span>{up.card?.id === c.id ? "● On the wall" : fillWords(c.words).split("\n")[0].slice(0, 22) || "Empty"}</span></button>)}

@@ -29,9 +29,11 @@ export type Clip = { id: string; each?: boolean; whole?: boolean };
 const lookFx = (look: LookId | Clip): Effect => makeEffect("band", "#f5b04c", { blend: "normal", ...(typeof look === "string" ? { look } : { mediaId: look.id, each: look.each || undefined, whole: look.whole || undefined }) }), wordsFx = (c: Card): Effect => makeEffect("words", "#ffffff", { card: c, blend: "normal" });
 const fxOf = (s: Surface) => { const c = surfaceContent(s); return c.kind === "effects" ? c.effects ?? [] : []; };
 export const isBandShape = (s: Surface) => !s.cells && fxOf(s).some((e) => e.id === "band" || e.id === "words");
-/** The shapes the band plays on: its own backdrops, or every plain shape there is, or a new backdrop when there's nothing yet. */
+/** A shape that has been added but shows nothing yet. */
+const isEmpty = (s: Surface) => { const c = surfaceContent(s); return !s.cells && (c.kind === "media" ? !c.mediaId : c.kind === "effects" && !c.effects?.length); };
+/** The shapes the band plays on: its own backdrops and any shape still empty, or every plain shape there is, or a new backdrop when there's nothing yet. */
 export function stageFor(s: Session): { surfaces: Surface[]; on: Set<string>; made: boolean } {
-  const all = s.frames.surfaces, mine = all.filter(isBandShape); if (mine.length) return { surfaces: all, on: new Set(mine.map((x) => x.id)), made: false };
+  const all = s.frames.surfaces, mine = all.filter(isBandShape); if (mine.length) return { surfaces: all, on: new Set([...mine, ...all.filter(isEmpty)].map((x) => x.id)), made: false };
   const plain = all.filter((x) => !x.cells && !x.box); if (plain.length) return { surfaces: all, on: new Set(plain.map((x) => x.id)), made: false };
   const made = backdrops(1); return { surfaces: [...all, ...made], on: new Set(made.map((x) => x.id)), made: true };
 }
@@ -46,6 +48,13 @@ export function showLook(s: Session, look: LookId | Clip, words?: Card | null): 
   const c = words !== undefined ? words : look === "names" ? cardsOf(s.band).find((x) => x.id === "names") ?? null : null;
   return put(s, () => [lookFx(look), ...(c ? [wordsFx(c)] : [])]);
 }
+/** The picked shape, when it's one of someone's own and not a backdrop: their video goes on that alone. */
+export const pickedShape = (s: Session): Surface | undefined => { const x = s.mode === "frames" ? s.frames.surfaces.find((q) => q.id === s.frames.sel) : undefined; return x && !isBandShape(x) ? x : undefined; };
+export function clipOnShape(s: Session, x: Surface, c: Clip): Partial<Session> {
+  const content = { kind: "media" as const, mediaId: c.id, fit: c.whole ? "fit" as const : "fill" as const }, cell = x.cells?.some((k) => k.id === s.frames.selCell) ? s.frames.selCell : undefined;
+  const next = x.cells ? { ...x, cells: x.cells.map((k) => (!cell || k.id === cell ? { ...k, content: { ...content } } : k)) } : { ...x, mediaId: c.id, fit: content.fit, content };
+  return { frames: { ...s.frames, blackout: false, surfaces: s.frames.surfaces.map((q) => (q.id === x.id ? next : q)) } };
+}
 /** Words over whatever look is up, or null to take them down. */
 export const showCard = (s: Session, c: Card | null): Partial<Session> => put(s, (fx) => { const rest = fx.filter((e) => e.id !== "words"); return [...(rest.length ? rest : [lookFx("fairy")]), ...(c ? [wordsFx(c)] : [])]; });
 /** Change a card, and the wall with it if that card is up. */
@@ -53,9 +62,9 @@ export function editCard(s: Session, c: Card): Partial<Session> {
   const list = cardsOf(s.band), cards = list.some((x) => x.id === c.id) ? list.map((x) => (x.id === c.id ? c : x)) : [...list, c];
   return { band: { ...s.band, cards }, ...(upNow(s).card?.id === c.id ? { frames: showCard(s, c).frames } : {}) };
 }
-/** Replace the band's backdrops with this many, keeping what they show. */
+/** Replace the band's backdrops with this many, keeping what they show. Shapes someone added themselves are never removed. */
 export function setBackdrops(s: Session, n: number): Partial<Session> {
-  const up = upNow(s), others = s.frames.surfaces.filter((x) => !isBandShape(x)), next = { ...s, frames: { ...s.frames, surfaces: [...others, ...backdrops(n)] } };
+  const up = upNow(s), others = s.frames.surfaces.filter((x) => !(isBandShape(x) && /^Backdrop( \d)?$/.test(x.name))), next = { ...s, frames: { ...s.frames, surfaces: [...others, ...backdrops(n)] } };
   const now = up.clip ?? up.look, r = showLook(next, now ?? "names", now ? up.card ?? null : undefined);
   return { ...r, frames: { ...r.frames!, sel: undefined, selCorner: undefined, selCell: undefined, selMask: undefined } };
 }

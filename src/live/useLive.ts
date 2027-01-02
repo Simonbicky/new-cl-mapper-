@@ -20,7 +20,7 @@ import { blocks } from "./song";
 import { useSong } from "./useSong";
 import type { Card, LookId } from "../store/session";
 import { fillWords } from "./band";
-import { cardsOf, endBreak, isBandShape, isLook, newCard, showCard, showLook, startBreak, upNow, type Clip } from "./night";
+import { cardsOf, endBreak, isBandShape, isLook, newCard, showCard, showLook, startBreak, upNow, clipOnShape, pickedShape, type Clip } from "./night";
 import { noteLetGo, playNote } from "./notes";
 import { comfort } from "./sensory";
 
@@ -105,7 +105,7 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   const change = useCallback((f: (s: Session) => Partial<Session>) => { const s = cur.current; if (!s) return; clearTimers(); songRef.current.end(); const p = f(s); cur.current = { ...s, ...p }; (s.frames.surfaces.some(isBandShape) ? play : update)(p); }, [play, update]);
   const look = useCallback((id: LookId | Clip) => change((s) => { const p = showLook(s, id); return { ...p, band: { ...s.band, breakEnd: undefined, before: undefined } }; }), [change]);
   /** Changing how a clip already up is shown keeps the words over it; a new one takes them down. */
-  const clip = useCallback((c: Clip) => { const s = cur.current, up = s && upNow(s); if (up?.clip?.id === c.id) change((x) => showLook(x, c, up.card ?? null)); else look(c); }, [change, look]);
+  const clip = useCallback((c: Clip) => { const s = cur.current, up = s && upNow(s), one = s && pickedShape(s); if (s && one) { const p = clipOnShape(s, one, c); cur.current = { ...s, ...p }; return update(p); } if (up?.clip?.id === c.id) change((x) => showLook(x, c, up.card ?? null)); else look(c); }, [change, look, update]);
   const card = useCallback((c: Card | null) => change((s) => showCard(s, c)), [change]);
   const pad = useCallback((id: PadId, on: boolean) => { if (on && !cur.current?.frames.surfaces.length) look("party"); send({ type: "pad", id, on }); }, [look]);
   const rest = useCallback((mins: number | null) => change((s) => (mins ? startBreak(s, mins) : endBreak(s))), [change]);
