@@ -4,6 +4,7 @@ import type { Content, ShapeId, Surface } from "../../store/session";
 import { clipEl, paint } from "../fx/paint";
 import { bloom } from "../fx/shaderFx";
 import { setFace } from "../fx/boxFx";
+import { paintGoogly } from "../fx/googly";
 import { cardDown, paintCard, paintLook } from "../fx/bandLooks";
 import { CARDS } from "../../live/night";
 import { dress, groupPlace, orderOf } from "../../live/band";
@@ -115,6 +116,7 @@ export function paintSurface(ctx: Ctx, s: Surface, w: number, h: number, beat: n
     // solid black behind the content, inside the shape only
     ctx.save(); shapePath(ctx, s.kind, w, h, s.outline); ctx.globalCompositeOperation = "destination-over"; ctx.fillStyle = "#000"; ctx.fill("evenodd"); ctx.restore();
   }
+  if (s.googly && !test && !sensoryOn()) paintGoogly(ctx, w, h, s.id, s.outline ? "rect" : s.kind, beat, level);
   if (!test) {
     const g = groupPlace(s.id, { x: 0, y: 0, w, h }); ctx.save(); ctx.translate(g.x, g.y); paintPads(ctx, g.w, g.h); ctx.restore(); // over all the backdrops as one
     if (isQuiet()) paintQuiet(ctx, w, h);

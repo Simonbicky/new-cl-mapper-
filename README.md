@@ -48,6 +48,11 @@ Phone-first projection mapping app for Simon Byrne's Minor Project (DkIT, MA Cre
 - **Edit from the phone remote** (Edit the projection): the same shapes, tools and effects, changing the wall as you go. Photos and videos added on the remote are sent to the show device. Camera Snap there measures from the projector's lit picture.
 - **Loop**: per video, plus **Loop all videos** (Map → More). With loop off a video holds its last frame.
 
+## 3D shapes and googly eyes (Map)
+
+- **Add › 3D shapes**: box, drum or tin, ball, wedding cake, pyramid, gem, house, steps, two walls and a room corner. Drag each dot onto the same corner of the real thing. Sides that meet stay joined, and dragging a side moves the whole shape. Pictures wrap round drums and balls. On a drum or cake tier, a dot on the top oval sets how far down you're looking.
+- **👀** above any picked shape gives it googly eyes, on top of whatever it shows. The pupils rattle on the beat. With the mic on, the mouth sings along, and it falls asleep when the music stops. Off in a sensory space.
+
 ## Band (top-left menu, or the Band tab on a laptop)
 
 For a wedding band in front of one, two or three white backdrops. It works from an empty show: the first tap makes a backdrop.

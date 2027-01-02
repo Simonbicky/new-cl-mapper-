@@ -4,7 +4,7 @@ import type { Effect, Pt, Surface } from "../../store/session";
 import { rgbOf } from "./shaderFx";
 
 export type Face = NonNullable<Surface["face"]>;
-const N: Record<Face, [number, number, number]> = { front: [0, 0, 1], top: [0, 0.94, 0.34], left: [-0.77, 0.1, 0.63], right: [0.77, 0.1, 0.63] };
+const N: Record<Face, [number, number, number]> = { front: [0, 0, 1], top: [0, 0.94, 0.34], left: [-0.77, 0.1, 0.63], right: [0.77, 0.1, 0.63], round: [0, 0.1, 1], ball: [0, 0.1, 1] };
 let face: Face = "front";
 export const setFace = (f: Face | undefined) => { face = f ?? "front"; };
 
@@ -18,8 +18,18 @@ export const lightOn = (f: Face, t: number) => { const n = N[f], l = lightAt(t),
 /** The outline over 8 beats: draws on, holds, then runs off. Start and end as shares of the way round. */
 export function tracePart(t: number): [number, number] { const u = fr(t / 8) * 8, ease = (v: number) => { const c = clamp(v); return c * c * (3 - 2 * c); }; return [ease((u - 6) / 2), ease(u / 2.5)]; }
 
+/** Something round has no one way it faces, so the light is worked out along it. */
+function curved(ctx: CanvasRenderingContext2D, b: BoxDraw["b"], c: [number, number, number], t: number, ball: boolean) {
+  const l = lightAt(t), at = (x: number, y = 0) => { const z = Math.sqrt(Math.max(0, 1 - x * x - y * y)); return 0.14 + 1.08 * Math.max(0, x * l[0] + y * l[1] + z * l[2]) ** 1.3; };
+  if (!ball) { const g = ctx.createLinearGradient(b.x, 0, b.x + b.w, 0); for (let i = 0; i <= 12; i++) g.addColorStop(i / 12, lit(c, at(Math.sin((i / 12 - 0.5) * Math.PI)))); ctx.fillStyle = g; ctx.fillRect(b.x, b.y, b.w, b.h); return; }
+  const r = Math.min(b.w, b.h) / 2, m = Math.hypot(l[0], l[1]) || 1, tip = Math.atan2(m, l[2]) / (Math.PI / 2), cx = b.x + b.w / 2 + (l[0] / m) * tip * (b.w / 2) * 0.9, cy = b.y + b.h / 2 - (l[1] / m) * tip * (b.h / 2) * 0.9, g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 2);
+  for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, lit(c, 0.14 + 1.08 * Math.max(0, Math.cos((i / 8) * Math.PI)) ** 1.3)); ctx.fillStyle = g; ctx.fillRect(b.x, b.y, b.w, b.h);
+  const s = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 0.42); s.addColorStop(0, "rgba(255,255,255,.8)"); s.addColorStop(0.35, "rgba(255,255,255,.25)"); s.addColorStop(1, "rgba(255,255,255,0)"); ctx.fillStyle = s; ctx.fillRect(b.x, b.y, b.w, b.h);
+}
+
 export const BOX_FX = {
   facet: ({ ctx, b, e, t }: BoxDraw) => {
+    if (face === "round" || face === "ball") return curved(ctx, b, rgbOf(e.color), t, face === "ball");
     const c = rgbOf(e.color), k = 0.16 + 1.0 * lightOn(face, t) ** 1.3, l = lightAt(t), n = N[face];
     // the light's way across this side, so each side is brighter at the end nearer to it
     const dx = face === "left" || face === "right" ? l[2] * -n[0] : l[0], dy = face === "top" ? 0.5 : -l[1], m = Math.hypot(dx, dy) || 1, R = Math.hypot(b.w, b.h) / 2, cx = b.x + b.w / 2, cy = b.y + b.h / 2;

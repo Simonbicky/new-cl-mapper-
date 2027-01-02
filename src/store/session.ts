@@ -41,7 +41,9 @@ export type Surface = {
   /** The real frame's size in cm, when the shape was made from one. */
   real?: { w: number; h: number };
   /** One side of a 3D box: which box, and which way it faces. Sides of a box move together. */
-  box?: string; face?: "front" | "top" | "left" | "right";
+  box?: string; face?: "front" | "top" | "left" | "right" | "round" | "ball";
+  /** Part of something round, and how deep its curve is as a share of its height. */ round?: "side" | "lid" | "ball"; deep?: number;
+  /** Eyes. On anything. */ googly?: boolean;
 };
 export type FramesState = {
   surfaces: Surface[]; test: boolean; blackout: boolean; sel?: string; selCorner?: number;
@@ -110,7 +112,7 @@ export type Passenger = { id: string; mediaId: string; spot: Spot; x: number; fe
 export type RailwayState = { backdropId?: string; showBackdrop: boolean; passengers: Passenger[]; sel?: string; action: "walk" | "wave" | "bench" | "tip" };
 
 /** What one shape shows in a cue (its position is left alone). */
-export type SurfaceLook = Pick<Surface, "id" | "content" | "mediaId" | "fit" | "opacity" | "brightness" | "mat" | "masks" | "soft"> & { cells?: { id: string; content: Content; shape: ShapeId }[] };
+export type SurfaceLook = Pick<Surface, "id" | "content" | "mediaId" | "fit" | "opacity" | "brightness" | "mat" | "masks" | "soft" | "googly"> & { cells?: { id: string; content: Content; shape: ShapeId }[] };
 export type Cue = {
   id: string; name: string; fade: number; mode: ModeId;
   /** A small picture for its button, and the button's colour. */ thumb?: string; colour?: string;

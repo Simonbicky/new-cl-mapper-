@@ -36,7 +36,7 @@ export function intoShape(s: Surface) {
 
 /** Is anything in this shape still moving or loading? Still pictures and colours aren't redrawn every frame. */
 function moving(s: Surface): boolean {
-  return contentsOf(s).some((c, i) => {
+  return !!s.googly || contentsOf(s).some((c, i) => {
     if (c.kind === "effects") return !!c.effects?.length;
     if (c.kind !== "media" || !c.mediaId) return false;
     const el = clipEl(s.cells ? s.cells[i].id : s.id, c.mediaId, c.clip);

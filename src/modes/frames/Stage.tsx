@@ -18,7 +18,8 @@ import { isAway } from "../../store/db";
 import { mediaTrouble, onTrouble } from "../fx/paint";
 import { meshCorners } from "./mesh";
 import { mapSurface, surfaceMap, surfaceOutline } from "./warp";
-import { drawnSurface, duplicate, keepBox } from "./model";
+import { copyOf, drawnSurface, keepBox } from "./model";
+import { isTri, seenEdge } from "./solids";
 import { liftFor } from "../../shell/snap";
 import { Loupe } from "./Loupe";
 import { setBand } from "../../live/band";
@@ -287,8 +288,8 @@ export function FramesStage(props: ModeProps) {
     if (f.sel) set({ sel: undefined, selCorner: undefined, selCell: undefined });
   };
 
-  const showCorners = sel && !f.picking && !sel.mesh && !f.blackout && !selMask && !drafting;
-  const showMesh = sel?.mesh && !f.picking && !f.blackout && !selMask && !drafting ? sel : null;
+  const showCorners = sel && !f.picking && (!sel.mesh || sel.round) && !f.blackout && !selMask && !drafting;
+  const showMesh = sel?.mesh && !sel.round && !f.picking && !f.blackout && !selMask && !drafting ? sel : null;
 
   return (
     <div ref={ref} className="stage frames-stage" style={lift ? { transform: `translateY(${-lift}px)`, "--lift": `${lift}px` } as React.CSSProperties : undefined} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onPointerDownCapture={fingerDown} onPointerDown={stageDown}>
@@ -308,8 +309,8 @@ export function FramesStage(props: ModeProps) {
       )}
       {showCorners && (
         <svg className="handles" width={W} height={H}>
-          <polygon points={sel.corners.map((c) => `${c.x * W},${c.y * H}`).join(" ")} />
-          {sel.corners.map((c, i) => (
+          <polygon points={seenEdge(sel, sel.round ? surfaceOutline(sel) : sel.corners).map((c) => `${c.x * W},${c.y * H}`).join(" ")} />
+          {sel.corners.map((c, i) => !(isTri(sel) && i === 1) && (
             <g key={i} onPointerDown={(e) => begin(e, sel, i)} className={i === f.selCorner ? "on" : ""}>
               <circle cx={c.x * W} cy={c.y * H} r={22} className="hit" />
               <circle cx={c.x * W} cy={c.y * H} r={9} className="dot" />
@@ -373,15 +374,16 @@ export function FramesStage(props: ModeProps) {
         </svg>
       )}
       {sel && !f.picking && !f.blackout && !drafting && !f.shapeDraft && f.selCorner === undefined && (() => {
-        const p = selToolsPos(surfaceOutline(sel), W, H);
+        const p = selToolsPos(seenEdge(sel, surfaceOutline(sel)), W, H);
         return (
           <div className="sel-tools" style={{ left: p.x, top: p.y }} onPointerDown={(e) => e.stopPropagation()}>
             {!sel.locked && <button aria-label="Resize the whole shape: drag up for bigger, down for smaller" onPointerDown={(e) => {
               e.stopPropagation(); ref.current!.setPointerCapture(e.pointerId);
               drag.current = { kind: "scale", start: toPx(e), orig: sel }; setPct(1); props.setBusy?.(true);
             }} onKeyDown={(e) => { const k = e.key === "ArrowUp" ? 1.05 : e.key === "ArrowDown" ? 1 / 1.05 : 0; if (k) { e.preventDefault(); set({ surfaces: f.surfaces.map((x) => (x.id === sel.id ? scaleSurface(x, k) : x)) }); } }}>⤢</button>}
-            <button aria-label="Duplicate shape" onClick={() => { const d = duplicate(sel); set({ surfaces: [...f.surfaces, d], sel: d.id, selCorner: undefined, selCell: d.cells?.[0]?.id, selMask: undefined }); }}>⧉</button>
-            <button aria-label="Delete shape" className="danger" onClick={() => set({ surfaces: f.surfaces.filter((s) => s.id !== sel.id), sel: undefined, selCorner: undefined, selCell: undefined, selMask: undefined })}>🗑</button>
+            <button aria-label="Duplicate shape" onClick={() => { const { made, sel: d } = copyOf(f.surfaces, sel); set({ surfaces: [...f.surfaces, ...made], sel: d.id, selCorner: undefined, selCell: d.cells?.[0]?.id, selMask: undefined }); }}>⧉</button>
+            <button aria-label={sel.googly ? "Take the googly eyes off" : "Add googly eyes"} title="Googly eyes" aria-pressed={!!sel.googly} className={sel.googly ? "on" : ""} onClick={() => set({ surfaces: f.surfaces.map((s) => (s.id === sel.id ? { ...s, googly: !s.googly || undefined } : s)) })}>👀</button>
+            <button aria-label="Delete shape" className="danger" onClick={() => set({ surfaces: f.surfaces.filter((s) => s.id !== sel.id && !(sel.box && s.box === sel.box)), sel: undefined, selCorner: undefined, selCell: undefined, selMask: undefined })}>🗑</button>
           </div>
         );
       })()}
