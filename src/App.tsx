@@ -13,6 +13,7 @@ import { MODES } from "./modes";
 import { ShowPanel } from "./shell/ShowPanel";
 import { ErrorBoundary } from "./shell/ErrorBoundary";
 import { playEverything } from "./media/play";
+import { useDrop } from "./shell/useDrop";
 import { useLive, outputOf } from "./live/useLive";
 import { Guides } from "./live/Guides";
 import { OutputWrap } from "./live/OutputWrap";
@@ -54,6 +55,7 @@ export function App() {
   const perform = usePerform();
   const projecting = useProjector(), deskSet = useDesk(), desk = deskSet.on && !perform.on;
   const live = useLive(session, update, perform, { undo, redo, canUndo, canRedo, play });
+  const dropMsg = useDrop(session, live, !perform.on, toast);
   useLoops(session);
   useEffect(() => whenFirstSaved(() => toast("Saved on this device. It now opens with no internet.")), [toast]);
 
@@ -220,6 +222,7 @@ export function App() {
       }>
         {body}
       </Sheet>}
+      {dropMsg && <div className="drop-msg" role="status">{dropMsg}</div>}
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
     </div>
     </LoopContext>

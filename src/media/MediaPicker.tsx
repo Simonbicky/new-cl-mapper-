@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { addMedia, deleteMedia, isAway, listMedia, mediaInfo, mediaUrl, onAway, MediaTooBig, setGhost, type MediaInfo } from "../store/db";
+import { addMedia, deleteMedia, isAway, listMedia, mediaInfo, mediaUrl, onAway, onLibrary, MAX_MEDIA_MB, MediaTooBig, setGhost, type MediaInfo } from "../store/db";
 import { TEST_CLIPS, builtIns, isBackground, isBuiltIn } from "./library";
 import { CantOpen, readable } from "./readable";
 import { trackVideo } from "./loop";
@@ -16,17 +16,17 @@ export function useLibrary() {
   const [items, setItems] = useState<MediaInfo[]>([]);
   const [loaded, setLoaded] = useState(false);
   const refresh = () => Promise.all([builtIns(), listMedia().catch(() => [])]).then(([a, b]) => { setItems([...a, ...b]); setLoaded(true); });
-  useEffect(() => { refresh(); return onAway(refresh); }, []);
+  useEffect(() => { refresh(); const a = onAway(refresh), b = onLibrary(refresh); return () => { a(); b(); }; }, []);
   return { items, loaded, refresh };
 }
 
 /** Put files in the library, saying why if one can't be saved. Gives back the last one. */
-export async function saveFiles(files: FileList, toast: (m: string) => void, ghost = false): Promise<string | undefined> {
+export async function saveFiles(files: ArrayLike<File>, toast: (m: string) => void, ghost = false): Promise<string | undefined> {
   let last: string | undefined;
   for (const f of Array.from(files)) {
     try { last = (await addMedia(await readable(f), ghost)).id; }
     catch (e) {
-      toast(e instanceof MediaTooBig ? `${f.name} is too big (max 100 MB). Try a shorter or lower-quality clip.`
+      toast(e instanceof MediaTooBig ? `${f.name} is too big (max ${MAX_MEDIA_MB} MB). Try a shorter or lower-quality clip.`
         : e instanceof CantOpen ? e.message
         : (e as Error)?.name === "QuotaExceededError" ? `Couldn't save ${f.name}. This device is out of storage.`
         : `Couldn't save ${f.name}. If this is a private window, open the app in a normal one.`);
@@ -46,7 +46,8 @@ export function Thumb({ m }: { m: MediaInfo }) {
     : <img className="thumb-img" src={url} alt="" onError={() => setBad(true)} />;
 }
 
-export function MediaPicker({ value, onPick, accept = "image/*,video/*", ghostsOnly, toast }: {
+export function MediaPicker({ value, onPick, accept = "image/*,video/*", ghostsOnly, toast, hold }: {
+  /** Called when a file starts saving: gives back what to do with it after, so a slow one still goes where it was meant to. */ hold?: () => (id: string) => void;
   /** Leave out the built-in backgrounds. */ ghostsOnly?: boolean;
   value?: string; onPick: (id: string | undefined) => void; accept?: string; toast: (msg: string) => void;
 }) {
@@ -56,14 +57,18 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", ghostsO
   const [busy, setBusy] = useState(false);
   const [making, setMaking] = useState<{ f: number; label: string } | null>(null);
 
+  const latest = useRef(onPick); latest.current = onPick;
+  const begin = () => hold?.() ?? ((id: string) => latest.current(id)); // never the old onPick: it would undo changes made meanwhile
+
   const photoGhost = async (file?: File) => {
     if (!file) return;
+    const put = begin();
     setMaking({ f: 0, label: "Starting…" });
     try {
       const clip = await makePhotoGhost(await readable(file), live.settings.look, (f, label) => setMaking({ f, label }));
       const m = await addMedia(clip, true);
       await refresh();
-      onPick(m.id);
+      put(m.id);
       toast("Saved to your Ghosts");
     } catch (e) {
       toast(e instanceof Error ? e.message : "Couldn't make the ghost — try another photo.");
@@ -73,13 +78,13 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", ghostsO
   const [bg, setBg] = useState<BgOptions | null>(null);
   const cleanBg = async () => {
     if (!value || value === LIVE_ID || !bg) return;
-    const o = bg; setBg(null);
+    const o = bg, put = begin(); setBg(null);
     setMaking({ f: 0, label: o.method === "person" ? "Cutting out the person…" : "Blacking out the background…" });
     try {
       const file = await blackBackground(value, o, (f) => setMaking({ f, label: o.method === "person" ? "Cutting out the person…" : "Blacking out the background…" }));
       const m = await addMedia(file);
       await refresh();
-      onPick(m.id);
+      put(m.id);
       toast("Saved as a new file — the original is kept");
     } catch (e) {
       toast(e instanceof Error ? e.message : "Couldn't do that one — try the other method.");
@@ -89,11 +94,12 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", ghostsO
 
   const upload = async (files: FileList | null, ghost = false) => {
     if (!files?.length) return;
+    const put = begin();
     setBusy(true);
     const last = await saveFiles(files, toast, ghost);
     setBusy(false);
     await refresh();
-    if (last) onPick(last);
+    if (last) put(last);
   };
 
   const shown = items.filter((m) => accept.includes(m.kind) && !(ghostsOnly && isBackground(m.id)));

@@ -55,6 +55,12 @@ export function clipOnShape(s: Session, x: Surface, c: Clip): Partial<Session> {
   const next = x.cells ? { ...x, cells: x.cells.map((k) => (!cell || k.id === cell ? { ...k, content: { ...content } } : k)) } : { ...x, mediaId: c.id, fit: content.fit, content };
   return { frames: { ...s.frames, blackout: false, surfaces: s.frames.surfaces.map((q) => (q.id === x.id ? next : q)) } };
 }
+/** A file that has just been saved, on the shape (or window) it was meant for. One that already had something keeps its Fit or Fill. */
+export function attachTo(s: Session, id: string, shape: string, cell?: string): Partial<Session> | null {
+  const x = s.frames.surfaces.find((q) => q.id === shape); if (!x) return null;
+  const was = x.cells ? x.cells.find((k) => k.id === cell)?.content : surfaceContent(x);
+  return clipOnShape({ ...s, frames: { ...s.frames, selCell: cell } }, x, { id, whole: was?.kind === "media" && !!was.mediaId && was.fit === "fit" });
+}
 /** Words over whatever look is up, or null to take them down. */
 export const showCard = (s: Session, c: Card | null): Partial<Session> => put(s, (fx) => { const rest = fx.filter((e) => e.id !== "words"); return [...(rest.length ? rest : [lookFx("fairy")]), ...(c ? [wordsFx(c)] : [])]; });
 /** Change a card, and the wall with it if that card is up. */

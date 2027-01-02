@@ -7,7 +7,8 @@ import { midiDo, teach } from "../src/live/midi";
 import { glowStep } from "../src/media/dance";
 import { makeEffect } from "../src/modes/fx/effects";
 import { makeSurface, rect } from "../src/modes/frames/model";
-import { backdrops, CARDS, cardsOf, clipOnShape, pickedShape, editCard, endBreak, LOOKS, setBackdrops, showCard, showLook, startBreak, upNow } from "../src/live/night";
+import { dropTarget } from "../src/shell/useDrop";
+import { attachTo, backdrops, CARDS, cardsOf, clipOnShape, pickedShape, editCard, endBreak, LOOKS, setBackdrops, showCard, showLook, startBreak, upNow } from "../src/live/night";
 import { DESIGNS, layout, paintWords } from "../src/modes/fx/wordsFx";
 import { applyCue, captureCue } from "../src/live/cues";
 import { newSession } from "../src/store/session";
@@ -75,6 +76,13 @@ describe("wedding band", () => {
     let s = go(newSession(), showLook(newSession(), "party")); const a = makeSurface("circle", rect(0, 0, 0.2, 0.2), "Circle 2"), lamp = makeSurface("rect", rect(0.5, 0, 0.2, 0.2), "lamp"); lamp.content = { kind: "colour" };
     s = { ...s, frames: { ...s.frames, surfaces: [...s.frames.surfaces, a, lamp] } }; const on = showLook(s, { id: "v" }).frames!.surfaces; expect(on.map((x) => x.content?.effects?.[0].mediaId)).toEqual(["v", "v", undefined]);
     s.frames.sel = s.frames.surfaces[0].id; expect(pickedShape(s)).toBeUndefined(); const more = go(go(s, showLook(s, "disco")), setBackdrops(go(s, showLook(s, "disco")), 3)); expect(more.frames.surfaces.map((x) => x.name).sort()).toEqual(["Backdrop 1", "Backdrop 2", "Backdrop 3", "Circle 2", "lamp"]); s.frames.sel = lamp.id; expect(pickedShape(s)?.name).toBe("lamp"); const one = clipOnShape(s, lamp, { id: "v" }).frames!.surfaces; expect(one[2].content).toMatchObject({ kind: "media", mediaId: "v", fit: "fill" }); expect(one[0]).toBe(s.frames.surfaces[0]);
+  });
+  it("puts a saved or dropped file where it was meant to go", () => {
+    const s = newSession(); expect(dropTarget(s)).toEqual({ name: "a new backdrop" });
+    const a = makeSurface("rect", rect(0, 0, 0.2, 0.2), "A"), b = makeSurface("rect", rect(0.5, 0, 0.2, 0.2), "B"); s.frames.surfaces = [a]; expect(dropTarget(s)?.shape).toBe(a.id);
+    s.frames.surfaces = [a, b]; expect(dropTarget(s)).toBeNull(); expect(dropTarget(s, b.id)?.name).toBe("B"); s.frames.sel = a.id; expect(dropTarget(s)?.name).toBe("A"); expect(dropTarget(s, b.id)?.name).toBe("B");
+    const on = attachTo(s, "v", a.id)!.frames!; expect(on.surfaces[0].content).toMatchObject({ mediaId: "v", fit: "fill" }); expect(on.surfaces[1]).toBe(b); expect(attachTo(s, "v", "gone")).toBeNull();
+    a.content = { kind: "media", mediaId: "old", fit: "fit" }; expect(attachTo(s, "v", a.id)!.frames!.surfaces[0].content).toMatchObject({ mediaId: "v", fit: "fit" });
   });
   it("brings back what was up after a break, and cues remember the look and the words", () => {
     let s = go(newSession(), showLook(newSession(), "rock")); s = go(s, showCard(s, CARDS[4])); const cue = captureCue(s, "Encore");

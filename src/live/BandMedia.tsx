@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { saveFiles, Thumb, useLibrary } from "../media/MediaPicker";
 import { isBuiltIn } from "../media/library";
 import { LoopToggle } from "../media/useLoops";
+import { MAX_MEDIA_MB } from "../store/db";
 import { Row, Seg } from "../shell/ui";
 import type { Clip } from "./night";
 
@@ -20,7 +21,7 @@ export function BandMedia({ up, one, backdrops, onPick, onAll, toast }: { /** Th
       {!one && backdrops > 1 && <Row label="Where"><Seg value={up.each ? "each" : "all"} onChange={(v) => onPick({ ...up, each: v === "each" })} options={[{ id: "all", label: "Across them all" }, { id: "each", label: "On each one" }]} /></Row>}
       {on?.kind === "video" && <LoopToggle id={on.id} />}
     </>}
-    <p className="note">Videos play without sound. Up to 100 MB each, kept on this device.</p>
+    <p className="note">Videos play without sound. Up to {MAX_MEDIA_MB} MB each, kept on this device.</p>
     <input ref={input} type="file" accept="video/*,image/*" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
   </div>;
 }

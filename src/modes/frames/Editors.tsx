@@ -145,7 +145,7 @@ export function ContentEditor({ content, onChange, advanced, props }: { content:
       <Seg value={content.kind} onChange={(kind) => set({ kind, colour: content.colour ?? defaultColour(), effects: content.effects ?? [] })}
         options={[{ id: "media", label: "Media" }, { id: "colour", label: "Colour" }, { id: "effects", label: "Effects" }, { id: "none", label: "Off" }]} />
       {content.kind === "media" && <>
-        <MediaPicker value={content.mediaId} onPick={(id) => set({ mediaId: id, ...(id && !content.mediaId && !isBuiltIn(id) && id !== LIVE_ID ? { fit: "fill" as const } : {}), /* their own clip covers the shape to begin with */ clip: id === content.mediaId ? content.clip : undefined })} toast={props.toast} />
+        <MediaPicker value={content.mediaId} onPick={(id) => set({ mediaId: id, ...(id && !content.mediaId && !isBuiltIn(id) && id !== LIVE_ID ? { fit: "fill" as const } : {}), /* their own clip covers the shape to begin with */ clip: id === content.mediaId ? content.clip : undefined })} toast={props.toast} hold={props.live && (() => { const { sel, selCell } = props.session.frames, { attach } = props.live!; return (id) => { if (!attach(id, sel, selCell)) props.toast("Saved in Your media. Pick a shape, then tap it there."); }; })} />
         <Row label="Fit" tip="Fit shows the whole picture (may leave black bars). Fill covers the shape and trims the edges. Stretch squashes it to the shape.">
           <Seg value={content.fit ?? "fill"} onChange={(v) => set({ fit: v })} options={[{ id: "fit", label: "Fit" }, { id: "fill", label: "Fill" }, { id: "stretch", label: "Stretch" }]} />
         </Row>

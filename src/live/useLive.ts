@@ -20,7 +20,7 @@ import { blocks } from "./song";
 import { useSong } from "./useSong";
 import type { Card, LookId } from "../store/session";
 import { fillWords } from "./band";
-import { cardsOf, endBreak, isBandShape, isLook, newCard, showCard, showLook, startBreak, upNow, clipOnShape, pickedShape, type Clip } from "./night";
+import { cardsOf, endBreak, isBandShape, isLook, newCard, showCard, showLook, startBreak, upNow, attachTo, clipOnShape, pickedShape, type Clip } from "./night";
 import { noteLetGo, playNote } from "./notes";
 import { comfort } from "./sensory";
 
@@ -106,6 +106,13 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   const look = useCallback((id: LookId | Clip) => change((s) => { const p = showLook(s, id); return { ...p, band: { ...s.band, breakEnd: undefined, before: undefined } }; }), [change]);
   /** Changing how a clip already up is shown keeps the words over it; a new one takes them down. */
   const clip = useCallback((c: Clip) => { const s = cur.current, up = s && upNow(s), one = s && pickedShape(s); if (s && one) { const p = clipOnShape(s, one, c); cur.current = { ...s, ...p }; return update(p); } if (up?.clip?.id === c.id) change((x) => showLook(x, c, up.card ?? null)); else look(c); }, [change, look, update]);
+  /** Put a saved file on a shape, in the show as it is now: other changes may have been made while it was saving. Dropped on a backdrop, or with no shapes at all, it plays as the band's. */
+  const attach = useCallback((id: string, shape?: string, cell?: string, dropped = false): boolean => {
+    const s = cur.current, x = s?.frames.surfaces.find((q) => q.id === shape); if (!s) return false;
+    if (dropped && (x ? isBandShape(x) : !shape && !s.frames.surfaces.length)) { look({ id }); return true; }
+    const p = x && attachTo(s, id, x.id, cell); if (!p) return false;
+    cur.current = { ...s, ...p }; update(p); return true;
+  }, [look, update]);
   const card = useCallback((c: Card | null) => change((s) => showCard(s, c)), [change]);
   const pad = useCallback((id: PadId, on: boolean) => { if (on && !cur.current?.frames.surfaces.length) look("party"); send({ type: "pad", id, on }); }, [look]);
   const rest = useCallback((mins: number | null) => change((s) => (mins ? startBreak(s, mins) : endBreak(s))), [change]);
@@ -233,6 +240,6 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   }, [session?.cues, session?.scenes, session?.playing, session?.cueIdx, session?.frames.blackout, session?.frames.surfaces, session?.output, session?.name, session?.band, session?.sensory, session?.fx.bpm, perform.on, status.remotes, auto]);
 
   useEffect(() => () => timers.current.forEach(forget), []);
-  return { go, back, goto, stop, hold, cancel, auto, blackout, midi, song, startScene, look, clip, card, pad, rest, setSensory, room, quiet, remote: { on: remoteOn, setOn: setRemoteOn, code, newCode: () => setCode(newCode()), status } };
+  return { go, back, goto, stop, hold, cancel, auto, blackout, midi, song, startScene, look, clip, attach, card, pad, rest, setSensory, room, quiet, remote: { on: remoteOn, setOn: setRemoteOn, code, newCode: () => setCode(newCode()), status } };
 }
 export type Live = ReturnType<typeof useLive>;
