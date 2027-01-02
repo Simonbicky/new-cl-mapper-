@@ -96,7 +96,7 @@ export type Blend = "screen" | "add" | "multiply" | "normal";
 export type FontId = "modern" | "poster" | "elegant" | "classic" | "script" | "hand" | "type" | "neon" | "spooky" | "gothic";
 export type TextMove = "scroll" | "still" | "pulse" | "bounce" | "wave" | "type" | "words" | "fade" | "zoom" | "flicker" | "glitch";
 export type TextStyle = "glow" | "plain" | "outline" | "rainbow";
-export type Effect = { id: EffectId; color: string; speed: number; intensity: number; text?: string; font?: FontId; move?: TextMove; style?: TextStyle; textSize?: number; blend?: Blend; react?: boolean; mediaId?: string; /** For a wedding look, which one; for words, what they say. */ look?: LookId; card?: Card };
+export type Effect = { id: EffectId; color: string; speed: number; intensity: number; text?: string; font?: FontId; move?: TextMove; style?: TextStyle; textSize?: number; blend?: Blend; react?: boolean; mediaId?: string; /** For a wedding look, which one; for words, what they say. */ look?: LookId; card?: Card; /** The band's own video (mediaId): on each backdrop rather than across them, and all of it rather than filling the cloth. */ each?: boolean; whole?: boolean };
 /** The looks for a wedding night, and words to put over them. */
 export type LookId = "names" | "first" | "fairy" | "party" | "disco" | "rock" | "trad" | "finale";
 export type Design = "gold" | "signature" | "neon" | "bulbs" | "retro" | "block" | "party" | "clean";
@@ -129,7 +129,7 @@ export type MidiDo = { act: "go" | "back" | "stop" | "hold" | "blackout" } | { a
 export type Band = {
   /** The couple, the date as they'd write it, their colours, and whether effects should use them. */ a?: string; b?: string; date?: string; c1?: string; c2?: string; tint?: boolean;
   /** Words ready to show. Left out until one is changed. */ cards?: Card[];
-  /** When the band is back on (clock time, ms), and what was up before the break. */ breakEnd?: number; before?: { look: LookId; card: Card | null };
+  /** When the band is back on (clock time, ms), and what was up before the break. */ breakEnd?: number; before?: { look?: LookId; clip?: { id: string; each?: boolean; whole?: boolean }; card: Card | null };
   /** From older shows: how easily the mic counts something as a kick, 0–1. */ sense?: number;
 };
 /** A sensory space. The three comfort settings are 0–1; 0.5 movement is the speed things were made at. */

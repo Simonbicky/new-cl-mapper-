@@ -24,7 +24,9 @@ export function backdrops(n: number): Surface[] {
   const gap = 0.025, w = (0.94 - gap * (n - 1)) / n;
   return Array.from({ length: n }, (_, i) => ({ ...makeSurface("rect", rect(0.03 + i * (w + gap), 0.05, w, 0.88), n > 1 ? `Backdrop ${i + 1}` : "Backdrop"), content: { kind: "effects" as const, effects: [lookFx("names")] } }));
 }
-const lookFx = (look: LookId): Effect => makeEffect("band", "#f5b04c", { look, blend: "normal" }), wordsFx = (c: Card): Effect => makeEffect("words", "#ffffff", { card: c, blend: "normal" });
+/** A video or photo of their own, in place of a look. */
+export type Clip = { id: string; each?: boolean; whole?: boolean };
+const lookFx = (look: LookId | Clip): Effect => makeEffect("band", "#f5b04c", { blend: "normal", ...(typeof look === "string" ? { look } : { mediaId: look.id, each: look.each || undefined, whole: look.whole || undefined }) }), wordsFx = (c: Card): Effect => makeEffect("words", "#ffffff", { card: c, blend: "normal" });
 const fxOf = (s: Surface) => { const c = surfaceContent(s); return c.kind === "effects" ? c.effects ?? [] : []; };
 export const isBandShape = (s: Surface) => !s.cells && fxOf(s).some((e) => e.id === "band" || e.id === "words");
 /** The shapes the band plays on: its own backdrops, or every plain shape there is, or a new backdrop when there's nothing yet. */
@@ -38,9 +40,9 @@ const put = (s: Session, change: (fx: Effect[]) => Effect[]): Partial<Session> =
   return { mode: "frames", sensory: s.sensory?.on ? { ...s.sensory, on: false } : s.sensory, frames: { ...s.frames, blackout: false, surfaces: surfaces.map((x) => (on.has(x.id) ? { ...x, mediaId: undefined, content: { kind: "effects" as const, effects: change(fxOf(x)) } } : x)) } };
 };
 /** What's up now. */
-export function upNow(s: Session): { look?: LookId; card?: Card } { const fx = s.frames.surfaces.filter(isBandShape).flatMap(fxOf); return { look: fx.find((e) => e.id === "band")?.look, card: fx.find((e) => e.id === "words")?.card }; }
-/** A look on every backdrop. Words come down with it, except that Names brings up theirs. */
-export function showLook(s: Session, look: LookId, words?: Card | null): Partial<Session> {
+export function upNow(s: Session): { look?: LookId; clip?: Clip; card?: Card } { const fx = s.frames.surfaces.filter(isBandShape).flatMap(fxOf), b = fx.find((e) => e.id === "band"); return { look: b?.mediaId ? undefined : b?.look, clip: b?.mediaId ? { id: b.mediaId, each: b.each, whole: b.whole } : undefined, card: fx.find((e) => e.id === "words")?.card }; }
+/** A look, or a video of their own, on every backdrop. Words come down with it, except that Names brings up theirs. */
+export function showLook(s: Session, look: LookId | Clip, words?: Card | null): Partial<Session> {
   const c = words !== undefined ? words : look === "names" ? cardsOf(s.band).find((x) => x.id === "names") ?? null : null;
   return put(s, () => [lookFx(look), ...(c ? [wordsFx(c)] : [])]);
 }
@@ -54,12 +56,12 @@ export function editCard(s: Session, c: Card): Partial<Session> {
 /** Replace the band's backdrops with this many, keeping what they show. */
 export function setBackdrops(s: Session, n: number): Partial<Session> {
   const up = upNow(s), others = s.frames.surfaces.filter((x) => !isBandShape(x)), next = { ...s, frames: { ...s.frames, surfaces: [...others, ...backdrops(n)] } };
-  const r = showLook(next, up.look ?? "names", up.look ? up.card ?? null : undefined);
+  const now = up.clip ?? up.look, r = showLook(next, now ?? "names", now ? up.card ?? null : undefined);
   return { ...r, frames: { ...r.frames!, sel: undefined, selCorner: undefined, selCell: undefined, selMask: undefined } };
 }
 /** The band goes off: fairy lights and a clock. Coming back brings up what was there before. */
 export function startBreak(s: Session, mins: number, now = Date.now()): Partial<Session> {
   const up = upNow(s), clockCard = cardsOf(s.band).find((c) => c.words.includes("{countdown}")) ?? CARDS[5];
-  return { ...showLook(s, "fairy", clockCard), band: { ...s.band, breakEnd: now + mins * 60000, before: s.band?.breakEnd ? s.band.before : { look: up.look ?? "names", card: up.card ?? null } } };
+  return { ...showLook(s, "fairy", clockCard), band: { ...s.band, breakEnd: now + mins * 60000, before: s.band?.breakEnd ? s.band.before : { look: up.look ?? (up.clip ? undefined : "names"), clip: up.clip, card: up.card ?? null } } };
 }
-export function endBreak(s: Session): Partial<Session> { const b = s.band?.before; return { ...showLook(s, b?.look ?? "names", b ? b.card : undefined), band: { ...s.band, breakEnd: undefined, before: undefined } }; }
+export function endBreak(s: Session): Partial<Session> { const b = s.band?.before; return { ...showLook(s, b?.clip ?? b?.look ?? "names", b ? b.card : undefined), band: { ...s.band, breakEnd: undefined, before: undefined } }; }

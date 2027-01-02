@@ -21,12 +21,14 @@ function line(surfaces: Surface[], aspect: number) {
   const mid = [...list].sort((a, b) => a.x + a.w / 2 - b.x - b.w / 2)[Math.floor((list.length - 1) / 2)]?.id;
   group = new Map(list.map((p) => [p.id, { x: p.x - x0, y: p.y - y0, w: W, h: H, of: list.length, middle: p.id === mid, sw: p.w, sh: p.h }]));
 }
-let fast = false;
+let fast = false, used = new Set<string>();
+/** Is this video or photo on any shape just now? */
+export const mediaInUse = (id: string) => used.has(id);
 /** Looks that hit on the beat go at half time in fast songs, so nothing ever flashes more than about twice a second. */
 export const danceTime = (t: number) => (fast ? t / 2 : t);
 /** Kicks close together count as one. */
 export function steady<T extends { age: number }>(hits: T[], gap = 0.84): T[] { const out: T[] = []; for (const h of [...hits].sort((a, b) => b.age - a.age)) if (!out.length || out.at(-1)!.age - h.age >= gap) out.push(h); return out; }
-export function setBand(b: Band | undefined, surfaces: Surface[], aspect = 16 / 9, bpm = 120) { cur = b ?? {}; fast = bpm > 130; biggest = backdropOf(surfaces)?.id; line(surfaces, aspect); order = new Map(surfaces.map((s, i) => [s.id, i])); }
+export function setBand(b: Band | undefined, surfaces: Surface[], aspect = 16 / 9, bpm = 120) { cur = b ?? {}; fast = bpm > 130; used = new Set(surfaces.flatMap((s) => [s.content, ...(s.cells?.map((c) => c.content) ?? [])]).flatMap((c) => [c?.mediaId, ...(c?.effects?.map((e) => e.mediaId) ?? [])]).filter((x): x is string => !!x).concat(surfaces.flatMap((s) => s.mediaId ?? []))); biggest = backdropOf(surfaces)?.id; line(surfaces, aspect); order = new Map(surfaces.map((s, i) => [s.id, i])); }
 /** A shape's place in the list, so Chase runs from one shape to the next. */
 export const orderOf = (id: string) => order.get(id) ?? 0;
 export const band = () => cur;

@@ -20,7 +20,7 @@ import { blocks } from "./song";
 import { useSong } from "./useSong";
 import type { Card, LookId } from "../store/session";
 import { fillWords } from "./band";
-import { cardsOf, endBreak, isBandShape, isLook, newCard, showCard, showLook, startBreak, upNow } from "./night";
+import { cardsOf, endBreak, isBandShape, isLook, newCard, showCard, showLook, startBreak, upNow, type Clip } from "./night";
 import { noteLetGo, playNote } from "./notes";
 import { comfort } from "./sensory";
 
@@ -103,7 +103,9 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   // the band: none of this is an edit, so Undo leaves it alone
   /** The next tap may come before this one has been drawn, so it starts from here. With nothing set up yet there'd be nothing to see, so the first tap makes a backdrop. Changing what someone's own shapes show can be undone. */
   const change = useCallback((f: (s: Session) => Partial<Session>) => { const s = cur.current; if (!s) return; clearTimers(); songRef.current.end(); const p = f(s); cur.current = { ...s, ...p }; (s.frames.surfaces.some(isBandShape) ? play : update)(p); }, [play, update]);
-  const look = useCallback((id: LookId) => change((s) => { const p = showLook(s, id); return { ...p, band: { ...s.band, breakEnd: undefined, before: undefined } }; }), [change]);
+  const look = useCallback((id: LookId | Clip) => change((s) => { const p = showLook(s, id); return { ...p, band: { ...s.band, breakEnd: undefined, before: undefined } }; }), [change]);
+  /** Changing how a clip already up is shown keeps the words over it; a new one takes them down. */
+  const clip = useCallback((c: Clip) => { const s = cur.current, up = s && upNow(s); if (up?.clip?.id === c.id) change((x) => showLook(x, c, up.card ?? null)); else look(c); }, [change, look]);
   const card = useCallback((c: Card | null) => change((s) => showCard(s, c)), [change]);
   const pad = useCallback((id: PadId, on: boolean) => { if (on && !cur.current?.frames.surfaces.length) look("party"); send({ type: "pad", id, on }); }, [look]);
   const rest = useCallback((mins: number | null) => change((s) => (mins ? startBreak(s, mins) : endBreak(s))), [change]);
@@ -205,6 +207,7 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
       else if (c.cmd === "bright") update({ output: { ...outputOf(s), brightness: c.v } });
       else if (c.cmd === "pad") { if (isPad(c.id)) pad(c.id, !!c.on); }
       else if (c.cmd === "look") { if (isLook(c.id)) look(c.id); }
+      else if (c.cmd === "clip") { if (typeof c.id === "string" && c.id.length < 80) look({ id: c.id }); }
       else if (c.cmd === "card") card(cardsOf(s.band).find((x) => x.id === c.id) ?? null);
       else if (c.cmd === "say") { if (typeof c.words === "string" && c.words.trim()) card({ ...newCard(c.words.trim().slice(0, 240)), id: "message" }); }
       else if (c.cmd === "break") rest(c.mins && Number.isFinite(c.mins) ? Math.min(120, Math.max(1, c.mins)) : null);
@@ -226,10 +229,10 @@ export function useLive(session: Session | null, update: (p: Partial<Session>) =
   useEffect(tellEdit, [session, history.canUndo, history.canRedo, tellEdit]);
   useEffect(() => {
     if (!session || !host.current) return;
-    host.current.broadcast({ name: session.name, cues: cuesIn(session).map((c) => c.name), scenes: session.scenes?.map((x) => ({ id: x.id, name: x.name })), playing: session.playing, idx: session.cueIdx ?? -1, blackout: session.frames.blackout, brightness: outputOf(session).brightness, performing: perform.on, look: upNow(session).look, card: upNow(session).card?.id, cards: cardsOf(session.band).map((c) => ({ id: c.id, words: fillWords(c.words, session.band ?? {}).split("\n")[0] })), breakEnd: session.band?.breakEnd, bpm: session.fx.bpm, sensory: session.sensory, timed: auto ? (auto.held !== undefined ? "held" : "on") : undefined });
+    host.current.broadcast({ name: session.name, cues: cuesIn(session).map((c) => c.name), scenes: session.scenes?.map((x) => ({ id: x.id, name: x.name })), playing: session.playing, idx: session.cueIdx ?? -1, blackout: session.frames.blackout, brightness: outputOf(session).brightness, performing: perform.on, look: upNow(session).look, clip: upNow(session).clip?.id, card: upNow(session).card?.id, cards: cardsOf(session.band).map((c) => ({ id: c.id, words: fillWords(c.words, session.band ?? {}).split("\n")[0] })), breakEnd: session.band?.breakEnd, bpm: session.fx.bpm, sensory: session.sensory, timed: auto ? (auto.held !== undefined ? "held" : "on") : undefined });
   }, [session?.cues, session?.scenes, session?.playing, session?.cueIdx, session?.frames.blackout, session?.frames.surfaces, session?.output, session?.name, session?.band, session?.sensory, session?.fx.bpm, perform.on, status.remotes, auto]);
 
   useEffect(() => () => timers.current.forEach(forget), []);
-  return { go, back, goto, stop, hold, cancel, auto, blackout, midi, song, startScene, look, card, pad, rest, setSensory, room, quiet, remote: { on: remoteOn, setOn: setRemoteOn, code, newCode: () => setCode(newCode()), status } };
+  return { go, back, goto, stop, hold, cancel, auto, blackout, midi, song, startScene, look, clip, card, pad, rest, setSensory, room, quiet, remote: { on: remoteOn, setOn: setRemoteOn, code, newCode: () => setCode(newCode()), status } };
 }
 export type Live = ReturnType<typeof useLive>;

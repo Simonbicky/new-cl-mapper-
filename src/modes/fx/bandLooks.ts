@@ -1,8 +1,9 @@
 // The looks for a wedding band. Each is one picture painted once a frame, and every backdrop shows its own part of it, so it runs
 // across the gaps. Made for white cloth under stage light: full, strong colour and big shapes, hardly any black or fine detail.
-import { band, beatHits, C1, C2, danceTime, groupPlace, liveHits, steady } from "../../live/band";
-import type { Card, LookId } from "../../store/session";
+import { band, beatHits, C1, C2, danceTime, groupPlace, liveHits, mediaInUse, steady } from "../../live/band";
+import type { Card, Effect, LookId } from "../../store/session";
 import { micOn } from "./audio";
+import { mediaEl } from "./paint";
 import { rgbOf, shade, type LookShader } from "./shaderFx";
 import { paintWords } from "./wordsFx";
 
@@ -46,16 +47,33 @@ function lookPicture(look: LookId, aspect: number, t: number, sec: number, now: 
   return p.c;
 }
 
-type Seen = { look?: LookId; card?: string; at: number; cardAt: number; was?: LookId };
+// the band's own videos: each starts from the top when it's brought up, and rests when nothing shows it, as a phone can only play a few
+const clips = new Map<string, number>();
+let swept = 0, tiny: HTMLCanvasElement | null = null;
+function rest(now: number) { if (now - swept < 500) return; swept = now; for (const [id, at] of clips) if (now - at > 1500 && !mediaInUse(id)) { const el = mediaEl(id); if (el instanceof HTMLVideoElement) { el.dataset.held = "1"; el.pause(); } clips.delete(id); } }
+/** One video or photo in a box. Showing all of it puts a soft, blown-up copy behind, so there's no bare cloth at the sides. */
+export function paintClip(ctx: Ctx, b: Box, id: string, whole: boolean, now = performance.now()) {
+  const el = mediaEl(id), fresh = !clips.has(id); if (!el) return;
+  if (el instanceof HTMLVideoElement && (fresh || el.dataset.held)) { delete el.dataset.held; if (fresh && el.readyState > 0) el.currentTime = 0; Promise.resolve(el.play()).catch(() => {}); } clips.set(id, now);
+  const iw = "videoWidth" in el ? el.videoWidth : "naturalWidth" in el ? el.naturalWidth : el.width, ih = "videoHeight" in el ? el.videoHeight : "naturalHeight" in el ? el.naturalHeight : el.height; if (!iw || !ih) return;
+  const fill = Math.max(b.w / iw, b.h / ih), fit = Math.min(b.w / iw, b.h / ih), put = (pic: CanvasImageSource, k: number) => ctx.drawImage(pic, b.x + (b.w - iw * k) / 2, b.y + (b.h - ih * k) / 2, iw * k, ih * k);
+  ctx.save(); ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.clip(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  if (whole && fill > fit * 1.03) { tiny ??= document.createElement("canvas"); tiny.width = 20; tiny.height = Math.max(2, Math.round((20 * ih) / iw)); const g = tiny.getContext("2d"); if (g) { g.imageSmoothingQuality = "high"; g.drawImage(el, 0, 0, tiny.width, tiny.height); put(tiny, fill * 1.1); ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(b.x, b.y, b.w, b.h); } put(el, fit); } else put(el, whole ? fit : fill);
+  ctx.restore();
+}
+
+type Show = { look: LookId; clip?: string; each?: boolean; whole?: boolean };
+const keyOf = (s: Show) => s.clip ?? s.look;
+type Seen = { look?: Show; card?: string; at: number; cardAt: number; was?: Show };
 const seen = new Map<string, Seen>();
 const SWAP = 900;
 const memory = (id: string, now: number) => { let m = seen.get(id); if (!m) { if (seen.size > 40) seen.clear(); m = { at: now, cardAt: now }; seen.set(id, m); } return m; };
 /** This backdrop's part of the look. A new look melts in over the old one. */
-export function paintLook(ctx: Ctx, b: Box, id: string, look: LookId, beats: number, now = performance.now()) {
+export function paintLook(ctx: Ctx, b: Box, id: string, e: Pick<Effect, "look" | "mediaId" | "each" | "whole">, beats: number, now = performance.now()) {
   const t = danceTime(beats);
-  const m = memory(id, now); if (m.look !== look) { m.was = m.look; m.look = look; m.at = now; }
-  const g = groupPlace(id, b), part = (l: LookId, a: number) => { const pic = lookPicture(l, g.w / g.h, t, (now - m.at) / 1000 + (l === m.was ? 60 : 0), now); if (!pic) return; const was = ctx.globalAlpha; ctx.globalAlpha = was * a; ctx.drawImage(pic, g.x, g.y, g.w, g.h); ctx.globalAlpha = was; };
-  const k = ease((now - m.at) / SWAP); if (k < 1 && m.was) part(m.was, 1); part(look, m.was ? k : 1);
+  const m = memory(id, now); const show: Show = { look: e.look ?? "party", clip: e.mediaId, each: e.each, whole: e.whole }; if (!m.look || keyOf(m.look) !== keyOf(show)) { m.was = m.look; m.at = now; } m.look = show; rest(now);
+  const g = groupPlace(id, b), part = (l: Show, a: number) => { const was = ctx.globalAlpha; ctx.globalAlpha = was * a; if (l.clip) paintClip(ctx, l.each ? b : g, l.clip, !!l.whole, now); else { const pic = lookPicture(l.look, g.w / g.h, t, (now - m.at) / 1000 + (l === m.was ? 60 : 0), now); if (pic) ctx.drawImage(pic, g.x, g.y, g.w, g.h); } ctx.globalAlpha = was; };
+  const k = ease((now - m.at) / SWAP); if (k < 1 && m.was) part(m.was, 1); part(show, m.was ? k : 1);
 }
 /** The words: across everything, on the middle backdrop, or on each. */
 export function paintCard(ctx: Ctx, b: Box, id: string, c: Card, beats: number, now = performance.now()) {

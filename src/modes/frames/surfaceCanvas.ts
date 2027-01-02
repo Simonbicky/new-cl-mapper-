@@ -54,7 +54,7 @@ function drawContent(ctx: Ctx, owner: string, c: Content, shape: ShapeId | "fram
     l.setTransform(lw / w, 0, 0, lh / h, 0, 0);
     const at = fromStage; setTouchPlace(at && ((q) => { const r = at(q); return r && { x: r.x - x, y: r.y - y }; }));
     if (!c.effects.some((e) => e.id === "words")) cardDown(owner);
-    c.effects.map(gentle).forEach((e, i) => e.id === "band" ? paintLook(l, { x: 0, y: 0, w, h }, owner, e.look ?? "party", beat) : e.id === "words" ? paintCard(l, { x: 0, y: 0, w, h }, owner, e.card ?? CARDS[0], beat) : paint(l, { points: outline ?? polys(shape)[0] }, dress(e, i), beat, index, w, h, level, bands));
+    c.effects.map(gentle).forEach((e, i) => e.id === "band" ? paintLook(l, { x: 0, y: 0, w, h }, owner, e, beat) : e.id === "words" ? paintCard(l, { x: 0, y: 0, w, h }, owner, e.card ?? CARDS[0], beat) : paint(l, { points: outline ?? polys(shape)[0] }, dress(e, i), beat, index, w, h, level, bands));
     ctx.drawImage(layer, 0, 0, w, h);
     if (c.effects.some((e) => !FLAT.has(gentle(e).id))) bloom(ctx, layer, w, h, c.effects.some((e) => e.id === "text") || sensoryOn() ? 0.5 : 1);
   }

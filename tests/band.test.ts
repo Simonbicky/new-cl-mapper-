@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.hoisted(() => { (globalThis as any).document ??= { createElement: () => ({ getContext: () => null, setAttribute() {}, addEventListener() {}, style: {} }) }; });
-import { addHit, beatHits, breakLeft, clock, danceTime, dress, fillWords, groupPlace, kickFinder, liveHits, names, setBand, steady } from "../src/live/band";
+import { addHit, beatHits, breakLeft, clock, danceTime, dress, fillWords, groupPlace, kickFinder, liveHits, mediaInUse, names, setBand, steady } from "../src/live/band";
 import { padNow, press } from "../src/live/pads";
 import { safeEdits } from "../src/live/remote";
 import { midiDo, teach } from "../src/live/midi";
@@ -11,6 +11,7 @@ import { backdrops, CARDS, cardsOf, editCard, endBreak, LOOKS, setBackdrops, sho
 import { DESIGNS, layout, paintWords } from "../src/modes/fx/wordsFx";
 import { applyCue, captureCue } from "../src/live/cues";
 import { newSession } from "../src/store/session";
+import { mediaIdsIn } from "../src/store/exchange";
 
 beforeEach(() => setBand(undefined, []));
 describe("wedding band", () => {
@@ -64,6 +65,11 @@ describe("wedding band", () => {
   it("changes the wall as a card is edited, only while that card is up", () => {
     let s = go(newSession(), showCard(newSession(), CARDS[2])); s = go(s, editCard(s, { ...CARDS[2], words: "Cake time" })); expect(upNow(s).card?.words).toBe("Cake time"); expect(cardsOf(s.band).find((c) => c.id === "cake")?.words).toBe("Cake time");
     s = go(s, editCard(s, { ...CARDS[1], words: "Later" })); expect(upNow(s).card?.words).toBe("Cake time");
+  });
+  it("plays their own video across the backdrops, keeps it through a break and a new layout, and packs it with the show", () => {
+    let s = go(newSession(), setBackdrops(newSession(), 2)); s = go(s, showLook(s, { id: "vid1", each: true })); expect(upNow(s)).toMatchObject({ clip: { id: "vid1", each: true } }); expect(upNow(s).look).toBeUndefined(); expect(upNow(s).card).toBeUndefined();
+    s = go(s, showCard(s, CARDS[2])); s = go(s, setBackdrops(s, 3)); expect(upNow(s)).toMatchObject({ clip: { id: "vid1" }, card: { id: "cake" } }); s = go(s, startBreak(s, 15, 0)); expect(upNow(s).clip).toBeUndefined(); s = go(s, endBreak(s)); expect(upNow(s)).toMatchObject({ clip: { id: "vid1" }, card: { id: "cake" } });
+    expect(mediaIdsIn(s, new Set(["vid1", "other"]))).toEqual(["vid1"]); setBand({}, s.frames.surfaces); expect(mediaInUse("vid1")).toBe(true); s = go(s, showLook(s, "party")); setBand({}, s.frames.surfaces); expect(mediaInUse("vid1")).toBe(false);
   });
   it("brings back what was up after a break, and cues remember the look and the words", () => {
     let s = go(newSession(), showLook(newSession(), "rock")); s = go(s, showCard(s, CARDS[4])); const cue = captureCue(s, "Encore");

@@ -6,6 +6,7 @@ import { DESIGNS } from "../modes/fx/wordsFx";
 import { Btn, Row, Seg, Slider } from "../shell/ui";
 import type { Band, Card, Session } from "../store/session";
 import { breakLeft, C1, C2, clock, fillWords } from "./band";
+import { BandMedia } from "./BandMedia";
 import { HitPads } from "./HitPads";
 import { CardPic, LookGrid, useSecond } from "./LookGrid";
 import { cardsOf, editCard, isBandShape, newCard, setBackdrops, upNow } from "./night";
@@ -24,6 +25,7 @@ export function BandPanel({ session, update, live, toast, pads = true }: { /** O
         {pads && <HitPads hit={live.pad} />}
         <div className="band-row"><TapButton session={session} update={update} advanced={false} perform={false} toast={toast} setFocusRight={() => {}} openSheet={() => {}} /><MicButton toast={toast} /><small>{mic ? "Moving with your kick drum" : "Tap along, or turn on the mic"}</small></div>
         <div className="band-row">{left !== null ? <><Btn kind="primary" onClick={() => live.rest(null)}>End the break</Btn><small>{left ? `Back in ${clock(left)}` : "Time's up"}</small></> : <><b>Break</b>{[15, 20, 30].map((m) => <Btn key={m} onClick={() => live.rest(m)}>{m} min</Btn>)}</>}</div>
+        <BandMedia up={left === null ? up.clip : undefined} backdrops={mine} onPick={live.clip} toast={toast} />
       </>}
       {tab === "text" && <>
         <div className="cards">{cards.map((c) => <button key={c.id} className={`card ${c.id === card.id ? "open" : ""} ${up.card?.id === c.id ? "on" : ""}`} aria-pressed={c.id === card.id} onClick={() => setOpen(c.id)}><CardPic card={c} c1={c1} c2={c2} /><span>{up.card?.id === c.id ? "● On the wall" : fillWords(c.words).split("\n")[0].slice(0, 22) || "Empty"}</span></button>)}

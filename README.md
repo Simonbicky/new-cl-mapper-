@@ -51,6 +51,7 @@ Phone-first projection mapping app for Simon Byrne's Minor Project (DkIT, MA Cre
 For a wedding band in front of one, two or three white backdrops. It works from an empty show: the first tap makes a backdrop.
 
 - **Play**: eight looks (Names, First dance, Fairy lights, Party, Disco, Rock, Trad, Last song), each one picture running across every backdrop. Three big moments: Confetti, The drop, Big hit (keys 1 to 3, MIDI, or the phone remote). Tap the tempo or turn on the mic. Break puts up fairy lights and a clock, and coming back brings back what was there.
+- **Your videos and photos** (in Play): add a file and it runs across every backdrop, or repeats on each one. Fill the cloth, or show all of it with a soft copy behind. Words and big moments go on top, cues remember it, and the phone remote can switch between them. Videos are silent and up to 100 MB each.
 - **Text**: cards to put up and take down, in eight designs (gold, signature, neon, light bulbs, retro, big block, party, clean). The first line is big and the rest sit under it. Choose colour, size, movement, height and where. Changes show as you type, and a message can be sent from the phone remote.
 - **Set-up**: how many backdrops, the couple's names, date and colours.
 - Cues save the look and the words. Above 130 beats a minute the looks move at half time, so they never flash more than three times a second.

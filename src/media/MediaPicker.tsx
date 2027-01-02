@@ -20,7 +20,22 @@ export function useLibrary() {
   return { items, loaded, refresh };
 }
 
-function Thumb({ m }: { m: MediaInfo }) {
+/** Put files in the library, saying why if one can't be saved. Gives back the last one. */
+export async function saveFiles(files: FileList, toast: (m: string) => void, ghost = false): Promise<string | undefined> {
+  let last: string | undefined;
+  for (const f of Array.from(files)) {
+    try { last = (await addMedia(await readable(f), ghost)).id; }
+    catch (e) {
+      toast(e instanceof MediaTooBig ? `${f.name} is too big (max 100 MB). Try a shorter or lower-quality clip.`
+        : e instanceof CantOpen ? e.message
+        : (e as Error)?.name === "QuotaExceededError" ? `Couldn't save ${f.name}. This device is out of storage.`
+        : `Couldn't save ${f.name}. If this is a private window, open the app in a normal one.`);
+    }
+  }
+  return last;
+}
+
+export function Thumb({ m }: { m: MediaInfo }) {
   const [url, setUrl] = useState<string | null>(null);
   const [bad, setBad] = useState(false);
   useEffect(() => { mediaUrl(m.id).then(setUrl); }, [m.id]);
@@ -75,16 +90,7 @@ export function MediaPicker({ value, onPick, accept = "image/*,video/*", ghostsO
   const upload = async (files: FileList | null, ghost = false) => {
     if (!files?.length) return;
     setBusy(true);
-    let last: string | undefined;
-    for (const f of Array.from(files)) {
-      try { last = (await addMedia(await readable(f), ghost)).id; }
-      catch (e) {
-        toast(e instanceof MediaTooBig ? `${f.name} is too big (max 100 MB). Try a shorter or lower-quality clip.`
-          : e instanceof CantOpen ? e.message
-          : (e as Error)?.name === "QuotaExceededError" ? `Couldn't save ${f.name}. This device is out of storage.`
-          : `Couldn't save ${f.name}. If this is a private window, open the app in a normal one.`);
-      }
-    }
+    const last = await saveFiles(files, toast, ghost);
     setBusy(false);
     await refresh();
     if (last) onPick(last);
